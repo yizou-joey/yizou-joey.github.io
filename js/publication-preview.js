@@ -1,12 +1,33 @@
 // Inspired by Sanyam's Lab (see README.md), adapted to a quiet reading list.
 // Neighboring placements protect the active paper; other content is a soft preference.
 import { canShowPublicationPreview, placePublicationPreview } from "./publication-preview-layout.js";
-const entries = [...document.querySelectorAll(".editorial-publication-item")];
-const sources = entries.map((entry) => entry.querySelector(".publication-preview-source"));
 
-if (sources.some(Boolean)) {
-  const finePointer = matchMedia("(hover: hover) and (pointer: fine)");
-  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+/**
+ * Enhance a static publication list once; call the returned disposer on unmount.
+ * The root scopes entries, while placement and navigation remain document-wide.
+ * @param {Document | Element | DocumentFragment | null} [root]
+ * @returns {() => void}
+ */
+export function initializePublicationPreview(root = globalThis.document) {
+  const document = root?.ownerDocument || (root?.nodeType === 9 ? root : null);
+  const window = document?.defaultView;
+  if (!window || !document.body) return () => {};
+  const entries = [...root.querySelectorAll(".editorial-publication-item")];
+  const sources = entries.map((entry) => entry.querySelector(".publication-preview-source"));
+  if (!sources.some(Boolean)) return () => {};
+
+  let disposed = false;
+  const listeners = [];
+  const listen = (target, type, callback, options) => {
+    const guarded = (event) => {
+      if (!disposed) callback(event);
+    };
+    target.addEventListener(type, guarded, options);
+    listeners.push(() => target.removeEventListener(type, guarded, options));
+  };
+  const getComputedStyle = (element) => window.getComputedStyle(element);
+  const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)");
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const preview = document.createElement("div");
   preview.className = "publication-preview";
   preview.setAttribute("aria-hidden", "true");
@@ -46,7 +67,7 @@ if (sources.some(Boolean)) {
   const decodeImage = (index) => {
     if (!decoded.has(index)) {
       const ready = imageFor(index).decode().catch((error) => {
-        decoded.delete(index);
+        if (!disposed) decoded.delete(index);
         throw error;
       });
       decoded.set(index, ready);
@@ -54,7 +75,7 @@ if (sources.some(Boolean)) {
     return decoded.get(index);
   };
   const warmImages = () => {
-    if (!eligible) return;
+    if (disposed || !eligible) return;
     sources.forEach((source, index) => {
       if (source) decodeImage(index).catch(() => {});
     });
@@ -83,7 +104,7 @@ if (sources.some(Boolean)) {
     displayed = index;
   };
   const hide = (instant = false) => {
-    if (navigating) return;
+    if (disposed || navigating) return;
     clearTimeout(intentTimer);
     clearTimeout(leaveTimer);
     leaveTimer = undefined;
@@ -96,7 +117,7 @@ if (sources.some(Boolean)) {
     setSource(-1, instant);
   };
   const leave = () => {
-    if (navigating) return;
+    if (disposed || navigating) return;
     if (keyboard || leaveTimer) return;
     clearTimeout(intentTimer);
     generation += 1;
@@ -105,7 +126,7 @@ if (sources.some(Boolean)) {
   };
   const show = (index, fromKeyboard = false) => {
     if (document.documentElement.classList.contains("project-returned")) return;
-    if (!eligible || navigating) return;
+    if (disposed || !eligible || navigating) return;
     clearTimeout(leaveTimer);
     leaveTimer = undefined;
     if ((index === requested && fromKeyboard === requestKeyboard) || index === dismissed) return;
@@ -121,12 +142,13 @@ if (sources.some(Boolean)) {
       requestKeyboard = fromKeyboard;
     };
     const reveal = async () => {
+      if (disposed || ticket !== generation) return;
       if (!findLocation(index)) { unavailable(); return; }
       try { await decodeImage(index); } catch {
         if (ticket === generation) hide();
         return;
       }
-      if (ticket !== generation || !eligible) return;
+      if (disposed || ticket !== generation || !eligible) return;
       const next = findLocation(index);
       if (!next) { unavailable(); return; }
       keyboard = fromKeyboard;
@@ -169,11 +191,11 @@ if (sources.some(Boolean)) {
 
   const groups = [...new Set(entries.map((entry) => entry.parentElement))];
   groups.forEach((group) => {
-    group.addEventListener("pointerenter", () => {
+    listen(group, "pointerenter", () => {
       if (finePointer.matches) warmImages();
     }, { passive: true });
-    group.addEventListener("focusin", warmImages);
-    group.addEventListener("pointermove", (event) => {
+    listen(group, "focusin", warmImages);
+    listen(group, "pointermove", (event) => {
       if (document.documentElement.classList.contains("project-returned")) {
         if (!event.movementX && !event.movementY) return;
         document.documentElement.classList.remove("project-returned");
@@ -184,9 +206,9 @@ if (sources.some(Boolean)) {
       if (index !== dismissed) dismissed = -1;
       show(index);
     }, { passive: true });
-    group.addEventListener("pointerleave", () => { dismissed = -1; leave(); });
+    listen(group, "pointerleave", () => { dismissed = -1; leave(); });
   });
-  document.addEventListener("click", (event) => {
+  listen(document, "click", (event) => {
     const link = event.target.closest(".publication-project-link");
     if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey
       || event.ctrlKey || event.shiftKey || event.altKey || link.target) return;
@@ -216,7 +238,7 @@ if (sources.some(Boolean)) {
     navigating = true;
     const rect = preview.getBoundingClientRect();
     try {
-      sessionStorage.setItem("dodgeui-transition", JSON.stringify({
+      window.sessionStorage.setItem("dodgeui-transition", JSON.stringify({
         time: Date.now(), from: window.location.href, to: link.href,
         image: image.currentSrc || image.src,
         contain: image.classList.contains("publication-preview-image--contain"),
@@ -227,7 +249,7 @@ if (sources.some(Boolean)) {
     } catch { /* Navigation still works when storage is unavailable. */ }
     window.location.assign(link.href);
   });
-  window.addEventListener("pageshow", () => {
+  listen(window, "pageshow", () => {
     navigating = false;
     hide(true);
   });
@@ -236,17 +258,17 @@ if (sources.some(Boolean)) {
     const index = entries.indexOf(link?.closest(".editorial-publication-item"));
     return index >= 0 && sources[index] ? index : -1;
   };
-  document.addEventListener("focusin", (event) => {
+  listen(document, "focusin", (event) => {
     const index = focusedIndex(event.target);
     if (index >= 0 && event.target.matches(":focus-visible")) {
       dismissed = -1;
       show(index, true);
     } else if (keyboard || requestKeyboard) hide(true);
   });
-  document.addEventListener("focusout", (event) => {
+  listen(document, "focusout", (event) => {
     if ((keyboard || requestKeyboard) && focusedIndex(event.relatedTarget) < 0) hide(true);
   });
-  document.addEventListener("keydown", (event) => {
+  listen(document, "keydown", (event) => {
     if (event.key === "Tab") document.documentElement.classList.remove("project-returned");
     if (event.key === "Escape") {
       dismissed = requested >= 0 ? requested : displayed;
@@ -257,6 +279,7 @@ if (sources.some(Boolean)) {
   const reset = () => { hide(true); location = null; keyboard = false; dismissed = -1; };
   const header = document.querySelector(".site-header");
   const updateLayout = () => {
+    if (disposed) return;
     const size = preview.getBoundingClientRect();
     const entrySizes = entries.filter((entry, index) => sources[index])
       .map((entry) => {
@@ -266,7 +289,7 @@ if (sources.some(Boolean)) {
     const next = {
       viewportWidth: document.documentElement.clientWidth,
       top: Math.max(12, (header?.getBoundingClientRect().bottom || 0) + 12),
-      bottom: innerHeight - 12,
+      bottom: window.innerHeight - 12,
       width: size.width,
       height: size.height,
     };
@@ -278,14 +301,37 @@ if (sources.some(Boolean)) {
     eligible = canShowPublicationPreview(layout);
   };
   updateLayout();
-  const observer = new ResizeObserver(updateLayout);
+  const observer = new window.ResizeObserver(updateLayout);
   [preview, header, ...groups, ...entries].filter(Boolean).forEach((element) => observer.observe(element));
-  document.fonts.ready.then(updateLayout);
-  document.fonts.addEventListener("loadingdone", updateLayout);
-  window.addEventListener("scroll", reset, { passive: true, capture: true });
-  window.addEventListener("resize", updateLayout);
-  window.addEventListener("blur", reset);
-  document.addEventListener("visibilitychange", reset);
-  finePointer.addEventListener("change", reset);
-  reducedMotion.addEventListener("change", reset);
+  document.fonts.ready.then(updateLayout).catch(() => {});
+  listen(document.fonts, "loadingdone", updateLayout);
+  listen(window, "scroll", reset, { passive: true, capture: true });
+  listen(window, "resize", updateLayout);
+  listen(window, "blur", reset);
+  listen(document, "visibilitychange", reset);
+  listen(finePointer, "change", reset);
+  listen(reducedMotion, "change", reset);
+
+  return () => {
+    if (disposed) return;
+    disposed = true;
+    generation += 1;
+    eligible = false;
+    clearTimeout(intentTimer);
+    clearTimeout(leaveTimer);
+    listeners.splice(0).forEach((remove) => remove());
+    observer.disconnect();
+    placement?.cancel();
+    // Cancel CSS transitions on owned floating frames as well as WAAPI placement.
+    preview.getAnimations({ subtree: true }).forEach((animation) => animation.cancel());
+    preview.remove();
+    entries.forEach((entry) => {
+      entry.classList.remove("is-preview-instant", "is-preview-active");
+    });
+    images.clear();
+    frames.clear();
+    decoded.clear();
+    // project-transition.js owns the document classes and transfer storage.
+    // Do not clear them here or dispose on pagehide before snapshot capture.
+  };
 }

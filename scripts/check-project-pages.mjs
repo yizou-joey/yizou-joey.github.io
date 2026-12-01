@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
-import { fileURLToPath } from "node:url";
-import { readFile } from "node:fs/promises";
-import { runInNewContext } from "node:vm";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { Citation } from "../packages/site-components/src/citation/components.tsx";
 import config from "../vite.config.js";
 import publications from "../contents/publications.js";
+import services from "../contents/services.js";
 import { getProjectEntries, renderProjectPage } from "../build/project-pages.js";
 import { renderProjectCitationHtml } from "@site/components/citation/render";
-import { initializeProjectCitationBehavior } from "@site/components/citation/behavior";
+import { copyCitationText } from "@site/components/citation/behavior";
 import { renderPublicationItemHtml, renderProjectVideoHtml } from "../js/utils.js";
 import {
   renderProjectHeadingHtml as renderPackageProjectHeadingHtml,
@@ -17,10 +18,20 @@ import { renderNewsInline as renderPackageNewsInline } from "@site/components/sh
 import { renderNewsItemHtml, renderSelectedPublicationsHtml, renderServicesItemHtml } from "../js/renderers.js";
 import { renderServiceItemHtml as renderPackageServiceItemHtml } from "@site/components/service/render";
 
-const plugin = config.plugins.find((item) => item.name === "static-content-html");
+const plugin = config.plugins.find((item) => item.name === "react-pages");
+assert(plugin, "The page renderer is registered.");
 const projects = publications.filter((entry) => entry.projectUrl);
 const render = (entry) => plugin.transformIndexHtml.handler("", { filename: entry.projectUrl });
 const entry = projects[0];
+const decodeAttribute = (value) => value.replace(/&quot;/g, '"').replace(/&#x27;/g, "'")
+  .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+const islandProps = (html, name) => {
+  const tag = html.match(new RegExp(`<[^>]+data-island="${name}"[^>]*>`))?.[0];
+  assert(tag, `${name} has a hydration boundary`);
+  const encoded = tag.match(/data-island-props="([^"]*)"/)?.[1];
+  assert(encoded, `${name} has serialized props`);
+  return JSON.parse(decodeAttribute(encoded));
+};
 const headingFixture = {
   venue: "IEEE VR",
   venueKey: "ieee-vr",
@@ -52,11 +63,6 @@ const serviceFixture = {
 };
 assert.equal(renderServicesItemHtml(serviceFixture), renderPackageServiceItemHtml(serviceFixture),
   "Service list caller and package public service renderer produce identical rows");
-for (const callerPath of ["../build/project-pages.js", "../vite.config.js"]) {
-  const caller = await readFile(new URL(callerPath, import.meta.url), "utf8");
-  assert(caller.includes('from "@site/components/citation/render"'), `${callerPath} imports the package public render entry directly`);
-  assert(!caller.includes("build/project-citation.js"), `${callerPath} does not route through an intermediate re-export`);
-}
 const citationHtml = renderProjectCitationHtml(entry.citation.bibtex);
 assert(citationHtml.includes(`<pre class="project-citation-code"><code>${entry.citation.bibtex}</code></pre>`),
   "Shared citation output preserves the canonical BibTeX text exactly");
@@ -65,7 +71,35 @@ assert(citationHtml.includes('aria-label="Copy BibTeX" hidden') && citationHtml.
 assert(renderProjectCitationHtml('<&"').includes("&lt;&amp;&quot;"),
   "Shared citation escapes special characters");
 assert.throws(() => renderProjectCitationHtml("text", { headingLevel: "h1" }), /Unsupported project citation heading level/);
-assert.doesNotThrow(() => initializeProjectCitationBehavior(), "Package behavior import and no-DOM call are SSR-safe");
+assert.match(citationHtml, /aria-labelledby="project-citation-title"/);
+assert.match(citationHtml, /<h2 id="project-citation-title"/,
+  "The compatibility renderer retains the established default heading ID.");
+const citationInstances = [
+  { bibtex: "First citation", instanceId: "citation-first" },
+  { bibtex: "Second citation", instanceId: "citation-second", headingLevel: "h3" },
+];
+const citationPair = renderToStaticMarkup(createElement("main", null,
+  citationInstances.map((props) => createElement(Citation, { ...props, key: props.instanceId }))));
+assert.deepEqual([...citationPair.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]),
+  ["citation-first-title", "citation-second-title"], "Same-page citations have distinct explicit heading IDs.");
+for (const props of citationInstances) {
+  const standalone = renderToStaticMarkup(createElement(Citation, props));
+  assert(citationPair.includes(standalone),
+    "A citation rendered in a full document matches its independent hydration-root markup.");
+  assert(standalone.includes(`aria-labelledby="${props.instanceId}-title"`),
+    "Each citation references its own heading.");
+  assert.equal(renderProjectCitationHtml(props.bibtex, props), standalone,
+    "The compatibility renderer forwards explicit instance IDs.");
+}
+for (const instanceId of [undefined, null, "", " ", "citation first", "citation\tfirst", "citation\nfirst", "citation\u0000first"]) {
+  assert.throws(() => renderToStaticMarkup(createElement(Citation, { bibtex: "text", instanceId })),
+    /instanceId must be a non-empty HTML token/, "The core component requires a valid explicit instance ID.");
+  if (instanceId !== undefined) {
+    assert.throws(() => renderProjectCitationHtml("text", { instanceId }),
+      /instanceId must be a non-empty HTML token/, "The compatibility renderer rejects invalid explicit instance IDs.");
+  }
+}
+assert.equal(await copyCitationText("SSR"), false, "Clipboard helper is safe without a DOM.");
 for (const [project, key, pages] of [
   [projects[0], "11489759", "1100--1101"],
   [projects[1], "11489824", "368--372"],
@@ -135,14 +169,16 @@ for (const project of projects) {
   assert(resourcesStart < videoStart, "Resources precede the video");
   assert(citationStart > videoStart && citationStart < html.indexOf("</main>"), "Citation follows video inside main");
   assert(html.includes(`<code>${project.citation.bibtex}</code>`), "Static citation preserves canonical text");
+  assert.deepEqual(islandProps(html, "citation"), { bibtex: project.citation.bibtex, instanceId: "project-citation" },
+    "Citation hydration receives the authored text and the explicit server-rendered instance ID.");
   assert(html.includes('<pre class="project-citation-code"><code>') && html.includes('aria-label="Copy BibTeX" hidden'), "Wrapped citation needs no scroll tab stop and copy is progressively enhanced");
   assert(resources.includes(project.posterUrl || project.slidesUrl));
   assert(resources.includes(project.doi));
   assert(!resources.includes(project.youtubeUrl), "Video link belongs to its own section");
   assert(html.includes(`>${project.youtubeLabel}</h2>`));
-  assert(html.includes('loading="eager"') && html.includes('allowfullscreen'));
-  assert(html.includes('<link rel="preconnect" href="https://www.youtube-nocookie.com" />'));
-  assert(html.includes('referrerpolicy="strict-origin-when-cross-origin"'));
+   assert.match(html, /<iframe\b[^>]*loading="eager"[^>]*allowfullscreen(?:="")?/i);
+   assert.match(html, /<link\b[^>]*rel="preconnect"[^>]*href="https:\/\/www.youtube-nocookie.com"\s*\/?>/i);
+   assert.match(html, /referrerpolicy="strict-origin-when-cross-origin"/i);
   assert(html.includes('youtube-nocookie.com/embed/') && !html.includes('autoplay=1'));
   assert(!html.includes('Watch on YouTube'), "No standalone link below the player");
   assert.equal(renderPublicationItemHtml(project), renderPackagePublicationItemHtml(project),
@@ -153,30 +189,36 @@ assert((await render(projects[1])).includes('start=1'), "Existing video timestam
 assert.equal(renderProjectVideoHtml({}), "", "Missing video produces no empty section");
 assert.throws(() => renderProjectVideoHtml({ youtubeUrl: "https://example.com/watch?v=6GY7u8pQ9s8" }), /YouTube video/);
 
-const designSource = await readFile(new URL("../design-components.html", import.meta.url), "utf8");
-const design = await plugin.transformIndexHtml.handler(designSource, { filename: "design-components.html" });
-const indexSource = await readFile(new URL("../index.html", import.meta.url), "utf8");
-const homepage = await plugin.transformIndexHtml.handler(indexSource, { filename: "index.html" });
+const design = await plugin.transformIndexHtml.handler("", { filename: "design-components.html" });
+const homepage = await plugin.transformIndexHtml.handler("", { filename: "index.html" });
+const designLinks = await plugin.transformIndexHtml.handler("", { filename: "design-links.html" });
+assert.deepEqual(islandProps(design, "citation"), { bibtex: entry.citation.bibtex, headingLevel: "h3", instanceId: "project-citation" });
+for (const html of [homepage, designLinks]) {
+  assert.deepEqual(islandProps(html, "services"), { items: services, instanceId: "service-event" });
+  assert.match(html, /class="service-list"/, "Service islands retain their shared semantic rail.");
+  for (const [index, service] of services.entries()) {
+    assert(html.includes(`aria-describedby="service-event-description-${index}"`));
+    assert(html.includes(service.eventFullName), "Annotations remain available in static HTML.");
+  }
+}
+for (const html of [homepage, design, designLinks, baseline]) {
+  assert.match(html, /^<!DOCTYPE html><html\b/i, "The renderer emits a complete document without a slot template.");
+  assert.match(html, /<script\b[^>]*src="\/src\/client\/islands\.tsx"/,
+    "Interactive static documents load their shared hydration entry.");
+  assert.doesNotMatch(html, /src="\/js\/(?:project-citation|service-tooltip)\.js"/,
+    "Hydrated citation/service regions do not also load legacy behavior owners.");
+}
 const selectedRows = publications.filter((item) => item.selected);
+// Hydratable documents include text-boundary comments and hoist image hints.
+// Compare actual article markup independently of these serialization details.
+const publicationRows = (html) => (html.match(/<article class="editorial-publication-item">[\s\S]*?<\/article>/g) || [])
+  .map((row) => row.replace(/<!-- -->/g, ""));
 assert.equal(renderSelectedPublicationsHtml(selectedRows), renderPackageSelectedPublicationsHtml(selectedRows),
   "js/renderers.js forwards homepage/Design publication output to the same package API");
-assert(homepage.includes(renderPackageSelectedPublicationsHtml(selectedRows)),
-  "Homepage output contains the package-rendered selected publication rows");
-assert(design.includes(renderPackageSelectedPublicationsHtml(selectedRows.slice(0, 1))),
-  "Design output contains its package-rendered publication specimen");
-const publicationPackageSource = await readFile(new URL("../packages/site-components/src/publication/render.js", import.meta.url), "utf8");
-assert(!/from\s+["'](?:\.\.\/\.\.\/|\.\.\/\.\.\/\.\.\/)?(?:js|contents|build)\//.test(publicationPackageSource),
-  "Publication package renderer must not import site modules");
-assert(publicationPackageSource.includes('../shared/inline-markdown.js')
-  && publicationPackageSource.includes('../shared/news-inline.js')
-  && publicationPackageSource.includes('../shared/venue.js'),
-"Publication renderer consumes shared rules from responsibility-specific modules");
-const siteRenderersSource = await readFile(new URL("../js/renderers.js", import.meta.url), "utf8");
-assert(siteRenderersSource.includes('from "@site/components/shared/date"'),
-  "Site renderers consume date formatting from its shared package entry");
-const siteUtilsSource = await readFile(new URL("../js/utils.js", import.meta.url), "utf8");
-assert(siteUtilsSource.includes('from "@site/components/shared/render"'),
-  "Site utility compatibility exports consume shared rendering from its shared package entry");
+assert.deepEqual(publicationRows(homepage), publicationRows(renderPackageSelectedPublicationsHtml(selectedRows)),
+   "Homepage output contains the package-rendered selected publication rows");
+assert.deepEqual(publicationRows(design), publicationRows(renderPackageSelectedPublicationsHtml(selectedRows.slice(0, 1))),
+   "Design output contains its package-rendered publication specimen");
 const citationSection = (html) => html.match(/<section class="project-section project-citation"[\s\S]*?<\/section>/)?.[0];
 const designCitation = citationSection(design);
 assert(designCitation, "Design guide renders the project citation specimen");
@@ -184,68 +226,64 @@ assert.equal(designCitation, renderProjectCitationHtml(projects[0].citation.bibt
   "Guide calls the shared renderer directly at its required heading level");
 assert.equal(citationSection(await render(projects[0])), citationHtml,
   "Project template calls the shared renderer at its required heading level");
-assert(design.includes('src="/js/project-citation.js"'), "Guide citation uses the project copy control");
-
-const citationScript = `${(await readFile(new URL("../packages/site-components/src/citation/behavior.js", import.meta.url), "utf8")).replace("export const", "const")}\ninitializeProjectCitationBehavior();`;
-for (const mode of ["success", "insecure", "rejected", "failure", "throws"]) {
-  let handler;
+for (const mode of ["success", "insecure", "unavailable", "rejected", "failure", "throws"]) {
   let copied;
+  let fallbackCalls = 0;
   let removed = false;
   let restoredFocus = false;
   let restoredRange = false;
-  let timerId = 0;
-  const timers = new Map();
+  let selected = false;
   const range = { cloneRange: () => "saved range" };
   const selection = { rangeCount: 1, getRangeAt: () => range, removeAllRanges: () => {}, addRange: (value) => { restoredRange = value === "saved range"; } };
-  const field = { setAttribute: () => {}, select: () => {}, remove: () => { removed = true; } };
-  const code = { textContent: entry.citation.bibtex };
-  const button = { hidden: true, attributes: new Set(), addEventListener: (_event, callback) => { handler = callback; },
-    toggleAttribute(name, enabled) { if (enabled) this.attributes.add(name); else this.attributes.delete(name); },
-    removeAttribute(name) { this.attributes.delete(name); } };
-  const status = { textContent: "", attributes: new Set(),
-    toggleAttribute(name, enabled) { if (enabled) this.attributes.add(name); else this.attributes.delete(name); },
-    removeAttribute(name) { this.attributes.delete(name); } };
-  const elements = { code, ".project-citation-copy": button, ".project-citation-status": status };
-  runInNewContext(citationScript, {
-    document: { querySelector: () => ({ querySelector: (selector) => elements[selector] }),
-      activeElement: { focus: () => { restoredFocus = true; } }, createElement: () => field,
-      body: { append: () => {} }, execCommand: () => {
+  const attributes = new Map();
+  const field = {
+    setAttribute: (name, value) => attributes.set(name, value),
+    select: () => { selected = true; },
+    remove: () => { removed = true; },
+  };
+  const environment = {
+    document: {
+      activeElement: { focus: (options) => { assert.deepEqual(options, { preventScroll: true }); restoredFocus = true; } },
+      createElement: (tag) => { assert.equal(tag, "textarea"); return field; },
+      body: { append: (element) => { assert.equal(element, field); } },
+      execCommand: (command) => {
+        assert.equal(command, "copy");
+        assert.equal(selected, true);
+        fallbackCalls++;
         if (mode === "throws") throw new Error("Denied");
         if (mode === "failure") return false;
         copied = field.value;
         return true;
       } },
     window: { isSecureContext: !["insecure", "failure", "throws"].includes(mode), getSelection: () => selection },
-    navigator: { clipboard: { writeText: async (text) => {
+    navigator: { clipboard: mode === "unavailable" ? undefined : { writeText: async (text) => {
+      assert(!["insecure", "failure", "throws"].includes(mode), "Insecure contexts use selection copying directly.");
       if (mode === "rejected") throw new Error("Denied");
       copied = text;
     } } },
-    setTimeout: (callback, delay) => { assert.equal(delay, 2000); timers.set(++timerId, callback); return timerId; },
-    clearTimeout: (id) => timers.delete(id),
-  });
-  assert.equal(button.hidden, false);
-  await handler();
-  const success = !["failure", "throws"].includes(mode);
-  assert.equal(status.textContent, success ? "BibTeX copied." : "Copy failed.");
-  assert.equal(copied, success ? code.textContent : undefined);
-  assert.equal(button.attributes.has("data-copied"), success);
-  assert.equal(status.attributes.has("data-failed"), !success);
-  assert.equal(removed, mode !== "success");
-  assert.equal(restoredFocus, mode !== "success");
-  assert.equal(restoredRange, mode !== "success");
-  await handler();
-  assert.equal(timers.size, 1, "Repeated clicks replace the feedback timer");
-  [...timers.values()][0]();
-  assert.equal(status.textContent, "");
-  assert.equal(button.attributes.has("data-copied"), false);
-  assert.equal(status.attributes.has("data-failed"), false);
+  };
+  const descriptors = Object.fromEntries(Object.keys(environment).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  try {
+    for (const [key, value] of Object.entries(environment)) Object.defineProperty(globalThis, key, { configurable: true, value });
+    const success = !["failure", "throws"].includes(mode);
+    assert.equal(await copyCitationText(entry.citation.bibtex), success, `${mode} reports copy outcome`);
+    assert.equal(copied, success ? entry.citation.bibtex : undefined, "Copied text preserves authored indentation.");
+    assert.equal(fallbackCalls, mode === "success" ? 0 : 1);
+    assert.equal(removed, mode !== "success", "Fallback always removes its temporary field.");
+    assert.equal(restoredFocus, mode !== "success");
+    assert.equal(restoredRange, mode !== "success");
+    if (mode !== "success") {
+      assert.equal(attributes.get("readonly"), "");
+      assert.equal(attributes.get("aria-hidden"), "true");
+      assert.equal(field.tabIndex, -1);
+      assert.equal(field.className, "project-citation-temporary");
+    }
+  } finally {
+    for (const [key, descriptor] of Object.entries(descriptors)) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  }
 }
 
-const messages = [];
-const server = { ws: { send: (message) => messages.push(message) } };
-const template = fileURLToPath(new URL("../templates/project.html", import.meta.url));
-assert.deepEqual(plugin.handleHotUpdate({ file: template, server }), []);
-assert.deepEqual(messages, [{ type: "full-reload", path: "*" }]);
-assert.equal(plugin.handleHotUpdate({ file: fileURLToPath(new URL("../index.html", import.meta.url)), server }), undefined);
-assert.equal(messages.length, 1, "Unrelated files retain Vite's normal update behavior");
-console.log("Project page checks passed: optional details, shared shell, escaping, isolation and template reload.");
+console.log("Project page checks passed: metadata validation, optional details, shared React output, escaping, isolation, video and clipboard fallback.");

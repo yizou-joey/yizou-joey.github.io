@@ -1,0 +1,24 @@
+import DesignNavigation from "./navigation";
+
+export const metadata = {
+  title: "Images & Surfaces | Design Guide | Yi Zou",
+  description: "Images & Surfaces in the design guide of Yi Zou's academic website.",
+};
+
+export default function DesignMaterialPage() {
+  return (
+    <main id="design-content" className="design-page design-doc page-gutter section-rail-l1">
+      <DesignNavigation currentId="material" />
+      <div className="design-doc-main">
+        <header className="design-hero">
+          <p className="design-eyebrow">Foundations</p>
+          <h1 className="type-title-hero" lang="en">Images &amp; Surfaces</h1>
+          <p className="design-lede type-body-bio">Images serve the content. Stickers retain their silhouette, while borders and shadows stay understated.</p>
+        </header>
+        <section className="design-section" id="material">
+          <div className="design-demo-grid design-material"><figure className="design-demo"><img className="news-mascot-sticker" src="/files/generated/logos/ieee-vr-26-mascot-sticker.webp" width="80" height="80" alt="IEEE VR otter mascot sticker" /><figcaption><strong>Sticker</strong><br />Original colors, white edge, subtle paper shadow</figcaption></figure><figure className="design-demo"><img src="/files/generated/projects/dodgeui.webp" width="960" height="540" alt="Illustration of the DodgeUI research project" /><figcaption><strong>Research Image</strong><br />Imagery supports the research narrative</figcaption></figure><div className="design-demo"><span className="design-award">Best Poster Award</span><p>Semantic emphasis, not a decorative accent.</p></div></div>
+        </section>
+      </div>
+    </main>
+  );
+}

@@ -2172,6 +2172,7 @@ span.site-header-link {
 
 /* === Components: section lists and dates === */
 #news-list,
+[data-news-list],
 #education-list,
 #teaching-list,
 .service-list,
@@ -2187,6 +2188,7 @@ span.site-header-link {
 }
 
 #news-list,
+[data-news-list],
 #education-list,
 #teaching-list,
 .service-list {
@@ -2214,7 +2216,8 @@ span.site-header-link {
   width: var(--news-copy-width);
 }
 
-.profile-news-panel #news-list {
+.profile-news-panel #news-list,
+.profile-news-panel [data-news-list] {
   width: 100%;
   margin: 0;
   gap: var(--space-20);
@@ -2248,7 +2251,8 @@ span.site-header-link {
   scrollbar-width: none;
 }
 
-.news-scroll-region.is-scrollable #news-list > * {
+.news-scroll-region.is-scrollable #news-list > *,
+.news-scroll-region.is-scrollable [data-news-list] > * {
   min-block-size: var(--news-item-block-size, 0);
   scroll-snap-align: start;
   scroll-snap-stop: always;

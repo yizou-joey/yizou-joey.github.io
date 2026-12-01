@@ -3,12 +3,21 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
   "exports": {
+    "./react": "./src/react.ts",
+    "./citation/react": "./src/citation/components.tsx",
+    "./publication/react": "./src/publication/components.tsx",
+    "./service/react": "./src/service/components.tsx",
     "./citation/render": "./src/citation/render.js",
     "./citation/behavior": "./src/citation/behavior.js",
     "./escape-html": "./src/escape-html.js",
     "./publication/render": "./src/publication/render.js",
     "./shared/render": "./src/shared/render.js",
+    "./shared/asset": "./src/shared/asset.js",
     "./shared/date": "./src/shared/date.js",
     "./service/render": "./src/service/render.js",
     "./service/behavior": "./src/service/behavior.js"

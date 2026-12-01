@@ -1,8 +1,14 @@
 # Content Guide
 
 Content lives in `contents/*.js`. Each section is one ES module that exports its
-content as the default value. There is no field whitelist: renderers use the
+content as the default value. There is no general field whitelist: React components use the
 fields they recognize and ignore the rest.
+
+Published page structure is authored in `src/pages/`, with shared components in
+`src/components/` and `packages/site-components/`. Root HTML files are Vite
+entry markers; edit data or TSX rather than putting content in those files.
+Build-time rendering produces readable HTML. Only explicit interactive islands
+hydrate, so content authoring does not require a client-side page application.
 
 ## Lists
 
@@ -49,8 +55,8 @@ Machine-readable dates use the available ISO precision: `YYYY`, `YYYY-MM`, or
 - Use `dateLabel` or `periodLabel` only when the displayed wording should differ
   from the automatically formatted ISO value.
 
-List order is preserved except for news and the full publications page, which
-are sorted newest first by `date`. Homepage publications set `selected: true`
+List order is preserved except for news, which is sorted newest first by `date`.
+The retained full-publications archive is not a production page. Homepage publications set `selected: true`
 with a boolean value.
 
 ## Assets and venues
@@ -112,15 +118,17 @@ The page reuses the entry's title, authors, venue, resource links, DOI, and
 `preview: { src, alt, fit }`. Do not copy these values into page HTML.
 `abstractVerifiedOn` records the original verification date; moving content does
 not constitute a new verification. The generated HTML preserves the DOI and
-verification date in a comment beside the abstract.
+verification date as `data-abstract-doi` and `data-abstract-verified-on`
+attributes on the abstract.
 
-`templates/project.html` owns the shared project structure, metadata tags, figure
-markup, and site-shell slots. `build/project-pages.js` validates project data and
-fills this template; the shared site shell supplies navigation, theme controls,
-and the footer afterward. The existing root HTML files are entry markers;
-Vite replaces them with the populated template before processing assets. To add
-a project, add its publication fields and a root HTML entry file named by
-`projectUrl`. Build inputs and output checks derive project pages from that field.
+`src/pages/project.tsx` owns shared project structure and figure markup.
+`build/project-pages.js` validates project data; `build/react-pages.tsx` selects
+the page and metadata and renders it through `SiteDocument` in
+`src/components/site.tsx`. The document supplies navigation, theme controls,
+resources, and footer. Published HTML source files are entry markers;
+Vite replaces them with the rendered React document before processing assets. To add
+a project, add its publication fields and an HTML entry in `html/projects/`
+named by `projectUrl`. Build inputs and output checks derive project pages from that field.
 Project URLs are root-level `.html` filenames. Project content, DOI, and preview
 image are required; the build rejects missing values or duplicate page entries.
 
@@ -145,12 +153,18 @@ adding a visible label beside the checkmark.
 
 ### Project-specific details
 
-The shared template is the page shell, not a fixed outline for every project.
+The shared project component is the page shell, not a fixed outline for every project.
 Keep the opening title, resources, abstract, and preview figure shared. Add optional
 `project.detailsHtml` for the project's own sections after that opening. Omit it
 for a short page; no empty details container is rendered.
 
-For a longer project, put the authored HTML in its own content module, such as
+`detailsHtml` is retained as an explicitly trusted authored-HTML compatibility
+field, not a way to inject whole page templates or runtime React. A future
+project-specific typed React details component can be selected by an explicit
+registry when real content needs it; that extension is not required to author
+the current data and must preserve the shared opening.
+
+For an existing HTML-based longer project, put the authored HTML in its own content module, such as
 `contents/dodgeui-details.js`, exporting a string. Import that string in
 `contents/publications.js` and assign it to `project.detailsHtml`. Each project
 can have a different number and order of sections, figures, lists, or videos.
@@ -176,16 +190,15 @@ public-relative asset paths. Details HTML is trusted repository-authored markup;
 do not insert untrusted HTML. Metadata and abstract text remain escaped.
 
 A project-specific diagram or interaction can use its own semantic class and
-module inside this slot. Add such behavior only when the actual content needs it.
+module within these details. Add such behavior only when the actual content needs it.
 Keep styles in `css/styles.css` and reuse its tokens. Do not copy the whole page
-template or add a layout registry for hypothetical future variants. Keep
+component or add a layout registry for hypothetical future variants. Keep
 `.project-title` and `#project-image` in the shared opening so navigation retains
 its stable targets. If a real project later needs a different opening, make that
 specific change then instead of forcing every page into a new abstraction.
 
-During development, editing the shared template reloads open pages. Imported
-content modules remain dependencies of the Vite configuration and trigger its
-normal restart/reload behavior.
+During development, editing page/components or content triggers full-page
+reloads so static HTML and serialized island props remain in sync.
 
 ### Navigation behavior
 
@@ -196,19 +209,17 @@ motion navigates immediately. Other same-site pages use the 200ms default
 fade; native cross-document transitions are used where supported, and browsers
 without them fade a page-background veil.
 
-Home returns to the saved homepage scroll position. Direct visits without saved
-context return to the matching paper title. The return transition connects the
-project heading to that title. Compatibility title layers crossfade while moving,
-and page content fades in concurrently. This path allows homepage layout to
-settle for two animation frames; it does not wait for document-wide font loading.
-A failed native return keeps the destination visible instead of replaying its fade.
-Later returns in that tab use the compatibility path. Reduced motion skips the
-animation while preserving scroll restoration and cleanup. Without storage,
-the ordinary Home link remains available.
+Native history and the browser own scroll restoration. When both the departing
+project heading and destination publication title are visible, the native return
+transition connects their snapshots; otherwise navigation uses the page fade.
+Direct visits do not synthesize a saved return position. Transfer records are
+short-lived and source/destination-checked. Unsupported browsers use the
+document-level veil fallback, not a separate compatibility title animation.
+Reduced motion skips animation. Without storage the ordinary links still work.
 
 Returned previews and title hover emphasis remain suppressed until pointer
 movement or keyboard navigation. CSS owns animation durations and curves;
-`js/project-transition.js` reads the same values for compatibility animations.
+`js/project-transition.js` reads the same values for native title animations.
 Keep duration tokens in milliseconds. The implementation is the source of truth
 for exact timing; this guide does not duplicate a frame-by-frame timeline.
 
@@ -223,7 +234,8 @@ Local assets use public-relative paths such as
 reference is missing.
 
 Venue accents use `venueKey`. Their small display registry lives beside the
-rendering helpers in `js/utils.js`; unregistered venues simply render without a
+shared package helpers in `packages/site-components/src/shared/venue.js`;
+unregistered venues simply render without a
 special accent.
 
 Run `npm run build` or `npm run check` after editing content. Both commands build

@@ -3,12 +3,14 @@ import { readFile } from "node:fs/promises";
 import services from "../contents/services.js";
 import { renderListHtml, renderServicesItemHtml } from "../js/renderers.js";
 import { initializeServiceTooltip } from "@site/components/service/behavior";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { ServiceList } from "@site/components/service/react";
+import { InlineMarkdown } from "../packages/site-components/src/shared/inline-react.tsx";
+import { renderInlineMarkdown } from "../packages/site-components/src/shared/inline-markdown.js";
+import { renderServiceListHtml } from "../packages/site-components/src/service/render.js";
 
 assert.doesNotThrow(() => initializeServiceTooltip(), "Importing and initializing without a DOM is safe.");
-const source = await readFile(new URL("../js/service-tooltip.js", import.meta.url), "utf8");
-assert.match(source, /import\s*\{\s*initializeServiceTooltip\s*\}\s*from\s*["']@site\/components\/service\/behavior["']/);
-assert.match(source, /initializeServiceTooltip\(\)/);
-assert.equal(source.trim().split("\n").length, 3, "The site entry remains a thin public-API initializer.");
 const styles = await readFile(new URL("../css/styles.css", import.meta.url), "utf8");
 const serviceStyles = styles.slice(styles.indexOf(".service-event a[aria-describedby]::after"), styles.indexOf("/* === Component: service mascot sticker === */"));
 assert.match(serviceStyles, /height:\s*var\(--link-underline-rest-width\)/);
@@ -22,6 +24,10 @@ const eventTarget = () => {
     addEventListener(type, callback) {
       listeners.set(type, [...(listeners.get(type) || []), callback]);
     },
+    removeEventListener(type, callback) {
+      listeners.set(type, (listeners.get(type) || []).filter((listener) => listener !== callback));
+    },
+    listenerCount: () => [...listeners.values()].reduce((count, callbacks) => count + callbacks.length, 0),
     dispatch(type, event = {}) {
       for (const callback of listeners.get(type) || []) callback(event);
     },
@@ -36,7 +42,7 @@ const createPage = () => {
       ...eventTarget(),
       classList: {
         add: (value) => classes.add(value),
-        remove: (value) => classes.delete(value),
+        remove: (...values) => values.forEach((value) => classes.delete(value)),
         contains: (value) => classes.has(value),
         toggle(value, enabled) {
           if (enabled) classes.add(value);
@@ -85,8 +91,8 @@ const createPage = () => {
       if (timer.at <= time && timers.delete(id)) timer.callback();
     }
   };
-  initializeServiceTooltip(context);
-  return { entries, document, window, context, fine, wide, reduced, frame, advance };
+  const cleanup = initializeServiceTooltip(context);
+  return { entries, document, window, context, fine, wide, reduced, frame, advance, cleanup, timers, frames };
 };
 const mouse = { pointerType: "mouse" };
 
@@ -98,6 +104,68 @@ assert.ok(html.includes("17th ACM Multimedia Systems Conference"));
 assert.ok(!renderServicesItemHtml({ event: "No link", eventFullName: "Test" }).includes('role="tooltip"'));
 assert.ok(!renderServicesItemHtml({ event: "[Test](https://example.com)" }).includes('role="tooltip"'));
 assert.ok(renderServicesItemHtml({ event: "[Test](https://example.com)", eventFullName: "<Full> & Name" }).includes("&lt;Full&gt; &amp; Name"));
+const listHtml = renderToStaticMarkup(createElement(ServiceList, { items: services, id: "services-list", instanceId: "service-event" }));
+assert.match(listHtml, /<div id="services-list" class="service-list">/);
+// React may hoist eager image preloads; compare the semantic rows, not hint placement.
+const rows = (value) => value.replace(/<link\b[^>]*rel="preload"[^>]*\/?>/g, "");
+assert.equal(rows(listHtml), `<div id="services-list" class="service-list">${rows(html)}</div>`,
+  "The lifecycle list and legacy adapter render the same accessible service rows.");
+
+// Compare the supported mini grammar with the existing renderer, including
+// emphasis both inside link labels and around links, rather than flattening it.
+const normalizeMarkup = (value) => value.replaceAll("<br />", "<br/>").replaceAll("&#x27;", "'");
+for (const value of [
+  "Plain <tag> & \"quoted\" 'text'",
+  "**Strong** and *emphasis* and ***both***",
+  "[**Strong** and *emphasis*](https://example.com/?a=1&b=2)",
+  "**Before [link](https://example.com) after**",
+  "*Before [link](/local.html) after*",
+  "[Prof. Someone](/person) and [mail](mailto:test@example.com)",
+  "First\nSecond\\nThird",
+  "[Blocked](javascript:alert) and **still strong**",
+  "Unclosed [link and **unfinished and *",
+  "\u0000 literal marker [link](/local)",
+  "\ue000\ue001 literal markers **[link](/local)**",
+]) {
+  assert.equal(
+    normalizeMarkup(renderToStaticMarkup(createElement(InlineMarkdown, { value }))),
+    normalizeMarkup(renderInlineMarkdown(value)),
+    `React preserves mini Markdown semantics: ${JSON.stringify(value)}`,
+  );
+}
+const literalUrl = renderToStaticMarkup(createElement(InlineMarkdown, {
+  value: "[**Label**](https://example.com/**literal**?x=*value*)",
+}));
+assert.match(literalUrl, /href="https:\/\/example.com\/\*\*literal\*\*\?x=\*value\*"/,
+  "Emphasis parsing never modifies the URL attribute.");
+assert.match(literalUrl, /<strong>Label<\/strong><\/a>/);
+const special = {
+  event: '**[<First> & "name"](https://example.com/?a="quoted"&b=2)** and [Second](/second)',
+  eventFullName: "<script>alert</script> & \"Full\"",
+  eventEdition: "  17th\n ",
+  location: "*Somewhere* & <elsewhere>",
+};
+const specialHtml = renderServicesItemHtml(special);
+assert.match(specialHtml, /<strong><a aria-describedby="service-event-description-0"/);
+assert.match(specialHtml, /href="https:\/\/example.com\/\?a=&quot;quoted&quot;&amp;b=2"/);
+assert.match(specialHtml, /&lt;First&gt; &amp; &quot;name&quot;<\/a><\/strong>/);
+assert.match(specialHtml, /17th &lt;script&gt;alert&lt;\/script&gt; &amp; &quot;Full&quot;/);
+assert.match(specialHtml, /<em>Somewhere<\/em> &amp; &lt;elsewhere&gt;/);
+assert.equal((specialHtml.match(/aria-describedby=/g) || []).length, 1, "Only the first link owns the tooltip.");
+assert.doesNotMatch(specialHtml, /<script>|aria-expanded/);
+assert.doesNotMatch(renderServicesItemHtml({ event: "[Blocked](javascript:alert)", eventFullName: "Full" }), /<a |role="tooltip"/);
+assert.match(renderServicesItemHtml({ detail: "**Detail** [local](/local)" }), /<strong>Detail<\/strong> <a href="\/local"/);
+
+const instanceHtml = ["service-event", "service-other"].map((instanceId) =>
+  renderToStaticMarkup(createElement(ServiceList, { items: [special], instanceId })));
+for (const [index, instanceId] of ["service-event", "service-other"].entries()) {
+  const ownId = `${instanceId}-description-0`;
+  assert.ok(instanceHtml[index].includes(`aria-describedby="${ownId}"`));
+  assert.ok(instanceHtml[index].includes(`id="${ownId}" role="tooltip"`));
+  assert.equal(instanceHtml[index], `<div class="service-list">${renderServiceListHtml([special], instanceId)}</div>`);
+}
+const descriptionIds = [...instanceHtml.join("").matchAll(/ id="([^"]+)"/g)].map((match) => match[1]);
+assert.equal(new Set(descriptionIds).size, 2, "Two lists have distinct stable description IDs.");
 
 let page = createPage();
 let [first, second] = page.entries;
@@ -232,4 +300,69 @@ assert.ok(!first.open(), "Release retracts the connector despite retained mouse 
 first.link.dispatch("pointerenter", mouse);
 assert.ok(first.open(), "Fresh hover works after dragging.");
 
-console.log("Service tooltip checks passed: rendering, timing, keyboard focus scrolling, dismissal, drag cancellation, touch and reduced motion.");
+// Lifecycle teardown removes every owner and pending callback, allowing remount.
+for (const pending of ["hide", "focus"]) {
+  page = createPage();
+  [first] = page.entries;
+  first.link.dispatch("pointerenter", mouse);
+  if (pending === "hide") first.link.dispatch("pointerleave");
+  else first.link.dispatch("focus");
+  assert.ok(page.timers.size + page.frames.size > 0);
+  page.cleanup();
+  assert.equal(page.timers.size, 0);
+  assert.equal(page.frames.size, 0);
+  assert.ok(!first.open());
+  for (const target of [page.document, page.window, page.fine, page.wide,
+    ...page.entries.flatMap(({ link, tooltip }) => [link, tooltip])]) {
+    assert.equal(target.listenerCount(), 0, "Unmount removes listeners from all targets.");
+  }
+  first.link.dispatch("pointerenter", mouse);
+  page.advance(500);
+  page.frame();
+  assert.ok(!first.open(), "Detached controllers cannot reopen tooltips.");
+  const cleanup = initializeServiceTooltip(page.context);
+  first.link.dispatch("pointerenter", mouse);
+  assert.ok(first.open(), "A fresh lifecycle owner works after cleanup.");
+  cleanup();
+}
+page = createPage();
+page.cleanup();
+const [scoped, outside] = page.entries;
+const cleanupScoped = initializeServiceTooltip({
+  ...page.context,
+  root: { querySelectorAll: () => [{ querySelector: (selector) => selector.startsWith("a") ? scoped.link : scoped.tooltip }] },
+});
+outside.link.dispatch("pointerenter", mouse);
+assert.ok(!outside.open(), "An island controller does not attach outside its root.");
+scoped.link.dispatch("pointerenter", mouse);
+assert.ok(scoped.open());
+cleanupScoped();
+
+// Two controllers share document/window but never own each other's elements,
+// timers, or teardown. Global Escape still dismisses both.
+page = createPage();
+page.cleanup();
+const controllers = page.entries.map((entry) => initializeServiceTooltip({
+  ...page.context,
+  root: { querySelectorAll: () => [{ querySelector: (selector) => selector.startsWith("a") ? entry.link : entry.tooltip }] },
+}));
+[first, second] = page.entries;
+first.link.dispatch("pointerenter", mouse);
+assert.ok(first.open() && !second.open());
+second.link.dispatch("focus");
+page.frame();
+assert.ok(first.open() && second.open(), "Each root has its own active tooltip.");
+first.link.dispatch("pointerleave");
+controllers[0]();
+assert.ok(!first.open() && second.open(), "Unmounting one list leaves the other active.");
+assert.equal(first.link.listenerCount(), 0);
+assert.ok(second.link.listenerCount() > 0);
+page.advance(200);
+assert.ok(second.open(), "Unmount cancels only its own delayed dismissal.");
+page.document.dispatch("keydown", { key: "Escape" });
+assert.ok(!second.open());
+controllers[1]();
+assert.equal(page.document.listenerCount(), 0);
+assert.equal(page.window.listenerCount(), 0);
+
+console.log("Service tooltip checks passed: JSX/Markdown/escaping, instance IDs, timing, focus, dismissal, dragging, touch, reduced motion, root isolation and lifecycle cleanup.");

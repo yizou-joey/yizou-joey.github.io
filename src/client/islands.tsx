@@ -5,6 +5,10 @@ import type { IslandData } from "../components/island-contract";
 // Each page requests only the interactive component kinds it actually contains.
 // Static page compositions, metadata and other contents never enter this graph.
 const loaders: { [Name in keyof IslandData]: (props: IslandData[Name]) => Promise<ReactNode> } = {
+  toolSample: async () => {
+    const { ToolSample } = await import("../components/tool-sample");
+    return <ToolSample />;
+  },
   citation: async (props) => {
     const { Citation } = await import("@site/components/citation/react");
     return <Citation {...props} />;

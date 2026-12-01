@@ -94,7 +94,7 @@ async function checkCitation(page) {
   const button = page.locator(".project-citation-copy");
   if (!await button.count()) return;
   await button.waitFor({ state: "visible" });
-  const bibtex = await page.locator(".project-citation-code code").textContent();
+  const bibtex = await page.locator(".project-citation .project-citation-code code").textContent();
   const status = page.locator(".project-citation-status");
   // Coverage follows the origin's real isSecureContext value (not mocked).
   // Insecure HTTP exercises selection copying only, including "success" mode.

@@ -174,7 +174,7 @@ if (!errors.length) {
     const filePath = path.join(distRoot, fileName);
     let html = "";
     try {
-      html = await readUtf8(filePath);
+      html = (await readUtf8(filePath)).replace(/&#(?:x27|39);/gi, "'");
     } catch {
       report(`dist/${fileName} is missing.`);
       continue;
@@ -186,8 +186,11 @@ if (!errors.length) {
       report(`${fileName} is missing the navigation transition bootstrap.`);
     }
     const usesCitationBehavior = fileName === "design-components.html" || projectEntries.some((entry) => entry.projectUrl === fileName);
-    if (usesCitationBehavior !== /\/assets\/project-citation-[^"\s]+\.js/.test(html)) {
-      report(`${fileName} has an unexpected project-citation behavior bundle reference.`);
+    if (usesCitationBehavior !== /\bdata-island="citation"/.test(html)) {
+      report(`${fileName} has an unexpected citation hydration boundary.`);
+    }
+    if (/\bdata-island=/.test(html) !== /\/assets\/islands-[^"\s]+\.js/.test(html)) {
+      report(`${fileName} must load the React entry only when it has interactive islands.`);
     }
     const designDownloadCount = (html.match(/<a\b(?=[^>]*\shref="\/DESIGN\.md")(?=[^>]*\sdownload(?=[\s=>]))[^>]*>/g) || []).length;
     if (designDownloadCount !== (fileName === "design.html" ? 1 : 0)) {
@@ -196,7 +199,7 @@ if (!errors.length) {
     if (fileName === "design.html") {
       const source = await readUtf8(path.join(root, "DESIGN.md"));
       const downloaded = await readUtf8(path.join(distRoot, "DESIGN.md"));
-      const visualSource = await readUtf8(path.join(root, "design.html"));
+      const visualSource = await readUtf8(path.join(root, "html/design/design.html"));
       if (downloaded !== source) report("Downloaded DESIGN.md differs from the source.");
       if (!/<html lang="en">/.test(visualSource) || /[\u3400-\u9fff]/u.test(visualSource + source)) report("Design atlas and companion guide must be authored in English.");
     }
@@ -228,7 +231,8 @@ if (!errors.length) {
       for (const content of [project.abstract, `${project.name} — Yi Zou`, project.description, preview.src, preview.alt]) {
         if (!html.includes(escapeHtml(content))) report(`${fileName} is missing project content: ${content}`);
       }
-      if (!html.includes(`Abstract verified against ${escapeHtml(projectEntry.doi)} on ${escapeHtml(project.abstractVerifiedOn)}.`)) {
+      if (!html.includes(`data-abstract-doi="${escapeHtml(projectEntry.doi)}"`)
+        || !html.includes(`data-abstract-verified-on="${escapeHtml(project.abstractVerifiedOn)}"`)) {
         report(`${fileName} is missing abstract provenance.`);
       }
       if ((preview.fit === "contain") !== /<img class="project-image--contain"/.test(html)) {

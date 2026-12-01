@@ -6,75 +6,87 @@ implementation belongs in `css/styles.css`; the shared design guide belongs in
 
 ## Architecture
 
-The site is a Vite multi-page application with these production entry pages:
+The site is a React-authored, statically rendered Vite multi-page application.
+`build/react-pages.tsx` is the published page registry and document renderer:
 
 - `index.html`: homepage and selected research.
 - `404.html`: not-found page.
-- `design.html`: design guide and live specimens, not linked from navigation.
-- `design-color.html`: the Color page of the design guide, with live token values and copyable names.
+- `design.html` and the `design-*.html` entries registered there: independently
+  composed guide pages, including Color, Typography, Space, Material, Links,
+  Components, and Principles. Guide content is not generated from Markdown.
 - Project URLs declared in `contents/publications.js`: currently `dodgeui.html`
-  and `contextual-recovery.html`, rendered from `templates/project.html`.
+  and `contextual-recovery.html`, rendered by `src/pages/project.tsx`.
 
 `publications.html` remains a development-only archive shell; it is not built
 or populated with publication content. `cv.html` is also a development-only
-archive: it renders the Education section moved off the homepage, using
-`contents/education.js`. Neither archive is linked from the production navigation.
-Theme support includes both retained pages. Experimental pages are outside the
-theme bootstrap whitelist.
+archive associated with the Education section moved off the homepage and
+`contents/education.js`. Neither archive is linked from production navigation
+or included in `pageFiles`. Retained archive development handling is separate
+from published page rendering; verify it explicitly when changing that support.
+Experimental pages are also outside the published registry.
 
 Section content is stored in single-purpose ES modules under `contents/*.js`.
-Shared renderers in `js/renderers.js` and formatting helpers in `js/utils.js`
-turn those values into HTML. The content modules have no runtime schema or
-field whitelist; renderers consume the fields they recognize.
+`src/components/content.tsx` and focused `@site/components/*/react` components
+render those values. The content modules have no general runtime schema or
+field whitelist; components consume recognized fields, while project
+validation remains in `build/project-pages.js`. Shared inline-formatting
+helpers are available through `@site/components/shared/render` and
+`@site/components/shared/date`. Legacy render exports adapt React components
+where retained callers need strings; they are not a second page implementation.
 
 `src/styles.css` is the Vite stylesheet entry. It loads Tailwind and then the
 shared visual implementation in `css/styles.css`.
 
 ## Static Content Pipeline
 
-The source HTML files contain lightweight target containers. The custom Vite
-HTML transform imports content modules, renders each section, injects the
-result, and marks the target with `data-content-rendered="static"`.
+Published HTML source files are entry markers. Vite's pre-HTML transform calls
+`renderPage(fileName)` from `build/react-pages.tsx`, replacing the marker with a
+complete document before Vite processes assets. Page structure lives in
+`src/pages/*.tsx` and `src/pages/design/*.tsx`, not in root HTML or string
+templates. The document is serialized with `renderToString` and an explicit
+doctype; this preserves text boundaries needed by the islands' first render.
 
-`build/project-pages.js` selects project entries, validates their unique root-level
-URLs and required metadata, and fills `templates/project.html`, including the
-optional details and video slots. `build/static-content.js` provides the container
-injection helper shared by homepage, project, and retained CV rendering. The Vite
-configuration coordinates these renderers, the shared shell, and script injection;
-it also uses the exported project template path for development reloads.
+`build/project-pages.js` selects/validates unique project URLs and metadata;
+`src/pages/project.tsx` composes the opening, optional authored details, video,
+and citation island. `src/components/site.tsx` composes the common document.
+The former template-slot and static-container injection pipeline is removed
+from published rendering. Static sections retain useful output markers where
+checks or consumers need them.
 
 Content is therefore present in the deployed HTML before browser JavaScript
 runs. Crawlers and readers do not need to fetch or interpret source content.
 The content modules remain outside `public/` and are not deployed separately.
 
-`design.html` is the independently authored visual atlas. Its academic examples
-use the same content and renderers as the homepage. `DESIGN.md` is the companion
+Guide academic examples use the same data and React components as the homepage;
+publication/news/citation specimens live on `design-components.html`, and service
+specimens on `design-links.html`. `DESIGN.md` is the companion
 implementation guide, emitted as `/DESIGN.md` for download; development serves
 it directly and reloads pages when it changes. CSS remains the implementation
 source of truth.
 
 ## Shared Site Shell
 
-Production pages use `<!-- site:bootstrap -->`, `<!-- site:head -->`,
-`<!-- site:header -->`, and `<!-- site:footer -->` slots. The Vite transform
-expands project content first, then calls `build/site-shell.js` to fill each
-slot, and finally inlines the theme and transition scripts. Missing or duplicate
-slots fail the build. The retained Publications and CV archives keep their
-existing markup and are outside this shared shell.
+`SiteDocument`, `SiteHeader`, and `SiteFooter` in `src/components/site.tsx`
+own the document structure, static theme button, shared resources, copyright,
+and explicit update date. The document accepts page type, metadata, additional
+head elements, script URLs, bootstrap source, and an analytics option.
+`build/react-pages.tsx` reads the theme/transition source and critical CSS,
+then supplies them to the document component. Page components supply their
+main content, not a second shell. JSX escapes ordinary content; raw HTML is
+limited to trusted scripts/styles, inline formatting, and the retained authored
+project-details compatibility field.
 
-Edit `templates/site-header.html` for navigation and the theme button,
-`templates/site-footer.html` for the footer, and `templates/site-head.html`
-for favicon and shared resource links. Site labels, copyright, the explicit
-content update date, and page-type options live in `build/site-shell.js`.
-Template data is escaped; only markup authored by that module is inserted raw.
-Shared template edits trigger a full page reload during development.
+Static page/component/content edits trigger full-page reloads, not whole-page
+React Refresh. Browser islands must receive HTML and props from the same source
+generation. No server rendering implementation belongs in a browser import graph.
 
 The homepage marks Home as current. Project, document and error pages link to Home.
 Home and error footers include the illustration; project and document footers use the
-text-only class. Slots stay in their original layout parents, including the
-404 screen-height stack. The error page retains its smaller font request;
-only project pages preconnect to YouTube. Page metadata, analytics, transition
-hints, and page-specific scripts remain in their original page templates.
+text-only class. Components preserve the original layout ancestry, including the
+404 screen-height stack; other page footers sit outside `.site-shell`.
+Only project pages preconnect to YouTube. Metadata and script selection are
+composed by the registry and page head components. Render-blocking expectation
+hints target homepage publications, project media, and guide content as applicable.
 The bootstrap stays before stylesheets to preserve initial theme selection.
 
 ## Build and Verification
@@ -84,17 +96,24 @@ Responsive design and viewport verification rules are in [DESIGN.md](../DESIGN.m
 - `npm run dev` optimizes source images and starts Vite.
 - `npm run build` optimizes images, builds all entry pages, and verifies the
   generated output.
-- `npm run check` runs theme, interaction, project-page, and shared-shell checks,
+- `npm run check:types` runs `tsc --noEmit`.
+- `npm run check` runs type, theme, interaction, project-page, and shared-shell checks,
   then the complete production build. `npm run check:theme` runs theme state
   checks separately. `scripts/check-site-shell.mjs` checks shared structure,
-  page variants, resource scope, footer ancestry, and required slots.
-- `npm run check:dist` verifies expected pages, static injection markers,
+  page variants, resource scope, footer ancestry, and document/component contracts.
+- `npm run check:dist` verifies expected pages, static content markers,
   rendered local HTML/CSS references, and the synchronous theme bootstrap and
   toggle in each production page.
 - `npm run preview` rebuilds before serving `dist/`.
 
 Build output is written to ignored `dist/`. The deployment workflow runs the
 same production build used locally.
+
+Use package scripts rather than invoking bare Vite: TSX configuration imports
+require `node --import tsx` and Vite `--configLoader runner`. Node-based checks
+that import React render wrappers also use `--import tsx`. Successful type/build
+checks do not establish browser hydration, native transition, or real-device
+parity; see `docs/react-migration.md` for the acceptance matrix.
 
 ## Assets
 
@@ -109,10 +128,30 @@ missing from the final output.
 
 ## Browser Runtime
 
-Content rendering has no browser-side runtime. The remaining JavaScript is for
-small presentation behavior:
+Static page composition and noninteractive content have no browser-side React
+runtime requirement. Interactive regions use explicit React islands:
 
-- `js/theme.js` is a classic script inlined by the Vite HTML transform after
+- `src/components/island.tsx` marks an existing container (or deliberate
+  component boundary) with `data-island` and escaped JSON `data-island-props`,
+  rendering its children once on the server.
+- `src/client/islands.tsx` dynamically loads the matching component kind and
+  calls `hydrateRoot` on that boundary. It reports recoverable hydration errors.
+  Only pages with islands request this entry; there is no client router or
+  whole-page hydration.
+- Publication/news behavior wrappers in `src/client/` initialize the existing
+  DOM controllers in effects and return cleanup. `ServiceList` and `Citation`
+  own their respective behavior lifecycles. News measurement and preview
+  overlay mutations retain explicit ownership; avoid competing React writes
+  or rerenders over controller-managed nodes.
+- `PublicationSection` leaves its list static and hydrates only an adjacent
+  hidden controller boundary. This preserves native reveal ownership of title
+  markers and avoids downloading publication rendering/data just to attach
+  preview behavior. News uses a narrow `news-island.tsx` entry so the browser
+  does not download biography or teaching components.
+
+Document-level enhancements remain:
+
+- `js/theme.js` is a classic script emitted by `SiteDocument` after
   charset/viewport and before stylesheets. It sets `html[data-theme]` before
   the first paint, then binds a native icon button at DOM ready.
   `localStorage["site-theme"]` stores `{ theme, expiresAt }` for the user's
@@ -127,17 +166,23 @@ small presentation behavior:
   and the button stays hidden.
 - `js/favicon.js` swaps active/idle favicon assets and follows the browser color
   scheme independently of the website appearance preference.
-- `js/news-scroll.js` and `js/news-sticker.js` progressively enhance the news
-  list. Theme changes do not replace images or reset the current news position.
+- `js/project-transition.js` is an early document script for native
+  `pageswap`/`pagereveal`, incoming compatibility veil state, and shared press
+  feedback. The timing audit retained its behavior rather than moving native
+  capture into a component effect.
 - `js/404.js` provides the 404-page interaction.
+
+`js/news-scroll.js` and `js/news-sticker.js` remain the news controller
+implementation, initialized/cleaned up through the news island rather than a
+document script. Theme changes do not replace images or reset news position.
 
 GoatCounter is loaded asynchronously for visitor analytics. None of these
 scripts is required for reading the page content.
 
 ## Navigation transitions
 
-Same-site navigation between published pages uses a 200ms root fade. The site
-shell injects `js/project-transition.js` and its critical opt-in CSS into every
+Same-site navigation between published pages uses a 200ms root fade.
+`SiteDocument` emits `js/project-transition.js` and its critical opt-in CSS in every
 published page, so native `@view-transition` applies to all of them. Without
 cross-document view transitions, a click on a same-origin link schedules a
 `navigation-veil` state on the outgoing page: after 150ms a fixed `::after`

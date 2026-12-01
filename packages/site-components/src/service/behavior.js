@@ -1,5 +1,6 @@
 export function initializeServiceTooltip({
   document = globalThis.document,
+  root = document,
   window = globalThis.window,
   matchMedia = globalThis.matchMedia?.bind(globalThis),
   setTimeout = globalThis.setTimeout?.bind(globalThis),
@@ -11,7 +12,12 @@ export function initializeServiceTooltip({
 
   const finePointer = matchMedia("(hover: hover) and (pointer: fine)");
   const wideLayout = matchMedia("(min-width: 64em)");
-  const entries = [...document.querySelectorAll(".service-event")].flatMap((event) => {
+  const cleanups = [];
+  const listen = (target, type, listener, options) => {
+    target.addEventListener(type, listener, options);
+    cleanups.push(() => target.removeEventListener(type, listener, options));
+  };
+  const entries = [...(root?.querySelectorAll(".service-event") || [])].flatMap((event) => {
     const link = event.querySelector("a[aria-describedby]");
     const tooltip = event.querySelector(".service-event-tooltip");
     return link && tooltip ? [{ link, tooltip, pointer: false, focus: false, overTooltip: false, dismissed: false, dragging: false }] : [];
@@ -65,26 +71,26 @@ export function initializeServiceTooltip({
       entry.dismissed = true;
       if (active === entry) hide();
     };
-    entry.link.addEventListener("pointerdown", () => {
+    listen(entry.link, "pointerdown", () => {
       cancelFocus();
       entry.focus = false;
     });
-    entry.link.addEventListener("dragstart", () => {
+    listen(entry.link, "dragstart", () => {
       cancelFocus();
       clearTimers();
       entry.dragging = true;
       entry.focus = false;
     });
-    entry.link.addEventListener("dragend", () => {
+    listen(entry.link, "dragend", () => {
       entry.dragging = false;
       cancelPointerInteraction();
     });
-    entry.link.addEventListener("pointercancel", () => {
+    listen(entry.link, "pointercancel", () => {
       // Chrome cancels the pointer stream when native dragging takes over.
       // Keep the expanded connector until dragend (drop or cancellation).
       if (!entry.dragging) cancelPointerInteraction();
     });
-    entry.link.addEventListener("pointerenter", (event) => {
+    listen(entry.link, "pointerenter", (event) => {
       if (entry.dragging || event.pointerType === "touch" || !eligible()) return;
       if (!occupied(entry)) entry.dismissed = false;
       entry.pointer = true;
@@ -92,20 +98,20 @@ export function initializeServiceTooltip({
       if (entry.dismissed) return;
       show(entry);
     });
-    entry.link.addEventListener("pointerleave", () => {
+    listen(entry.link, "pointerleave", () => {
       entry.pointer = false;
       leave(entry);
     });
-    entry.tooltip.addEventListener("pointerenter", () => {
+    listen(entry.tooltip, "pointerenter", () => {
       if (entry.dragging) return;
       entry.overTooltip = true;
       clearTimeout(hideTimer);
     });
-    entry.tooltip.addEventListener("pointerleave", () => {
+    listen(entry.tooltip, "pointerleave", () => {
       entry.overTooltip = false;
       leave(entry);
     });
-    entry.link.addEventListener("focus", () => {
+    listen(entry.link, "focus", () => {
       if (!occupied(entry)) entry.dismissed = false;
       entry.focus = entry.link.matches(":focus-visible");
       cancelFocus();
@@ -118,7 +124,7 @@ export function initializeServiceTooltip({
         });
       }
     });
-    entry.link.addEventListener("blur", () => {
+    listen(entry.link, "blur", () => {
       cancelFocus();
       entry.focus = false;
       leave(entry, true);
@@ -132,19 +138,25 @@ export function initializeServiceTooltip({
     });
     hide(true);
   };
-  document.addEventListener("keydown", (event) => {
+  listen(document, "keydown", (event) => {
     if (event.key === "Escape") dismiss();
   });
-  window.addEventListener("scroll", () => {
+  listen(window, "scroll", () => {
     if (active?.dragging) return;
     if (focusFrame !== null) hide(true);
     else dismiss();
   }, { capture: true, passive: true });
-  window.addEventListener("resize", dismiss);
-  window.addEventListener("blur", () => {
+  listen(window, "resize", dismiss);
+  listen(window, "blur", () => {
     dismiss();
     entries.forEach((entry) => { entry.pointer = false; entry.overTooltip = false; });
   });
-  finePointer.addEventListener("change", dismiss);
-  wideLayout.addEventListener("change", dismiss);
+  listen(finePointer, "change", dismiss);
+  listen(wideLayout, "change", dismiss);
+  return () => {
+    cancelFocus();
+    hide(true);
+    cleanups.forEach((cleanup) => cleanup());
+    entries.forEach(({ tooltip }) => tooltip.classList.remove("is-open", "is-instant"));
+  };
 }

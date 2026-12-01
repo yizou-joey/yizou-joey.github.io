@@ -14,3 +14,8 @@ dist/
 public/files/generated/
 
 .local/
+
+# Browser test output (keep reusable test scripts in version control).
+test-results/
+playwright-report/
+blob-report/

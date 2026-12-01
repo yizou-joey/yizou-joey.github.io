@@ -3,11 +3,16 @@ import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 
 const root = new URL("../", import.meta.url);
 const output = new URL("public/files/fonts/site/", root);
+const componentFiles = (await Promise.all(["src", "packages/site-components/src", "build"].map(async (directory) =>
+  (await readdir(new URL(`${directory}/`, root), { recursive: true }))
+    .filter((name) => /\.(?:tsx?|jsx?)$/.test(name)).map((name) => `${directory}/${name}`)
+))).flat();
 const files = [
   ...(await readdir(new URL("contents/", root))).filter((name) => name.endsWith(".js")).map((name) => `contents/${name}`),
   ...(await readdir(new URL("js/", root))).filter((name) => name.endsWith(".js")).map((name) => `js/${name}`),
   ...(await readdir(root)).filter((name) => name.endsWith(".html")),
-  "css/styles.css", "build/site-shell.js", "templates/site-header.html", "templates/site-footer.html",
+  ...(await readdir(new URL("html/", root), { recursive: true })).filter((name) => name.endsWith(".html")).map((name) => `html/${name}`),
+  ...componentFiles, "css/styles.css",
 ];
 const corpus = (await Promise.all(files.map((file) => readFile(new URL(file, root), "utf8")))).join("");
 // Keep the full Latin/extended Latin repertoire for future English copy.

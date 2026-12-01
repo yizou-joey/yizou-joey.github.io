@@ -1,5 +1,21 @@
 // Stationary artwork for desktop scrolling; inline images remain the fallback.
 export function createNewsSticker({ shell, region, list, reducedMotionMedia, getActiveItemIndex }) {
+  const document = shell?.ownerDocument;
+  const window = document?.defaultView;
+  if (!window) return { start() {}, sync() {}, destroy() {} };
+  const getComputedStyle = (element) => window.getComputedStyle(element);
+  let disposed = false;
+  const listeners = [];
+  const linkFrames = new Set();
+  const listen = (target, type, callback, options) => {
+    const guarded = (event) => {
+      if (!disposed) callback(event);
+    };
+    target.addEventListener(type, guarded, options);
+    listeners.push(() => target.removeEventListener(type, guarded, options));
+  };
+  const hadStationarySticker = shell.classList.contains("has-stationary-sticker");
+  const hadKeyboardMotion = shell.classList.contains("has-keyboard-motion");
   const stage = document.createElement("div");
   stage.className = "news-sticker-stage news-mascot-column";
   stage.hidden = true;
@@ -26,7 +42,7 @@ export function createNewsSticker({ shell, region, list, reducedMotionMedia, get
   const trackEntry = (motion) => {
     primaryAnimation = motion;
     motion.finished.then(() => {
-      if (primaryAnimation !== motion) return;
+      if (disposed || primaryAnimation !== motion) return;
       primaryAnimation = null;
       phase = "idle";
       targetIndex = -1;
@@ -54,6 +70,7 @@ export function createNewsSticker({ shell, region, list, reducedMotionMedia, get
     trackTransform(image, [{ transform: from }, { transform: landingTransform(image) }], 160, EASE_OUT);
   };
   const updateLink = () => {
+    if (disposed) return;
     const item = list.children[currentIndex];
     const active = Boolean(item?.querySelector(".news-venue-link:focus-visible") ||
       (hoverMedia.matches && item?.querySelector(".news-venue-link:hover")));
@@ -63,7 +80,7 @@ export function createNewsSticker({ shell, region, list, reducedMotionMedia, get
   };
   const cancel = () => {
     revision++;
-    clearTimeout(timer);
+    window.clearTimeout(timer);
     primaryAnimation?.cancel();
     opacityAnimation?.cancel();
     opacityAnimation = null;
@@ -89,7 +106,7 @@ export function createNewsSticker({ shell, region, list, reducedMotionMedia, get
     updateLink();
   };
   const swap = async (index, animate = true) => {
-    if (!enabled || index === targetIndex || (index === currentIndex && targetIndex === -1)) return;
+    if (disposed || !enabled || index === targetIndex || (index === currentIndex && targetIndex === -1)) return;
     cancel();
     targetIndex = index;
     const token = revision;
@@ -101,7 +118,7 @@ export function createNewsSticker({ shell, region, list, reducedMotionMedia, get
       if (token === revision) targetIndex = -1;
       return;
     }
-    if (token !== revision || !enabled) return;
+    if (disposed || token !== revision || !enabled) return;
     if (keyboardMode || !animate) {
       replace(index, nextImage);
       targetIndex = -1;
@@ -119,7 +136,7 @@ export function createNewsSticker({ shell, region, list, reducedMotionMedia, get
       });
       await primaryAnimation.finished.catch(() => {});
     }
-    if (token !== revision || !enabled) return;
+    if (disposed || token !== revision || !enabled) return;
     primaryAnimation?.cancel();
     replace(index, nextImage);
     if (!nextImage) {
@@ -143,36 +160,42 @@ export function createNewsSticker({ shell, region, list, reducedMotionMedia, get
     }
   };
   const settle = () => {
-    clearTimeout(timer);
-    if (!enabled) return;
+    window.clearTimeout(timer);
+    if (disposed || !enabled) return;
     swap(getActiveItemIndex());
   };
-  region.addEventListener("scroll", () => {
+  listen(region, "scroll", () => {
     if (!enabled || region.scrollTop === lastScrollTop) return;
     lastScrollTop = region.scrollTop;
-    clearTimeout(timer);
+    window.clearTimeout(timer);
     // Manual scrolling keeps the old sticker visible until a destination is known.
     timer = window.setTimeout(settle, 80);
   }, { passive: true });
-  region.addEventListener("scrollend", settle);
-  shell.addEventListener("keydown", () => {
+  listen(region, "scrollend", settle);
+  listen(shell, "keydown", () => {
     setKeyboardMode(true);
   });
-  shell.addEventListener("pointerdown", () => {
+  listen(shell, "pointerdown", () => {
     setKeyboardMode(false);
   });
-  region.addEventListener("wheel", () => {
+  listen(region, "wheel", () => {
     setKeyboardMode(false);
   }, { passive: true });
-  list.addEventListener("pointerover", () => {
+  listen(list, "pointerover", () => {
     if (!hoverMedia.matches) return;
     setKeyboardMode(false);
   });
   for (const event of ["pointerover", "pointerout", "focusin", "focusout", "keyup"]) {
-    list.addEventListener(event, () => requestAnimationFrame(updateLink));
+    listen(list, event, () => {
+      const frame = window.requestAnimationFrame(() => {
+        linkFrames.delete(frame);
+        updateLink();
+      });
+      linkFrames.add(frame);
+    });
   }
-  hoverMedia.addEventListener("change", updateLink);
-  reducedMotionMedia.addEventListener("change", () => {
+  listen(hoverMedia, "change", updateLink);
+  listen(reducedMotionMedia, "change", () => {
     const index = targetIndex === -1 ? getActiveItemIndex() : targetIndex;
     cancel();
     if (enabled) {
@@ -182,10 +205,11 @@ export function createNewsSticker({ shell, region, list, reducedMotionMedia, get
   });
   return {
     start(index) {
-      if (!enabled || !Number.isInteger(index) || index < 0 || index >= list.children.length) return;
+      if (disposed || !enabled || !Number.isInteger(index) || index < 0 || index >= list.children.length) return;
       swap(index);
     },
     sync() {
+      if (disposed) return;
       lastScrollTop = region.scrollTop;
       enabled = region.classList.contains("is-scrollable");
       if (enabled) {
@@ -204,6 +228,20 @@ export function createNewsSticker({ shell, region, list, reducedMotionMedia, get
         stage.replaceChildren();
         currentIndex = -1;
       }
+    },
+    destroy() {
+      if (disposed) return;
+      disposed = true;
+      enabled = false;
+      cancel();
+      listeners.splice(0).forEach((remove) => remove());
+      linkFrames.forEach((frame) => window.cancelAnimationFrame(frame));
+      linkFrames.clear();
+      stage.getAnimations({ subtree: true }).forEach((animation) => animation.cancel());
+      stage.remove();
+      images.clear();
+      shell.classList.toggle("has-stationary-sticker", hadStationarySticker);
+      shell.classList.toggle("has-keyboard-motion", hadKeyboardMotion);
     },
   };
 }

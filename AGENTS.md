@@ -2,16 +2,23 @@
 
 ## Project Structure & Module Organization
 
-This repository is a Vite-powered, multi-page academic website. Entry pages live at the root (`index.html`, `design.html`, and `404.html`); `publications.html` is a retained development archive. Edit site content in the single-section ES modules under `contents/*.js`; authoring conventions are documented in `docs/content-schema.md`. Shared rendering helpers live in `js/`, while design tokens and component styles live in `css/styles.css`; `src/styles.css` is the Vite CSS entry point. Put deployable files in `public/files/` and image sources in `assets/original-images/`. Build output is generated in `dist/` and must not be committed.
+This repository is a Vite-powered static multi-page academic website authored in React TSX. `index.html` and published files under `html/` are Vite entry markers, not page templates. `html/design/` groups guide entries, `html/projects/` groups project entries, and `html/404.html` is the error entry. `build/html-entries.js` maps their source paths to unchanged root-level public URLs. `html/archive/` holds development-only CV, publications and spatial-study documents. `build/react-pages.tsx` registers and renders `src/pages/*.tsx` and `src/pages/design/*.tsx`; `src/components/site.tsx` owns the document, head, header, and footer. Edit section data in `contents/*.js`; authoring conventions are in `docs/content-schema.md`. Reusable React components live in `src/components/` and `packages/site-components/`. Design tokens and component styles remain in `css/styles.css`; `src/styles.css` is the Vite CSS entry point. Put deployable files in `public/files/` and image sources in `assets/original-images/`. Build output is generated in `dist/` and must not be committed.
+
+Static page composition does not hydrate or ship its React code. Only explicit `Island` boundaries (`src/components/island.tsx`) hydrate through `src/client/islands.tsx`: news, publication previews, service tooltips, and citation copying. Keep browser imports on focused component/helper exports, never server render wrappers. `js/theme.js` and `js/project-transition.js` remain early document scripts for prepaint and native reveal timing; do not move them into component effects. Preserve native MPA navigation, existing CSS, and useful no-JavaScript HTML; do not introduce a client router or UI library. See `docs/react-migration.md` for timing evidence and acceptance limits.
+
+Publication rows remain outside hydration: `PublicationSection` renders them statically and mounts a sibling behavior-only island scoped by `rootId`. Native `pagereveal` owns temporary title attributes, so do not hydrate that title subtree or suppress its warnings. Normalize hydrated image URLs with `publicAssetPath` to match Vite's root-relative dev output. Keep dynamic entries narrow so build-only components do not enter client chunks.
 
 ## Build, Test, and Development Commands
 
 - `npm ci` installs the exact dependencies from `package-lock.json` (CI uses Node 26).
 - `npm run dev` optimizes images, then starts the Vite development server.
-- `npm run check` runs the complete production build and rendered-reference checks.
+- `npm run check:types` checks the TypeScript component/build contracts.
+- `npm run check` runs type, behavior, structure, complete production build, and rendered-reference checks.
 - `npm run build` optimizes images, creates the production site in `dist/`, and verifies generated pages and local asset references.
 - `npm run preview` rebuilds and serves the production output locally.
 - `npm run optimize:images` regenerates optimized assets under `public/files/generated/`.
+
+Use the package scripts: Vite runs with `node --import tsx` and `--configLoader runner` so the configuration can import TSX page components. Node checks that import render wrappers also require the `tsx` loader.
 
 ## Remote Preview and UI Verification
 

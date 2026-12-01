@@ -1,116 +1,139 @@
 # Component Contracts
 
-This is a lightweight map of the site's existing component boundaries, not a
-new component framework. The source of truth remains the files listed below.
-Markup and content are rendered into HTML at build time wherever possible;
-browser JavaScript enhances only behaviors that need interaction.
+The site uses one React component architecture for static HTML and explicit
+interactive islands. This document maps ownership; CSS remains in
+`css/styles.css`, data in `contents/*.js`, and visual rules in `DESIGN.md`.
+There is no client router, whole-page hydration, or new UI library.
 
-## Component map
+## Component Map
 
-| Example / pages | Source and renderer | Styling, browser script/loading | Checks |
-| --- | --- | --- | --- |
-| Shared header/footer — published `index.html`, `404.html`, `design.html`, and project pages | `templates/site-header.html`, `templates/site-footer.html`; `build/site-shell.js` fills the `site:*` slots | Header/footer families in `css/styles.css` (`.site-header`, `.site-theme-toggle`, `.page-colophon`). The toggle behavior is inline theme bootstrap from `js/theme.js` source, injected in `vite.config.js`; it is not a page module `<script src>`. | `scripts/check-site-shell.mjs`: shell variants, slots, script/module inventory and footer placement. |
-| Publication rows — homepage (`index.html`) and specimen (`design.html`) | `contents/publications.js`; public `@site/components/publication/render` renderer, called through `js/renderers.js` and injected in `vite.config.js`. `js/utils.js` retains compatibility exports for shared inline/venue and project-heading helpers. | Publication styles in `css/styles.css` (`.editorial-publication-item`, `.publication-*`). Homepage declares `js/publication-preview.js` in `index.html`; Design declares it in `design.html`. Those page-level module declarations enhance preview behavior, not static row content. | `scripts/check-dist.mjs`, `scripts/check-publication-preview.mjs`; rendering is also exercised by `scripts/check-project-pages.mjs`. |
-| Service rows — homepage and Design specimen | `contents/services.js`; `@site/components/service/render` through `js/renderers.js`, injected in `vite.config.js` | Service rules in `css/styles.css` (`.service-list`, `.service-event`). Both pages declare `js/service-tooltip.js`, the thin initializer for `@site/components/service/behavior`; the component does not insert its own script tag. | `scripts/check-service-tooltip.mjs` checks output, interaction states and relevant CSS. |
-| Project citation (BibTeX) — each generated project page and one Design specimen | `contents/publications.js`; `build/project-pages.js` and `vite.config.js` directly import the private workspace package's public entry point `@site/components/citation/render` | `.project-citation*` rules in `css/styles.css`. `templates/project.html` declares thin `js/project-citation.js`, which imports `@site/components/citation/behavior`; `design.html` declares the same module. The renderer emits static selectable text; the behavior module adds copy behavior. **Fixed IDs and first-instance query limit each page to one citation. Multiple-instance support is not implemented.** | `scripts/check-project-pages.mjs` checks package exports, both callers, escaping, heading levels and the package behavior's copy fallback states; `scripts/check-site-shell.mjs` verifies page module declarations. |
-| Project page — `dodgeui.html` and `contextual-recovery.html` | `templates/project.html`; `build/project-pages.js` validates data and assembles the page; `build/site-shell.js` adds the shell | Project/page families in `css/styles.css` (`.project-*`). The template declares `js/favicon.js` and `js/project-citation.js`; `vite.config.js` expands the shell's theme bootstrap placeholder. Video is static iframe markup, not a project-specific JS module. | `scripts/check-project-pages.mjs`, `scripts/check-site-shell.mjs`, and production `scripts/check-dist.mjs`. |
+| Responsibility | Source / consumers | Browser ownership |
+| --- | --- | --- |
+| Published document, head, header, footer | `src/components/site.tsx`; all routes in `build/react-pages.tsx` | Static structure. Early theme/navigation scripts own document state and button updates; no shell hydration. |
+| Homepage and content sections | `src/pages/home.tsx`, `src/components/content.tsx`; homepage and guide specimens | Biography/teaching are static. `NewsPanel` provides news island markup without an extra layout wrapper. |
+| Publication rows and project opening/resources/video | `@site/components/publication/react`; home, project, Components guide | `PublicationSection` renders static rows and a sibling behavior-only island. `src/client/publication-preview.tsx` owns the scoped preview controller lifecycle; native reveal owns title markers. Rows, project opening, and video are never hydrated. |
+| Service rows and rail | `@site/components/service/react`; home and Links guide | `ServiceList` owns `.service-list` and its tooltip lifecycle. `ServiceRows` is rows only, for a caller that already owns the rail. |
+| Citation text and copy control | `@site/components/citation/react`; project pages and Components guide | `Citation` owns its copy lifecycle. Text is rendered statically and remains selectable without JavaScript. |
+| News scrolling/stickers | `src/components/content.tsx`, `src/client/news.tsx`; homepage | News island effect initializes/cleans up `js/news-scroll.js`, which coordinates `js/news-sticker.js`. |
+| Page registration/serialization | `build/react-pages.tsx`, `build/html-entries.js`, `vite.config.js` | Server/build only. `index.html` and published `html/` files are Vite entry markers; source folders do not change public URLs. |
+| Island boundary/loader | `src/components/island.tsx`, `src/client/islands.tsx` | Serializes props, dynamically imports the matching component kind, and hydrates only that boundary. |
 
-Module loading follows the owning page: the shared shell adds HTML and the theme bootstrap placeholder, which Vite expands inline, but does not globally load page modules. Each source page or template declares its own module scripts (`index.html`, `design.html`, `404.html`, `templates/project.html`, etc.); Vite preserves and bundles those declarations. Checks of the module inventory live in `scripts/check-site-shell.mjs`.
+Guide page compositions live in `src/pages/design/`. They use the same academic
+components as the homepage, not markup scraped from another rendered page.
+Legacy `*/render` entry points are server string adapters for compatibility;
+they must not enter browser imports. Browser-safe inline helpers are
+`@site/components/shared/render` and `@site/components/shared/date`.
+Avoid `js/utils.js` in an island: its compatibility exports can pull in server
+rendering code.
 
-These examples do not imply that every CSS family or interactive behavior has a
-standalone component module. Styles remain in `css/styles.css`; for example,
-service annotation CSS stays with the `.service-event` family while the package
-owns its browser behavior.
+## Document Versus Component Lifetime
 
-## Three responsibilities
+`SiteDocument` accepts `pageType` (`home`, `project`, `document`, `notFound`),
+title, description, additional head content, children, script URLs, bootstrap
+source, and an optional analytics flag. Page children provide the main content.
+The error footer stays inside `.site-page-stack--screen`; other footers sit
+outside `.site-shell`. Header/footer variants, resource scope, and heading
+semantics are deliberate contracts.
 
-1. **Content** — plain data belongs in the relevant `contents/*.js` module.
-   Renderers consume that data and escape values according to their context.
-   Repository-authored rich HTML, such as optional project details, is an
-   explicit exception rather than a general content convention.
-2. **Static structure and rendering** — templates describe page structure;
-   build modules validate data, render reusable fragments, and inject them into
-   named slots/containers. Shared fragments should have one build-time renderer
-   and be called by each consumer, instead of extracting markup from a rendered
-   full page.
-3. **Browser enhancement** — JavaScript may add interaction to already useful
-   HTML. It must not be required to reveal authored content. Copy controls start
-   hidden until initialized; their fallback retains selection and the
-   `execCommand` path for remote HTTP contexts where Clipboard API access is
-   unavailable.
+The theme bootstrap sets `html[data-theme]` synchronously before stylesheets.
+The navigation bootstrap registers native `pageswap`/`pagereveal` handlers
+before capture and sets incoming fallback veil state before paint. These remain
+document-level scripts with their existing behavior after the timing audit;
+React effects are not a replacement. See `docs/react-migration.md` for the
+specific evidence and separable post-parse responsibilities.
 
-## Page integration
+Favicon visibility/system-scheme handling remains a small document enhancer.
+Page-level 404 and design-atlas behavior remains scoped by registry script
+selection.
 
-- Published page templates expose explicit slots or target containers. Use
-  `build/static-content.js` for content-container injection, and
-  `build/site-shell.js` for the shared shell slots.
-- Put reusable build-time markup in a focused module. Components with an
-  established package contract use a public `@site/components` entry; other
-  site-specific rendering may remain under `build/` or `js/`. Export a renderer
-  that accepts the data and only the deliberate variants needed by its consumers.
-  Escape text at the HTML boundary; do not serialize user-facing content into
-  executable scripts.
-- Each page should call the renderer directly. Do not render an unrelated full
-  page and then scrape a fragment from its HTML.
-- Preserve page semantics at the call site, including heading level, landmark
-  context, and unique IDs. Keep CSS and interaction behavior in their existing
-  implementation files unless a separate change explicitly calls for moving it.
-- Without JavaScript, content remains readable and selectable. Interactive
-  controls should be hidden or inert until their enhancement is ready.
+## Island Integration
 
-### Minimum component contract
+`Island` renders its children once and serializes props into escaped
+`data-island-props`, with `data-island` identifying the client loader. Prefer
+an existing layout container; `as="section"` preserves the homepage news panel.
+An intentional wrapper must not duplicate a component's own rail.
 
-Before treating markup as a reusable component, document and preserve:
+- News: the boundary is `section#recent-news.profile-news-panel`, containing
+  `NewsPanel`. The controller also measures the static biography column and
+  writes the surrounding profile minimum height. Preserve that external
+  dependency, inline image fallback, scroll position, and managed item states.
+- Publications: `#publications-list` contains a static `PublicationList`; an
+  adjacent hidden island mounts its controller using the list's `rootId`.
+  Preserve selection props, row selectors, preview templates, and the native
+  navigation transfer contract.
+- Services: the island container encloses `ServiceList`, which supplies exactly
+  one `.service-list` rail. Do not put the same class on both. Service inline
+  formatting uses tokens rendered as JSX; the first link and its tooltip
+  description are explicit nodes, never HTML-string replacements.
+- Citations: the boundary encloses `Citation`. `bibtex` and the deliberate
+  `headingLevel` variant must match on server/client. Keep canonical text,
+  status announcements, hidden-until-ready controls, and HTTP clipboard fallback.
 
-- **Input:** the data and supported options accepted by the renderer, including
-  which fields are required and how text/HTML is handled.
-- **Semantic state:** the HTML structure, heading/landmark context, IDs, and
-  states represented in the markup (for example, a hidden copy button until its
-  handler is ready).
-- **Accessibility:** accessible names, relationships such as
-  `aria-labelledby`/`aria-describedby`, status announcements, keyboard access,
-  and useful content without JavaScript, as applicable.
-- **Verification:** focused assertions for output and escaping, variants and
-  existing behavior, plus final rendered-page checks. Include representative
-  page consumers; do not rely only on testing a helper in isolation.
+The loader uses `hydrateRoot`, not `createRoot` to replace static content.
+Its first component output must match the generated HTML and serialized props.
+`Citation`, `ServiceList`, and `NewsPanel` require a stable, document-unique
+`instanceId` supplied by the composition and repeated in the island props.
+IDs and ARIA references derive from that namespace, not row indexes alone.
+Do not generate these IDs randomly or with independent server/client counters.
+An implicit React tree-path ID is unsuitable here: server rendering covers the
+whole document while hydration starts at separate island roots.
 
-Do not extract a component just to wrap a single static element, to share markup
-that has no independent contract, or to accommodate hypothetical reuse. Keep
-page-specific markup local until a second real consumer or a meaningful
-independent behavior/validation boundary justifies shared code. If consumers
-need different semantics, make the variation explicit and narrow rather than
-silently scraping or rewriting generated markup.
+The existing single-instance namespaces remain `project-citation`,
+`service-event`, and `news`. Additional instances must use distinct names.
+News islands additionally receive their actual container `rootId`; initialization
+and cleanup stay within that container and its owning profile layout.
+Panels sharing a profile layout reserve their desktop space jointly; removing
+one controller releases only its reservation and preserves the other panels.
+Legacy string-render adapters retain their historical default namespace for
+single-instance compatibility; repeated adapter calls must supply distinct IDs.
 
-### BibTeX citation call
+Behavior initialization belongs in cleanup-aware effects; teardown must release
+listeners, observers, frames, timers, overlays, and animations it owns.
+Do not initialize a controller both through an island and a page module.
+Do not rerender React over controller-managed mutations without an explicit
+ownership handoff. A theme toggle must not remount content.
 
-The project and Design page use the same small build-time renderer through the
-private workspace package's public entry point:
+## Content And Rendering Contracts
 
-```js
-import { renderProjectCitationHtml } from "@site/components/citation/render";
+1. Plain section data stays in `contents/*.js`. Project validation checks URLs,
+   required metadata, DOI, preview and citation provenance.
+2. Reusable structure is TSX, called directly by its consumers. Preserve heading
+   levels, IDs, landmarks, native links/buttons, and CSS/data selectors.
+3. JSX escapes ordinary values. Narrow inline formatting helpers and the
+   repository-authored `project.detailsHtml` compatibility field are explicit
+   exceptions, not permission to inject whole pages or untrusted HTML.
+4. Static pages/sections do not hydrate. Interactive islands receive only the
+   props and client code needed for their behavior; page registry, metadata,
+   server rendering APIs, and filesystem access stay outside that graph.
+5. Useful content is present without JavaScript. Enhancements must not be
+   required to reveal biography, publications, news, service text, or citations.
 
-renderProjectCitationHtml(entry.citation.bibtex); // h2 in a project page
-renderProjectCitationHtml(entry.citation.bibtex, { headingLevel: "h3" }); // Design specimen
-```
+For a reusable component, record inputs/variants, semantic states, accessible
+names and relationships, fallback behavior, and representative page consumers.
+Do not extract wrappers solely to rename a single static element or support
+hypothetical variants.
 
-`headingLevel` is deliberately limited to `h2`/`h3`; the renderer escapes the
-BibTeX text. The current fixed IDs and first-instance-only browser initializer
-mean one citation per page; do not add another instance without first changing
-that contract and its tests.
+## Verification
 
-## Validation
+`npm run check` includes TypeScript checks, behavior/structure checks, the
+production build, and output/reference verification. Use the package commands:
+TSX imports require the `tsx` Node loader; Vite uses `--configLoader runner`.
+`scripts/check-site-shell.mjs` retains its name but checks the React document
+contract, not removed template slots.
 
-Publication rows on the homepage and Design specimen use the package public
-entry `@site/components/publication/render`, via `js/renderers.js`. Shared
-inline-text and venue rules use `@site/components/shared/render`; date labels
-use `@site/components/shared/date`. `js/utils.js` retains compatibility exports
-for existing callers. Publication data, project video, preview behavior and CSS
-remain site-owned.
+Check shared consumers and variants, escaping, static text/whitespace,
+accessible states, no-JavaScript output, and emitted module scope. Inspect
+actual serialized HTML for React resource hoisting/preloads and text boundaries;
+TSX source order alone is not an output-order guarantee.
 
-Add targeted checks alongside the existing script checks and include them in
-`npm run check`. For a shared renderer, verify both page callers, the intentional
-variant (such as heading level), escaped special characters, exact static text,
-accessible names/status, and relevant existing validation behavior. Also keep
-the rendered output checks in `scripts/check-dist.mjs` effective. Run
-`npm run check` before delivery; it includes the production build and generated
-page/asset verification.
+In browsers, check hydration errors, single initialization and cleanup, native
+navigation/BFCache, all interaction input modes, both themes, and reduced motion.
+Build checks alone do not establish visual parity or real Mac/touch-device
+acceptance. The pending device matrix is in `docs/react-migration.md`.
+
+For instance isolation, run `node --import tsx scripts/check-component-instances.mjs`
+against the running development server (`BASE_URL`, default port 5192 on the
+shared preview host). It serves a temporary intercepted fixture with two islands
+of each kind, checking hydration, unique ARIA relationships, independent citation
+feedback, service focus, and news expansion. Clipboard outcomes are mocked;
+this does not validate system clipboard permissions.

@@ -5,15 +5,122 @@ const DESKTOP_QUERY = "(min-width: 56.25em)";
 const MOBILE_VISIBLE_ITEMS = 2;
 const SCROLL_END_TOLERANCE = 2;
 
-const panel = document.querySelector(".profile-news-panel");
-const profileLayout = document.querySelector(".profile-intro-layout");
-const profileMain = document.querySelector(".profile-main");
-const shell = panel?.querySelector("[data-news-scroll-shell]");
-const region = panel?.querySelector("[data-news-scroll-region]");
-const list = panel?.querySelector("#news-list");
-const control = panel?.querySelector("[data-news-scroll-control]");
+// A layout can host several panels. Each reserves only its own bottom edge;
+// releasing one reservation must not clear another panel's desktop space.
+const layoutReservations = new WeakMap();
+function reserveLayoutSpace(layout) {
+  let state = layoutReservations.get(layout);
+  if (!state) {
+    state = {
+      sizes: new Map(),
+      value: layout.style.getPropertyValue("min-block-size"),
+      priority: layout.style.getPropertyPriority("min-block-size"),
+      hadStyle: layout.hasAttribute("style"),
+    };
+    layoutReservations.set(layout, state);
+  }
+  const owner = {};
+  state.sizes.set(owner, 0);
+  const apply = () => {
+    const size = Math.max(0, ...state.sizes.values());
+    if (size) layout.style.setProperty("min-block-size", `${size}px`);
+    else if (state.value) layout.style.setProperty("min-block-size", state.value, state.priority);
+    else layout.style.removeProperty("min-block-size");
+    if (!state.hadStyle && !layout.style.length && layout.hasAttribute("style")) {
+      layout.removeAttribute("style");
+    }
+  };
+  return {
+    set(size) {
+      state.sizes.set(owner, size);
+      apply();
+    },
+    release() {
+      state.sizes.delete(owner);
+      apply();
+      if (!state.sizes.size) layoutReservations.delete(layout);
+    },
+  };
+}
 
-if (panel && profileLayout && profileMain && shell && region && list && control) {
+/**
+ * Enhance one static news panel. The root may be the panel or its ancestor;
+ * desktop measurements use the panel's enclosing profile layout and main column.
+ * @param {Document | Element | DocumentFragment | null} root Explicit panel or ancestor.
+ * @returns {() => void}
+ */
+export function initializeNewsScroll(root) {
+  const document = root?.ownerDocument || (root?.nodeType === 9 ? root : null);
+  const window = document?.defaultView;
+  if (!window) return () => {};
+  const panel = root.matches?.(".profile-news-panel")
+    ? root : root.querySelector(".profile-news-panel");
+  const profileLayout = panel?.closest(".profile-intro-layout");
+  // Ignore main columns belonging to any nested profile layouts.
+  const profileMain = Array.from(profileLayout?.querySelectorAll(".profile-main") || [])
+    .find((main) => main.closest(".profile-intro-layout") === profileLayout);
+  const shell = panel?.querySelector("[data-news-scroll-shell]");
+  const region = panel?.querySelector("[data-news-scroll-region]");
+  const control = panel?.querySelector("[data-news-scroll-control]");
+  // Retained static archives can identify their list through aria-controls.
+  const list = panel?.querySelector("[data-news-list]") ||
+    Array.from(panel?.querySelectorAll("[id]") || [])
+      .find((element) => element.id === control?.getAttribute("aria-controls"));
+  const heading = panel?.querySelector("[data-news-heading], h2[id]");
+  if (!panel || !profileLayout || !profileMain || !shell || !region || !list || !heading?.id || !control) {
+    return () => {};
+  }
+
+  let disposed = false;
+  const listeners = [];
+  const listen = (target, type, callback, options) => {
+    const guarded = (event) => {
+      if (!disposed) callback(event);
+    };
+    target.addEventListener(type, guarded, options);
+    listeners.push(() => target.removeEventListener(type, guarded, options));
+  };
+  const getComputedStyle = (element) => window.getComputedStyle(element);
+  // Restore only properties this controller owns; leave other enhancements intact.
+  const restorers = [];
+  const rememberAttributes = (element, names) => {
+    for (const name of names) {
+      const value = element.getAttribute(name);
+      restorers.push(() => {
+        if (value === null) element.removeAttribute(name);
+        else element.setAttribute(name, value);
+      });
+    }
+  };
+  const rememberClass = (element, name) => {
+    const present = element.classList.contains(name);
+    restorers.push(() => element.classList.toggle(name, present));
+  };
+  const rememberStyle = (element, name) => {
+    const value = element.style.getPropertyValue(name);
+    const priority = element.style.getPropertyPriority(name);
+    const hadStyle = element.hasAttribute("style");
+    restorers.push(() => {
+      if (value) element.style.setProperty(name, value, priority);
+      else element.style.removeProperty(name);
+      if (!hadStyle && !element.style.length) element.removeAttribute("style");
+    });
+  };
+  const layoutReservation = reserveLayoutSpace(profileLayout);
+  restorers.push(() => layoutReservation.release());
+  rememberStyle(region, "block-size");
+  rememberStyle(list, "--news-item-block-size");
+  rememberStyle(control, "visibility");
+  rememberAttributes(region, ["tabindex", "role", "aria-labelledby"]);
+  rememberAttributes(control, ["hidden", "aria-label", "aria-expanded"]);
+  rememberClass(region, "is-scrollable");
+  rememberClass(shell, "is-scrollable");
+  rememberClass(control, "is-up");
+  for (const item of list.children) {
+    rememberAttributes(item, ["hidden", "data-news-mobile-hidden"]);
+  }
+  const initialScrollTop = region.scrollTop;
+  const initialScrollLeft = region.scrollLeft;
   const desktopMedia = window.matchMedia(DESKTOP_QUERY);
   const reducedMotionMedia = window.matchMedia("(prefers-reduced-motion: reduce)");
   let mobileExpanded = false;
@@ -66,7 +173,7 @@ if (panel && profileLayout && profileMain && shell && region && list && control)
   const resetDesktopScroll = () => {
     desktopViewportBudget = 0;
     desktopControlTarget = null;
-    profileLayout.style.minBlockSize = "";
+    layoutReservation.set(0);
     region.style.blockSize = "";
     list.style.removeProperty("--news-item-block-size");
     region.scrollTop = 0;
@@ -213,12 +320,12 @@ if (panel && profileLayout && profileMain && shell && region && list && control)
     list.style.setProperty("--news-item-block-size", `${maximumItemContentHeight}px`);
     const reservedBottom = regionRect.top + desktopViewportBudget + controlSpace;
     const layoutRect = profileLayout.getBoundingClientRect();
-    profileLayout.style.minBlockSize = `${Math.ceil(reservedBottom - layoutRect.top)}px`;
+    layoutReservation.set(Math.ceil(reservedBottom - layoutRect.top));
 
     region.style.blockSize = `${Math.ceil(desktopViewportBudget)}px`;
     region.setAttribute("tabindex", "0");
     region.setAttribute("role", "region");
-    region.setAttribute("aria-labelledby", "news-heading");
+    region.setAttribute("aria-labelledby", heading.id);
     setControl({ hidden: false, pointsUp: false, label: "Show older news" });
 
     region.scrollTop = getDesktopScrollTop(
@@ -261,6 +368,8 @@ if (panel && profileLayout && profileMain && shell && region && list && control)
   };
 
   const layout = () => {
+    layoutFrame = 0;
+    if (disposed) return;
     if (desktopMedia.matches) {
       layoutDesktop();
     } else {
@@ -270,6 +379,7 @@ if (panel && profileLayout && profileMain && shell && region && list && control)
   };
 
   const queueLayout = () => {
+    if (disposed) return;
     window.cancelAnimationFrame(layoutFrame);
     layoutFrame = window.requestAnimationFrame(layout);
   };
@@ -284,7 +394,7 @@ if (panel && profileLayout && profileMain && shell && region && list && control)
     });
   };
 
-  control.addEventListener("click", () => {
+  listen(control, "click", () => {
     if (!desktopMedia.matches) {
       mobileExpanded = !mobileExpanded;
       layoutMobile();
@@ -327,28 +437,41 @@ if (panel && profileLayout && profileMain && shell && region && list && control)
     }
   });
 
-  region.addEventListener("scroll", () => {
+  listen(region, "scroll", () => {
     if (!desktopMedia.matches || !region.classList.contains("is-scrollable")) return;
     updateDesktopControl();
   }, { passive: true });
 
-  desktopMedia.addEventListener("change", () => {
+  listen(desktopMedia, "change", () => {
     mobileExpanded = false;
     queueLayout();
   });
 
+  let resizeObserver;
   if ("ResizeObserver" in window) {
-    const resizeObserver = new ResizeObserver(queueLayout);
+    resizeObserver = new window.ResizeObserver(queueLayout);
     resizeObserver.observe(profileMain);
     resizeObserver.observe(list);
   } else {
-    window.addEventListener("resize", queueLayout, { passive: true });
+    listen(window, "resize", queueLayout, { passive: true });
   }
 
   for (const image of list.querySelectorAll("img")) {
-    if (!image.complete) image.addEventListener("load", queueLayout, { once: true });
+    if (!image.complete) listen(image, "load", queueLayout, { once: true });
   }
 
-  document.fonts?.ready.then(queueLayout);
+  document.fonts?.ready.then(queueLayout).catch(() => {});
   queueLayout();
+
+  return () => {
+    if (disposed) return;
+    disposed = true;
+    window.cancelAnimationFrame(layoutFrame);
+    listeners.splice(0).forEach((remove) => remove());
+    resizeObserver?.disconnect();
+    sticker.destroy();
+    // An instant scroll also cancels an in-flight native smooth scroll.
+    region.scrollTo({ top: initialScrollTop, left: initialScrollLeft, behavior: "instant" });
+    restorers.splice(0).forEach((restore) => restore());
+  };
 }

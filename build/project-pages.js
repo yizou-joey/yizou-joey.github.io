@@ -1,11 +1,3 @@
-import { readFile } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
-import { escapeHtml, renderProjectHeadingHtml, renderProjectVideoHtml } from "../js/utils.js";
-import { injectStaticContent } from "./static-content.js";
-import { renderProjectCitationHtml } from "@site/components/citation/render";
-
-export const projectTemplateFile = fileURLToPath(new URL("../templates/project.html", import.meta.url));
-
 const fail = (message) => {
   throw new Error(message);
 };
@@ -20,8 +12,7 @@ export const getProjectEntries = (publications) => {
   return entries;
 };
 
-// Return project HTML before the shared shell and synchronous scripts are expanded.
-export const renderProjectPage = async (entry) => {
+export const validateProjectEntry = (entry) => {
   const fileName = entry.projectUrl;
   const { project, preview } = entry;
   if (!project?.name || !project.description || !project.abstract
@@ -40,27 +31,11 @@ export const renderProjectPage = async (entry) => {
     || !citationDoi || citationDoi.toLowerCase() !== doi.toLowerCase()) {
     fail(`${fileName} requires a BibTeX citation with source, confirmation date, and matching DOI.`);
   }
-  const values = {
-    pageTitle: `${project.name} — Yi Zou`,
-    description: project.description,
-    canonicalUrl: `https://yizou-joey.github.io/${entry.projectUrl}`,
-    doi: entry.doi,
-    abstractVerifiedOn: project.abstractVerifiedOn,
-    abstract: project.abstract,
-    imageSrc: preview.src,
-    imageAlt: preview.alt,
-    citationHtml: renderProjectCitationHtml(citation.bibtex),
-  };
-  let html = await readFile(projectTemplateFile, "utf8");
-  html = html.replace(/\{\{(\w+)\}\}/g, (_match, key) => {
-    // Renderer-owned fragments are markup; metadata stays escaped. Authored details are the only raw content field.
-    if (key === "videoHtml") return renderProjectVideoHtml(entry);
-    if (key === "citationHtml") return values.citationHtml;
-    if (key === "detailsHtml") return project.detailsHtml?.trim()
-      ? `<div class="project-details type-body-bio">${project.detailsHtml}</div>` : "";
-    if (key === "imageClass") return preview.fit === "contain" ? ' class="project-image--contain"' : "";
-    if (!(key in values)) fail(`Unknown project template field: ${key}`);
-    return escapeHtml(values[key]);
-  });
-  return injectStaticContent({ html, fileName, id: "project-heading", content: renderProjectHeadingHtml(entry) });
+  return entry;
+};
+
+export const renderProjectPage = async (entry) => {
+  validateProjectEntry(entry);
+  const { renderPage } = await import("./react-pages.tsx");
+  return renderPage(entry.projectUrl, entry);
 };

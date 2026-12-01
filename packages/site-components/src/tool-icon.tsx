@@ -4,9 +4,6 @@ import React from "react";
 const shapes = {
   copy: <><rect width="14" height="14" x="8" y="8" rx="2" /><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></>,
   check: <path d="m20 6-11 11-5-5" />,
-  chevron: <path d="m6 9 6 6 6-6" />,
-  minus: <path d="M5 12h14" />,
-  plus: <path d="M5 12h14m-7-7v14" />,
 };
 
 export function ToolIcon({ name, className }: { name: keyof typeof shapes; className?: string }) {

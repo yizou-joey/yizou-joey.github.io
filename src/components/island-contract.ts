@@ -5,7 +5,6 @@ import type { NewsPanel } from "./content";
 
 // Type-only imports keep static pages and server renderers out of the client graph.
 export interface IslandData {
-  toolSample: Record<string, never>;
   citation: ComponentProps<typeof Citation>;
   publications: { rootId: string };
   services: ComponentProps<typeof ServiceList>;

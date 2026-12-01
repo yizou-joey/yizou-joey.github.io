@@ -169,7 +169,8 @@
 
 /* Stick the grid item, not the nav inside its same-height injection wrapper. */
 @media (min-width: 56.25em) and (min-height: 36em) {
-  .design-doc > #design-doc-nav { position: sticky; inset-block-start: 4.5rem; }
+  /* Match the introduction's initial position, including the header divider. */
+  .design-doc > #design-doc-nav { position: sticky; inset-block-start: calc(var(--site-header-row-height) + var(--site-header-rule-height) + var(--space-48)); }
 }
 
 @font-face {
@@ -197,6 +198,8 @@
 }
 
 :root {
+  --site-header-row-height: 3rem;
+  --site-header-rule-height: 1px;
   --link-underline-rest-offset: 0.15em;
   --link-underline-hover-offset: 0.2em;
   --link-underline-press-offset: 0.175em;
@@ -1318,7 +1321,7 @@ a {
   min-width: 0;
   width: 100%;
   max-width: var(--width-header);
-  min-height: 3rem;
+  min-height: var(--site-header-row-height);
   align-items: center;
   justify-content: space-between;
   gap: var(--space-16);
@@ -1347,7 +1350,7 @@ a {
 
 .site-header-rule {
   width: 100%;
-  height: 1px;
+  height: var(--site-header-rule-height);
   background-color: var(--color-line);
 }
 

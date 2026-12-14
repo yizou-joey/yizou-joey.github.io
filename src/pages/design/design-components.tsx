@@ -19,16 +19,60 @@ export default function DesignComponentsPage() {
 
   return (
     <main id="design-content" className="design-page design-doc page-gutter section-rail-l1">
+      <Island name="entryPreviews" as="span" props={{}} hidden>{null}</Island>
       <DesignNavigation currentId="components" />
       <div className="design-doc-main">
         <header className="design-hero">
           <p className="design-eyebrow">Guide</p>
           <h1 className="type-title-hero" lang="en">Academic Components</h1>
-          <p className="design-lede type-body-bio">Publication and news rows use the homepage data and components. The news example omits the homepage scroll container. See <a className="inline-link" href="/design-links.html#service-annotation">Service Annotation</a> for the service row.</p>
+          <p className="design-lede type-body-bio">Publication and news rows use the homepage data and components. News shows the first three entries before the history disclosure. See <a className="inline-link" href="/design-links.html#service-annotation">Service Annotation</a> for the service row.</p>
         </header>
         <section className="design-section" id="components">
           <div className="design-example"><p className="design-eyebrow">SELECTED PUBLICATIONS</p><PublicationSection id="design-publications" items={selectedPublications} /></div>
-          <div className="design-example"><p className="design-eyebrow">NEWS</p><ul id="design-news" className="news-bullet-list" data-content-rendered="static">{news.slice(0, 1).map((entry, index) => <NewsItem key={index} entry={entry} />)}</ul></div>
+          <div className="design-example">
+            <p className="design-eyebrow">NEWS</p>
+            <ul id="design-news" className="news-list" data-content-rendered="static">
+              {news.slice(0, 1).map((entry, index) => <NewsItem key={index} entry={entry} />)}
+            </ul>
+            <p className="design-rule">Hover or tap the date or text. The thumbnail stays near the venue or end of the text. Select the image to open it.</p>
+          </div>
+          <div className="design-example" id="photo-preview">
+            <p className="design-eyebrow">SINGLE PHOTO</p>
+            <ul className="news-list">
+              <NewsItem entry={{ dateLabel: "Demo", text: "Portrait of **Yi Zou**", photos: [{
+                src: "files/generated/about-profile-400.jpg", alt: "Yi Zou", caption: "Profile portrait · Yi Zou",
+              }] }} />
+            </ul>
+            <p className="design-rule">One image opens directly. Use the circular close button, press Escape, or tap the backdrop to return.</p>
+          </div>
+          <div className="design-example" id="gallery-preview">
+            <p className="design-eyebrow">MULTIPLE PHOTOS</p>
+            <ul className="news-list">
+              <NewsItem entry={{
+                dateLabel: "Demo",
+                text: "Website imagery sampler for [DodgeUI](/dodgeui.html) and [Contextual Recovery](/contextual-recovery.html).",
+                note: "Sampled from existing profile and project preview assets.",
+                photos: [
+                  {
+                    src: "files/generated/about-profile-400.jpg",
+                    alt: "Portrait of Yi Zou",
+                    caption: "About profile portrait",
+                  },
+                  {
+                    src: "files/generated/projects/dodgeui.webp",
+                    alt: "DodgeUI project preview",
+                    caption: "DodgeUI project preview",
+                  },
+                  {
+                    src: "files/generated/projects/contextual-recovery.webp",
+                    alt: "Contextual Recovery project preview",
+                    caption: "Contextual Recovery project preview",
+                  },
+                ],
+              }} />
+            </ul>
+            <p className="design-rule">Select a print to bring it into focus. The same 44px circle stays in place. Press it once to return to the gallery and again to return to the row.</p>
+          </div>
           <div className="design-example"><p className="design-eyebrow">PROJECT CITATION</p><p className="design-intro">A live BibTeX citation from DodgeUI, rendered with the same markup and copy control as the project page. Long lines wrap visually; copying preserves the original text.</p><Island id="design-citation" name="citation" props={{ bibtex: citationEntry.citation.bibtex, headingLevel: "h3", instanceId: "project-citation" }}><Citation bibtex={citationEntry.citation.bibtex} headingLevel="h3" instanceId="project-citation" /></Island><p className="design-rule">A warm border and quiet surface frame the citation. The icon confirms a successful copy; a visible message reports failure. Without JavaScript, the citation remains selectable.</p></div>
         </section>
       </div>

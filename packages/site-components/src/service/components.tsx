@@ -4,7 +4,7 @@ import { hasInlineLink, InlineMarkdown, InlineTokens, parseInlineTokens } from "
 import { getVenueConfig } from "../shared/venue.js";
 import { normalizeInlineText } from "../shared/text.js";
 import { initializeServiceTooltip } from "./behavior.js";
-import { publicAssetPath } from "../shared/asset.js";
+import { EntryMedia } from "../shared/entry-media";
 
 export interface ServiceEntry {
   [key: string]: unknown;
@@ -39,7 +39,7 @@ export function ServiceRow({ entry = {}, index = 0, instanceId }: { entry: Servi
         {entry.location && <div className="editorial-inst-sub"><InlineMarkdown value={entry.location} /></div>}
       </div>}
     </div>
-    {entry.logo && <div className="editorial-media-column service-mascot-column"><img className="service-mascot-sticker" src={publicAssetPath(entry.logo)} alt={entry.logoAlt || "Conference mascot"} loading="eager" decoding="async" width="80" height="80" /></div>}
+    <EntryMedia label={`${date} ${entry.role || fullName}`} sticker={entry.logo} alt={entry.logoAlt} />
   </div>;
 }
 /** Rows-only export for legacy callers that already provide the service-list rail. */

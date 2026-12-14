@@ -4,7 +4,7 @@ import { renderToString } from "react-dom/server";
 import { chromium } from "playwright";
 import { Citation } from "../packages/site-components/src/citation/components.tsx";
 import { ServiceList } from "../packages/site-components/src/service/components.tsx";
-import { NewsPanel } from "../src/components/content.tsx";
+import { NewsSection } from "../src/components/content.tsx";
 import { Island } from "../src/components/island.tsx";
 
 // Run against an existing Vite dev server: node --import tsx scripts/check-component-instances.mjs
@@ -19,9 +19,10 @@ const services = ["first", "second"].map((name) => ({
     eventFullName: `${name} full conference name`, eventEdition: "2026" }],
 }));
 const news = ["first", "second"].map((name) => ({
-  instanceId: `news-${name}`, rootId: `news-${name}-root`,
+  instanceId: `news-${name}`,
   items: Array.from({ length: 5 }, (_, index) => ({
     date: `2026-11-0${5 - index}`, text: `${name} panel news item ${index + 1}.`,
+    note: index === 3 ? `${name} personal note` : undefined,
   })),
 }));
 const island = (name, props, child, attributes = {}) =>
@@ -34,15 +35,10 @@ const fixture = "<!DOCTYPE html>" + renderToString(h("html", { lang: "en" },
     h("link", { rel: "icon", href: "data:," })),
   h("body", null, h("main", null,
     h("h1", { className: "type-title-section" }, "Component instance checks"),
+    island("entryPreviews", {}, null, { hidden: true, as: "span" }),
     ...citations.map((props) => island("citation", props, h(Citation, props))),
     ...services.map((props) => island("services", props, h(ServiceList, props))),
-    ...news.map((props) => h("div", { className: "profile-intro-layout", key: props.instanceId },
-      h("div", { className: "profile-main" },
-        h("h2", { className: "type-title-section" }, `${props.instanceId} profile`)),
-      island("news", props, h(NewsPanel, props), {
-        as: "section", id: props.rootId, className: "profile-news-panel",
-        "aria-labelledby": `${props.instanceId}-heading`,
-      })))),
+    ...news.map((props) => h(NewsSection, { ...props, key: props.instanceId }))),
     h("script", { type: "module", src: "/src/client/islands.tsx" }))));
 
 const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
@@ -50,11 +46,13 @@ try {
   const context = await browser.newContext({
     viewport: { width: 1280, height: 900 }, reducedMotion: "reduce",
   });
-  await context.route("**/*", (route) => {
+  await context.route("**/*", async (route) => {
     const url = new URL(route.request().url());
     if (url.href === fixtureUrl) return route.fulfill({ contentType: "text/html", body: fixture });
     if (url.origin !== origin) return route.fulfill({ status: 200, body: "" });
-    return route.continue();
+    // Keep the synthetic fixture and its assets in the same network context.
+    // Chromium blocks direct LAN subrequests from a fulfilled HTTP document.
+    return route.fulfill({ response: await route.fetch() });
   });
   await context.addInitScript(() => {
     window.__copy = { calls: [], success: true };
@@ -71,7 +69,7 @@ try {
     // Retaining these references detects recoverable hydration replacing SSR nodes.
     document.addEventListener("DOMContentLoaded", () => {
       window.__ssrNodes = [...document.querySelectorAll(
-        ".project-citation, .service-list, [data-news-heading], [data-news-list]",
+        ".project-citation, .service-list",
       )];
     });
   });
@@ -97,7 +95,7 @@ try {
     await document.fonts.ready;
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   });
-  assert.equal(await page.evaluate(() => window.__ssrNodes?.length), 8);
+  assert.equal(await page.evaluate(() => window.__ssrNodes?.length), 4);
   assert(await page.evaluate(() => window.__ssrNodes.every((node) => node.isConnected)),
     "Hydration retains server-rendered component nodes.");
 
@@ -161,31 +159,36 @@ try {
     assert.equal(await page.locator(".service-event-tooltip.is-open").count(), 0);
   }
 
+  const panel = (index) => page.locator(`#recent-${news[index].instanceId}`);
+  const visibleItems = (index) => panel(index).locator(".news-entry:visible").count();
+  const control = (index) => panel(index).locator("summary");
+  assert.equal(await visibleItems(0), 3);
+  await control(0).focus();
+  await page.keyboard.press("Enter");
+  assert.equal(await visibleItems(0), 5);
+  assert.equal(await visibleItems(1), 3);
+  const older = panel(0).locator(".news-entry").nth(3);
+  await page.keyboard.press("Tab");
+  assert.equal(await older.locator(".entry-preview--note").count(), 1, "A note has its own trigger");
+  await page.keyboard.press("Enter");
+  const viewer = page.locator("dialog.entry-viewer[open]");
+  await viewer.waitFor();
+  assert.match(await viewer.innerText(), /first personal note/);
+  await page.keyboard.press("Escape");
+  await viewer.waitFor({ state: "detached" });
   await page.setViewportSize({ width: 390, height: 844 });
-  const panel = (index) => page.locator(`#${news[index].rootId}`);
-  const control = (index) => panel(index).locator("[data-news-scroll-control]");
-  const waitExpanded = (index, expanded) => page.waitForFunction(({ rootId, expanded }) =>
-    document.getElementById(rootId).querySelector("[data-news-scroll-control]")
-      .getAttribute("aria-expanded") === String(expanded), { rootId: news[index].rootId, expanded });
-  for (let index = 0; index < news.length; index++) {
-    await waitExpanded(index, false);
-    assert.equal(await panel(index).locator(".news-entry:not([hidden])").count(), 2);
-    assert.equal(await control(index).getAttribute("aria-controls"), `${news[index].instanceId}-list`);
-  }
-  await control(0).click();
-  await waitExpanded(0, true);
-  assert.equal(await panel(0).locator(".news-entry:not([hidden])").count(), 5);
-  assert.equal(await panel(1).locator(".news-entry:not([hidden])").count(), 2);
-  assert.equal(await control(1).getAttribute("aria-expanded"), "false");
+  assert.equal(await visibleItems(0), 5, "Resize preserves expanded history");
   await control(1).click();
-  await waitExpanded(1, true);
   await control(0).click();
-  await waitExpanded(0, false);
-  assert.equal(await panel(1).locator(".news-entry:not([hidden])").count(), 5);
-  assert.equal(await control(1).getAttribute("aria-expanded"), "true");
+  assert.equal(await visibleItems(0), 3);
+  assert.equal(await visibleItems(1), 5);
+  const copy = panel(0).locator(".editorial-news-content").first();
+  assert(await copy.evaluate((node) =>
+    Math.abs(node.getBoundingClientRect().right - node.parentElement.getBoundingClientRect().right) < 1),
+    "A row without a sticker uses the full content width");
   await checkReferences();
   assert.deepEqual(errors, [], "No browser, hydration, initialization or local resource errors.");
-  console.log(`Component instance checks passed at ${fixtureUrl}: six hydrated islands; unique ARIA IDs; citation mock fallback text/feedback/timer isolation; scoped service keyboard tooltips; independent mobile news expansion. OS clipboard not tested.`);
+  console.log(`Component instance checks passed at ${fixtureUrl}: four content islands, one preview controller and two static news sections; unique ARIA IDs; citation mock fallback text/feedback/timer isolation; scoped service keyboard tooltips; independent mobile news expansion. OS clipboard not tested.`);
 } finally {
   await browser.close();
 }

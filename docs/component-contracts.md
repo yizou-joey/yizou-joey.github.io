@@ -10,11 +10,11 @@ There is no client router, whole-page hydration, or new UI library.
 | Responsibility | Source / consumers | Browser ownership |
 | --- | --- | --- |
 | Published document, head, header, footer | `src/components/site.tsx`; all routes in `build/react-pages.tsx` | Static structure. Early theme/navigation scripts own document state and button updates; no shell hydration. |
-| Homepage and content sections | `src/pages/home.tsx`, `src/components/content.tsx`; homepage and guide specimens | Biography/teaching are static. `NewsPanel` provides news island markup without an extra layout wrapper. |
+| Homepage and content sections | `src/pages/home.tsx`, `src/components/content.tsx`; homepage and guide specimens | Biography, teaching and `NewsSection` are static. News uses native `details` for history. |
+| Row media | `EntryMedia` from `@site/components/react`; News and Services | One behavior-only `entryPreviews` island per document handles the optional sibling control, supplement and photo viewer. |
 | Publication rows and project opening/resources/video | `@site/components/publication/react`; home, project, Components guide | `PublicationSection` renders static rows and a sibling behavior-only island. `src/client/publication-preview.tsx` owns the scoped preview controller lifecycle; native reveal owns title markers. Rows, project opening, and video are never hydrated. |
 | Service rows and rail | `@site/components/service/react`; home and Links guide | `ServiceList` owns `.service-list` and its tooltip lifecycle. `ServiceRows` is rows only, for a caller that already owns the rail. |
 | Citation text and copy control | `@site/components/citation/react`; project pages and Components guide | `Citation` owns its copy lifecycle. Text is rendered statically and remains selectable without JavaScript. |
-| News scrolling/stickers | `src/components/content.tsx`, `src/client/news.tsx`; homepage | News island effect initializes/cleans up `js/news-scroll.js`, which coordinates `js/news-sticker.js`. |
 | Page registration/serialization | `build/react-pages.tsx`, `build/html-entries.js`, `vite.config.js` | Server/build only. `index.html` and published `html/` files are Vite entry markers; source folders do not change public URLs. |
 | Island boundary/loader | `src/components/island.tsx`, `src/client/islands.tsx` | Serializes props, dynamically imports the matching component kind, and hydrates only that boundary. |
 
@@ -50,17 +50,32 @@ selection.
 
 `Island` renders its children once and serializes props into escaped
 `data-island-props`, with `data-island` identifying the client loader. Prefer
-an existing layout container; `as="section"` preserves the homepage news panel.
+an existing layout container.
 An intentional wrapper must not duplicate a component's own rail.
 
-- News: the boundary is `section#recent-news.profile-news-panel`, containing
-  `NewsPanel`. The controller also measures the static biography column and
-  writes the surrounding profile minimum height. Preserve that external
-  dependency, inline image fallback, scroll position, and managed item states.
 - Publications: `#publications-list` contains a static `PublicationList`; an
   adjacent hidden island mounts its controller using the list's `rootId`.
   Preserve selection props, row selectors, preview templates, and the native
   navigation transfer contract.
+- Entry previews: mount one hidden `entryPreviews` island with empty props on
+  home, Components and Links. `src/client/entry-previews.tsx` delegates to rows
+  including newly disclosed history, with no per-row hydration in News. Never
+  wrap a row or a link in a control. Use text bounds to start a preview and the
+  full row to retain it. Anchor to the venue or role, independent of the
+  trailing whitespace and expanded service annotation. The sibling `.entry-trigger` button owns the thumbnail
+  and keyboard activation. Only a visible image (or the Note label for a
+  text-only supplement) accepts pointer activation. A tap on the row reveals
+  the thumbnail; inline links always keep native navigation.
+  The service controller alone owns the full-name connector. `entry-viewer.ts`
+  reads up to three thumbnails, any additional images from `template.entry-media`
+  and the optional note. One native dialog keeps the same circular button
+  throughout. Its accessible name changes from `Close viewer` to `Back to gallery`
+  for a selected print; the centered SVG is decorative.
+  On final dismissal the viewer hands the original visible thumbnail back to
+  the row controller, which owns hover retention and the cancellable fade.
+  During the return hold, `data-entry-return` suppresses incidental pointer
+  motion for both row and publication previews until deliberate movement.
+  The `entrypreview` event cancels an outstanding publication preview.
 - Services: the island container encloses `ServiceList`, which supplies exactly
   one `.service-list` rail. Do not put the same class on both. Service inline
   formatting uses tokens rendered as JSX; the first link and its tooltip
@@ -71,7 +86,7 @@ An intentional wrapper must not duplicate a component's own rail.
 
 The loader uses `hydrateRoot`, not `createRoot` to replace static content.
 Its first component output must match the generated HTML and serialized props.
-`Citation`, `ServiceList`, and `NewsPanel` require a stable, document-unique
+`Citation` and `ServiceList` require a stable, document-unique
 `instanceId` supplied by the composition and repeated in the island props.
 IDs and ARIA references derive from that namespace, not row indexes alone.
 Do not generate these IDs randomly or with independent server/client counters.
@@ -80,10 +95,7 @@ whole document while hydration starts at separate island roots.
 
 The existing single-instance namespaces remain `project-citation`,
 `service-event`, and `news`. Additional instances must use distinct names.
-News islands additionally receive their actual container `rootId`; initialization
-and cleanup stay within that container and its owning profile layout.
-Panels sharing a profile layout reserve their desktop space jointly; removing
-one controller releases only its reservation and preserves the other panels.
+`NewsSection` also takes an `instanceId` to namespace the section, heading and list.
 Legacy string-render adapters retain their historical default namespace for
 single-instance compatibility; repeated adapter calls must supply distinct IDs.
 
@@ -133,7 +145,7 @@ acceptance. The pending device matrix is in `docs/react-migration.md`.
 
 For instance isolation, run `node --import tsx scripts/check-component-instances.mjs`
 against the running development server (`BASE_URL`, default port 5192 on the
-shared preview host). It serves a temporary intercepted fixture with two islands
-of each kind, checking hydration, unique ARIA relationships, independent citation
+shared preview host). It serves a temporary intercepted fixture with paired citation and service islands
+and two static news sections, checking hydration, unique ARIA relationships, independent citation
 feedback, service focus, and news expansion. Clipboard outcomes are mocked;
 this does not validate system clipboard permissions.

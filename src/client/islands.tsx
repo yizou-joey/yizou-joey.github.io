@@ -13,13 +13,13 @@ const loaders: { [Name in keyof IslandData]: (props: IslandData[Name]) => Promis
     const { PublicationPreviewBehavior } = await import("./publication-preview");
     return <PublicationPreviewBehavior {...props} />;
   },
+  entryPreviews: async () => {
+    const { EntryPreviews } = await import("./entry-previews");
+    return <EntryPreviews />;
+  },
   services: async (props) => {
     const { ServiceList } = await import("@site/components/service/react");
     return <ServiceList {...props} />;
-  },
-  news: async (props) => {
-    const { NewsIsland } = await import("./news-island");
-    return <NewsIsland {...props} />;
   },
 };
 

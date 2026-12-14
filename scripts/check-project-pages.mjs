@@ -54,8 +54,8 @@ assert.equal(renderPackageNewsInline({
 }), 'Award &amp; <strong><a href="https://example.test/?a=1&amp;b=2" class="inline-link news-venue-link news-venue-token venue-mmsys" data-venue="mmsys" target="_blank" rel="noopener noreferrer">MMSys</a></strong> &lt;tag&gt;',
 "Migrated shared news-inline renderer preserves escaping and venue-link output");
 assert.equal(renderNewsItemHtml({ date: "2026-11-16", text: "MMSys & news", venue: "MMSys", venueKey: "mmsys", venueUrl: "https://example.test/news" }),
-  '<li class="news-entry"><article class="editorial-news-row"><div class="editorial-date-column"><div class="editorial-date-start editorial-news-date"><span>Nov. 16<span class="editorial-news-date-separator">,</span></span> <span>2026</span></div></div><div class="editorial-news-content"><div class="news-copy"><a href="https://example.test/news" class="inline-link news-venue-link news-venue-token venue-mmsys" data-venue="mmsys" target="_blank" rel="noopener noreferrer">MMSys</a> &amp; news</div></div></article></li>',
-  "News caller retains the exact legacy static output through the package shared rules");
+  '<li class="news-entry editorial-news-row"><time class="editorial-date-start" dateTime="2026-11">Nov. 2026</time><div class="editorial-news-content"><div class="news-copy"><a href="https://example.test/news" class="inline-link news-venue-link news-venue-token venue-mmsys" data-venue="mmsys" target="_blank" rel="noopener noreferrer">MMSys</a> &amp; news</div></div></li>',
+  "News shows month precision and preserves the shared venue link and escaping");
 const serviceFixture = {
   date: "2026-11-16", role: "Program Chair", event: "[MMSys](https://example.test)",
   eventEdition: "2026", eventFullName: "ACM Multimedia Systems", location: "Somewhere",
@@ -188,6 +188,22 @@ for (const project of projects) {
 assert((await render(projects[1])).includes('start=1'), "Existing video timestamp survives embedding");
 assert.equal(renderProjectVideoHtml({}), "", "Missing video produces no empty section");
 assert.throws(() => renderProjectVideoHtml({ youtubeUrl: "https://example.com/watch?v=6GY7u8pQ9s8" }), /YouTube video/);
+
+const photoNews = renderNewsItemHtml({
+  date: "2026-11", text: "A photo", mascot: "files/fallback.webp", note: "Thank you!",
+  photos: [
+    { src: "files/missing-alt.jpg", alt: " " },
+    { src: "files/photo.jpg", alt: "At the venue", caption: "One & two" },
+    { src: "files/second.jpg", alt: "Second" },
+    { src: "files/third.jpg", alt: "Third" },
+    { src: "files/later.jpg", alt: "Later" },
+  ],
+});
+assert.match(photoNews, /href="\/files\/photo.jpg"/, "First described photo is a native link without scripts");
+assert.match(photoNews, /One &amp; two/);
+assert.match(photoNews, /Thank you!/);
+assert.doesNotMatch(photoNews, /fallback.webp|missing-alt.jpg/, "Valid photos replace the sticker");
+assert.match(photoNews, /<template[^>]*entry-media[^>]*>.*later\.jpg.*<\/template>/s, "The full set survives static rendering");
 
 const design = await plugin.transformIndexHtml.handler("", { filename: "design-components.html" });
 const homepage = await plugin.transformIndexHtml.handler("", { filename: "index.html" });

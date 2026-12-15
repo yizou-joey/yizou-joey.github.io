@@ -1,18 +1,18 @@
 import { useEffect } from "react";
+import { INTENT_DELAY_MS, LEAVE_GRACE_MS } from "../../js/preview-timing.js";
+import { type EntryArea, measureEntry, placePreview } from "./entry-preview-layout";
 import { createEntryViewer } from "./entry-viewer";
 
 const ROW_SELECTOR = ".news-entry, .editorial-service-row";
-const TEXT_SELECTOR = [
-  ".news-copy", ".editorial-date-start", ".section-heading-row h2", ".news-history summary",
-  ".editorial-item-title", ".service-event a", ".editorial-inst-sub",
-  ".design-eyebrow", ".design-rule", ".design-interaction-intro",
-].join(", ");
-const INTENT_DELAY_MS = 75;
-const LEAVE_GRACE_MS = 150;
 const RETURN_HOLD_MS = 900;
 const RETURN_SLOP_PX = 8;
 const DRAG_THRESHOLD_PX = 6;
-const GAP_PX = 10;
+
+type PreviewRequest = {
+  area: EntryArea;
+  source: "pointer" | "keyboard" | "touch";
+  bias: number;
+};
 
 function getTrigger(row: HTMLElement): HTMLElement | null {
   return row.querySelector<HTMLElement>(".entry-trigger");
@@ -22,87 +22,20 @@ function getPreview(row: HTMLElement): HTMLElement | null {
   return row.querySelector<HTMLElement>(".entry-preview");
 }
 
-function getInkRects(el: Element, range: Range): DOMRect[] {
-  range.selectNodeContents(el);
-  return Array.from(range.getClientRects()).filter((r) => r.width > 0.5 && r.height > 0.5);
-}
+// Share in-flight work, but allow a changed resource or a failed decode to retry.
+const decoded = new WeakMap<HTMLImageElement, { src: string; ready: Promise<boolean> }>();
 
-// Grid tracks include trailing whitespace; only rendered text starts a preview.
-// Exclude the conference annotation so opening it never changes the anchor.
-function measureEntry(row: HTMLElement) {
-  const range = document.createRange();
-  const ink = (selector: string) => Array.from(row.querySelectorAll(selector))
-    .flatMap((el) => getInkRects(el, range));
-  const service = row.matches(".editorial-service-row");
-  const text = ink(service
-    ? ".editorial-item-title, .service-event a, .editorial-inst-name:not(.service-event), .editorial-inst-sub"
-    : ".news-copy");
-  const bounds = row.getBoundingClientRect();
-  const right = Math.max(bounds.left, ...text.map((r) => r.right));
-  const end = Math.max(right, ...ink(".editorial-date-start").map((r) => r.right));
-  return { row, service, left: bounds.left, right, end: end + 24 };
-}
-
-type EntryArea = ReturnType<typeof measureEntry>;
-
-function placePreview(area: EntryArea, peek: HTMLElement, bias: number): boolean {
-  const { row, service, right } = area;
-  const w = peek.offsetWidth;
-  const h = peek.offsetHeight;
-  if (!w || !h) return false;
-
-  const bounds = row.getBoundingClientRect();
-  const headerBottom = document.querySelector(".site-header")?.getBoundingClientRect().bottom ?? 0;
-  const topLimit = Math.max(GAP_PX, headerBottom + GAP_PX);
-  const bottomLimit = window.innerHeight - GAP_PX;
-  const leftLimit = Math.max(bounds.left, GAP_PX);
-  const rightLimit = Math.min(bounds.right, document.documentElement.clientWidth - GAP_PX);
-  if (w > rightLimit - leftLimit || h > bottomLimit - topLimit) return false;
-
-  const position = (x: number, y: number, bridge: string) => {
-    peek.style.setProperty("--peek-x", `${x - bounds.left}px`);
-    peek.style.setProperty("--peek-y", `${y - bounds.top}px`);
-    peek.style.setProperty("--peek-bridge", bridge);
-    return true;
-  };
-
-  // Position beside the role, above the underline, even when the tooltip is closed.
-  const title = row.querySelector(".editorial-item-title")?.getBoundingClientRect();
-  if (service && title) {
-    const link = row.querySelector(".service-event a")?.getBoundingClientRect();
-    const x = Math.min(rightLimit - w, right + Math.max(12, 16 + bias * 8));
-    const y = Math.min(title.top + (title.height - h) / 2, (link?.bottom ?? bounds.bottom) - h - 6);
-    if (x >= right + 12 && y >= topLimit && y + h <= bottomLimit && y >= bounds.top - 24) {
-      return position(x, y, "0px");
-    }
-  }
-
-  const cue = row.querySelector(".news-venue-link") ?? row.querySelector(".news-award-token") ??
-    row.querySelector(".news-copy a:last-of-type, .news-copy strong:last-child, .service-event a");
-  const range = document.createRange();
-  // Anchor a wrapped name to its widest fragment, not a short trailing word.
-  const fragment = cue && getInkRects(cue, range).sort((a, b) => b.width - a.width)[0];
-  const anchor = fragment ? (fragment.left + fragment.right) / 2 : right - w / 2;
-  const clamp = (x: number) => Math.max(leftLimit, Math.min(x, rightLimit - w));
-  const base = clamp(anchor - w / 2);
-  const targetX = clamp(base + bias * (service ? 8 : 24));
-  const scope = row.closest("section, .design-interaction") ?? row.parentElement ?? document.body;
-  const rects = Array.from(scope.querySelectorAll(TEXT_SELECTOR))
-    .filter((el) => !row.contains(el))
-    .flatMap((el) => getInkRects(el, range));
-
-  for (const y of [bounds.top - GAP_PX - h, bounds.bottom + GAP_PX]) {
-    if (y < topLimit || y + h > bottomLimit) continue;
-    const near = rects.filter((r) => r.top < y + h + 4 && r.bottom > y - 4);
-    const fits = (x: number) =>
-      x >= leftLimit && x + w <= rightLimit && Math.abs(x - base) <= w &&
-      !near.some((r) => r.left - GAP_PX < x + w && r.right + GAP_PX > x);
-    // Resolve collisions near the cue, never by jumping across the row.
-    const candidates = [targetX, base, ...near.flatMap((r) => [r.left - GAP_PX - w, r.right + GAP_PX])];
-    const x = candidates.filter(fits).sort((a, b) => Math.abs(a - targetX) - Math.abs(b - targetX))[0];
-    if (x !== undefined) return position(x, y, y < bounds.top ? "100%" : `-${GAP_PX}px`);
-  }
-  return false;
+function decodeImage(img: HTMLImageElement) {
+  const src = img.src;
+  const previous = decoded.get(img);
+  if (previous?.src === src && (!img.complete || img.naturalWidth)) return previous.ready;
+  if (img.loading !== "eager") img.loading = "eager";
+  const ready: Promise<boolean> = img.decode().then(() => img.src === src, () => {
+    if (decoded.get(img)?.ready === ready) decoded.delete(img);
+    return false;
+  });
+  decoded.set(img, { src, ready });
+  return ready;
 }
 
 function initialize() {
@@ -115,12 +48,11 @@ function initialize() {
 
   let active: HTMLElement | null = null;
   let newsExit: { row: HTMLElement; fade: Animation } | null = null;
-  let pending: HTMLElement | null = null;
+  let pending: PreviewRequest | null = null;
   let dismissed: HTMLElement | null = null;
   let hoverArea: EntryArea | null = null;
   let intentTimer = 0;
   let leaveTimer = 0;
-  let generation = 0;
   let focusFrame = 0;
   let resumeOnMove = false;
   let pointerX = 0;
@@ -137,12 +69,17 @@ function initialize() {
     document.documentElement.removeAttribute("data-entry-return");
   };
 
-  const cancelPending = () => {
-    clearTimeout(intentTimer);
+  // Request identity is the generation token. Invalidation must not interrupt
+  // a running News exit or clear the separate return hold.
+  const invalidateRequest = () => {
+    if (intentTimer) clearTimeout(intentTimer);
     intentTimer = 0;
-    clearLeave();
     pending = null;
-    generation++;
+  };
+
+  const cancelFocus = () => {
+    if (focusFrame) cancelAnimationFrame(focusFrame);
+    focusFrame = 0;
   };
 
   const retireActive = (instant: boolean) => {
@@ -165,15 +102,13 @@ function initialize() {
   };
 
   const hide = (instant = true) => {
-    cancelPending();
+    invalidateRequest();
+    clearLeave();
     retireActive(instant);
   };
 
   const scheduleLeave = () => {
-    clearTimeout(intentTimer);
-    intentTimer = 0;
-    pending = null;
-    generation++;
+    invalidateRequest();
     if (!active || leaveTimer) return;
     leaveTimer = window.setTimeout(() => {
       leaveTimer = 0;
@@ -181,67 +116,62 @@ function initialize() {
     }, LEAVE_GRACE_MS);
   };
 
-  async function reveal(area: EntryArea, bias: number, ticket: number, explicit = false) {
+  async function reveal(request: PreviewRequest) {
+    const { area, bias, source } = request;
     const { row } = area;
-    if (ticket !== generation || viewer.isOpen()) return;
+    const current = () => pending === request && !viewer.isOpen() &&
+      (source !== "keyboard" || row.contains(document.activeElement));
     const peek = getPreview(row);
-    if (!peek) return;
+    if (!peek || !current()) return;
     const images = Array.from(peek.querySelectorAll("img"));
-
-    await Promise.all(images.map(async (img) => {
-      img.loading = "eager";
-      try { await img.decode(); img.hidden = false; }
-      catch { img.hidden = true; }
-    }));
-
-    if (ticket !== generation || viewer.isOpen() || !row.getClientRects().length) return;
-    if (images.length && images.every((img) => img.hidden)) {
+    const ready = await Promise.all(images.map(decodeImage));
+    if (!current()) return;
+    if (images.length && !ready.some(Boolean)) {
       hide(true);
       return;
     }
 
-    // Adjacent News thumbnails can share the same space. Wait for the actual
-    // opacity transition, including one already running after crossing a gap.
-    const newsHover = !explicit && row.matches(".news-entry");
+    // Adjacent News thumbnails share space. Reverse a running exit on re-entry.
+    const newsHover = source === "pointer" && !area.service;
     retireActive(!newsHover || !active?.matches(".news-entry"));
     if (newsHover && newsExit && newsExit.row !== row) {
       await newsExit.fade.finished.catch(() => undefined);
-      if (ticket !== generation || viewer.isOpen() || !row.getClientRects().length) return;
+      if (!current()) return;
     }
     pending = null;
-    peek.classList.remove("is-compact");
-    if (!placePreview(area, peek, bias)) {
-      if (!peek.classList.contains("entry-preview--photo")) return;
-      peek.classList.add("is-compact");
-      if (!placePreview(area, peek, bias)) return;
-    }
+    images.forEach((img, i) => {
+      const hidden = !ready[i];
+      if (img.hidden !== hidden) img.hidden = hidden;
+    });
+    if (!placePreview(area, peek, bias)) return;
     document.dispatchEvent(new Event("entrypreview"));
     active = row;
     peek.classList.toggle("is-instant", !newsHover && row.matches(":focus-within"));
     peek.classList.add("is-visible");
   }
 
-  function request(area: EntryArea, x?: number, explicit = false) {
+  function request(area: EntryArea, source: PreviewRequest["source"], x?: number) {
     const { row } = area;
     clearLeave();
     if (active === row) {
-      if (pending) cancelPending();
+      invalidateRequest();
       return;
     }
-    if (pending === row || dismissed === row) return;
+    if (dismissed === row) return;
+    if (pending?.area.row === row && (source === "pointer" || pending.source === source)) return;
 
-    cancelPending();
-    // Freeze a small directional bias on entry, independent of decode and exit timing.
+    invalidateRequest();
+    // Freeze the bias at first entry, independent of decode and exit timing.
     const fraction = x === undefined ? 0.5 : (x - area.left) / (area.end - area.left);
     const bias = Math.max(-1, Math.min(1, fraction * 2 - 1));
-    pending = row;
-    const ticket = generation;
-    if (explicit || active || (newsExit && row.matches(".news-entry"))) {
-      void reveal(area, bias, ticket, explicit);
+    const next = { area, source, bias };
+    pending = next;
+    if (source !== "pointer" || active || (newsExit && !area.service)) {
+      void reveal(next);
     } else {
       intentTimer = window.setTimeout(() => {
         intentTimer = 0;
-        void reveal(area, bias, ticket);
+        void reveal(next);
       }, INTENT_DELAY_MS);
     }
   }
@@ -249,9 +179,9 @@ function initialize() {
   function restorePreview(row: HTMLElement) {
     // Ignore pointerover generated by removing the modal under a stationary cursor.
     resumeOnMove = true;
-    cancelPending();
-    cancelAnimationFrame(focusFrame);
-    focusFrame = 0;
+    invalidateRequest();
+    clearLeave();
+    cancelFocus();
     dismissed = null;
     active = row;
     document.documentElement.setAttribute("data-entry-return", "");
@@ -264,8 +194,8 @@ function initialize() {
   }
 
   function openRow(row: HTMLElement, pointer = false) {
-    cancelPending();
-    if (active && active !== row) hide(true);
+    cancelFocus();
+    if (active !== row) retireActive(true);
     dismissed = row;
     viewer.open(row, pointer);
     hide(true);
@@ -283,7 +213,7 @@ function initialize() {
     if (target.closest(".editorial-publication-item")) {
       hide();
     } else if (hoverArea && (row === active || event.clientX <= hoverArea.end)) {
-      request(hoverArea, event.clientX);
+      request(hoverArea, "pointer", event.clientX);
     } else {
       scheduleLeave();
     }
@@ -337,15 +267,16 @@ function initialize() {
 
     if (row && getTrigger(row) && getPreview(row) && target.matches(":focus-visible")) {
       if (active === row) {
+        invalidateRequest();
         clearLeave();
         return;
       }
       if (row === dismissed) return;
-      cancelAnimationFrame(focusFrame);
+      cancelFocus();
       focusFrame = requestAnimationFrame(() => {
         focusFrame = 0;
         if (document.activeElement === target && !viewer.isOpen() && row !== dismissed) {
-          request(measureEntry(row), undefined, true);
+          request(measureEntry(row), "keyboard");
         }
       });
       return;
@@ -358,8 +289,13 @@ function initialize() {
   }, { signal });
 
   document.addEventListener("focusout", (event) => {
-    if (!active || viewer.isOpen()) return;
+    if (viewer.isOpen()) return;
+    cancelFocus();
     const next = event.relatedTarget;
+    if (pending?.source === "keyboard" && !(next instanceof Node && pending.area.row.contains(next))) {
+      invalidateRequest();
+    }
+    if (!active) return;
     if (next instanceof Node && active.contains(next)) return;
     if (!active.matches(":hover")) hide(true);
   }, { signal });
@@ -399,28 +335,27 @@ function initialize() {
         return;
       }
       dismissed = null;
-      request(area, event.clientX, true);
+      request(area, "touch", event.clientX);
     }
   }, { signal });
 
   document.addEventListener("keydown", (event) => {
     if (viewer.isOpen()) return;
     if (event.key === "Escape") {
-      cancelAnimationFrame(focusFrame);
-      dismissed = active || pending || dismissed;
+      cancelFocus();
+      dismissed = active ?? pending?.area.row ?? dismissed;
       hide(false);
       return;
     }
   }, { signal });
 
   document.addEventListener("toggle", (event) => {
-    if (
-      event.target instanceof HTMLDetailsElement &&
-      !event.target.open &&
-      event.target.contains(active || pending)
-    ) {
-      hide(true);
-    }
+    const details = event.target;
+    if (!(details instanceof HTMLDetailsElement)) return;
+    hoverArea = null;
+    if (details.open) return;
+    if (pending && details.contains(pending.area.row)) invalidateRequest();
+    if (active && details.contains(active)) hide(true);
   }, { capture: true, signal });
 
   const resetLayout = () => {
@@ -431,11 +366,15 @@ function initialize() {
   };
   window.addEventListener("scroll", resetLayout, { passive: true, capture: true, signal });
   window.addEventListener("resize", resetLayout, { signal });
-  window.addEventListener("blur", () => hide(true), { signal });
+  document.fonts.addEventListener("loadingdone", () => { hoverArea = null; }, { signal });
+  window.addEventListener("blur", () => {
+    cancelFocus();
+    hide(true);
+  }, { signal });
   fine.addEventListener("change", () => hide(true), { signal });
 
   return () => {
-    cancelAnimationFrame(focusFrame);
+    cancelFocus();
     controller.abort();
     hide(true);
     document.documentElement.removeAttribute("data-entry-previews");

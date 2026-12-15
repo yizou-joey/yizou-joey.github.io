@@ -22,38 +22,40 @@ function copyImg(src: HTMLImageElement, cls = ""): HTMLImageElement {
 
 const reduced = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-const FLIGHT = { duration: 340, easing: "cubic-bezier(0.22, 1, 0.36, 1)" };
-
-function stickerLanding(image: HTMLImageElement, sticker: HTMLImageElement): string {
-  const from = image.getBoundingClientRect();
-  const to = sticker.getBoundingClientRect();
-  const dx = to.left + (to.width - from.width) / 2 - from.left;
-  const dy = to.top + (to.height - from.height) / 2 - from.top;
-  // Rotation enlarges the bounding box. Scale from the unrotated CSS size instead.
-  const pose = getComputedStyle(sticker);
-  const scale = Math.min(parseFloat(pose.width) / from.width, parseFloat(pose.height) / from.height);
-  const tilt = pose.transform === "none" ? "" : pose.transform;
-  return `translate(${dx}px, ${dy}px) scale(${scale}) ${tilt}`;
+function delta(base: DOMRect, other: DOMRect, width = other.width, height = other.height) {
+  const x = other.left - base.left + (other.width - base.width) / 2;
+  const y = other.top - base.top + (other.height - base.height) / 2;
+  return `translate(${x}px, ${y}px) scale(${Math.min(width / base.width, height / base.height)})`;
 }
 
-function flip(
-  target: HTMLElement,
-  from: DOMRect | null,
-  to: DOMRect | null,
-  reverse = false,
-): Animation | null {
-  if (reduced() || !from || !to || !from.width || !from.height || !to.width || !to.height) return null;
-  const base = reverse ? from : to;
-  const other = reverse ? to : from;
-  const dx = other.left + other.width / 2 - (base.left + base.width / 2);
-  const dy = other.top + other.height / 2 - (base.top + base.height / 2);
-  const scale = Math.min(other.width / base.width, other.height / base.height);
-  const delta = `translate(${dx}px, ${dy}px) scale(${scale})`;
-  const rest = getComputedStyle(target).transform;
-  return target.animate(
-    reverse ? [{ transform: rest }, { transform: delta }] : [{ transform: delta }, { transform: rest }],
-    { ...FLIGHT, fill: reverse ? "forwards" : "backwards" },
-  );
+function stickerLanding(image: HTMLImageElement, sticker: HTMLImageElement): string {
+  // Rotation enlarges the bounding box. Use its center but the unrotated CSS size.
+  const pose = getComputedStyle(sticker);
+  const move = delta(image.getBoundingClientRect(), sticker.getBoundingClientRect(),
+    parseFloat(pose.width), parseFloat(pose.height));
+  return pose.transform === "none" ? move : `${move} ${pose.transform}`;
+}
+
+// Read every resting pose before starting any animation in the grid.
+function flip(targets: HTMLElement[], origin: DOMRect | null, flight: KeyframeAnimationOptions, reverse = false) {
+  if (!origin?.width || !origin.height || reduced()) return [];
+  const poses = targets.map((target) => ({
+    target, rect: target.getBoundingClientRect(), rest: getComputedStyle(target).transform,
+  }));
+  const animations: Animation[] = [];
+  for (const { target, rect, rest } of poses) {
+    if (!rect.width || !rect.height) continue;
+    const move = delta(rect, origin);
+    animations.push(target.animate(
+      reverse ? [{ transform: rest }, { transform: move }] : [{ transform: move }, { transform: rest }],
+      { ...flight, fill: reverse ? "forwards" : "backwards" },
+    ));
+  }
+  return animations;
+}
+
+function finished(animation: Animation) {
+  return animation.finished.catch(() => undefined);
 }
 
 function cancelAnims(target: Element): void {
@@ -70,8 +72,6 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
   const svgNs = "http://www.w3.org/2000/svg";
   const closeSvg = document.createElementNS(svgNs, "svg");
   closeSvg.setAttribute("viewBox", "0 0 20 20");
-  closeSvg.setAttribute("width", "20");
-  closeSvg.setAttribute("height", "20");
   closeSvg.setAttribute("fill", "none");
   closeSvg.setAttribute("aria-hidden", "true");
   const closePath = document.createElementNS(svgNs, "path");
@@ -92,22 +92,34 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
   let originRow: HTMLElement | null = null;
   let closing = false;
   let note = "";
+  const flight = { duration: 0, easing: "cubic-bezier(0.22, 1, 0.36, 1)" };
 
   const renderFocus = (src?: HTMLImageElement): HTMLImageElement | null => {
+    const media = src && copyImg(src, "entry-focus-media");
+    const cap = src?.dataset.caption?.trim() || (src?.classList.contains("entry-sticker") ? src.alt.trim() : "");
     const nodes: Node[] = [];
-    let media: HTMLImageElement | null = null;
-    if (src) {
-      media = copyImg(src, "entry-focus-media");
+    if (media) {
+      if (media.alt.trim() === cap) media.alt = "";
       nodes.push(media);
-      const cap = src.dataset.caption?.trim() || (src.classList.contains("entry-sticker") ? src.alt.trim() : "");
-      if (cap) nodes.push(el("figcaption", "", cap));
     }
-    if (note) nodes.push(el("p", "news-note", note));
+    const context = note ? el("p", "news-note", note) : null;
+    if (cap) {
+      const caption = el("figcaption", "", el("span", "", cap));
+      if (context) caption.append(context);
+      nodes.push(caption);
+    } else if (context) nodes.push(context);
     focus.replaceChildren(...nodes);
-    return media;
+    return media ?? null;
   };
 
-  const reset = (): void => {
+  const resetViewer = (): void => {
+    // Native close restores focus synchronously. Escape alone doesn't mean
+    // the user switched from pointing to keyboard navigation.
+    if (trigger && dialog.hasAttribute("data-pointer")) {
+      const target = trigger;
+      target.setAttribute("data-pointer-return", "");
+      target.addEventListener("blur", () => target.removeAttribute("data-pointer-return"), { once: true, signal });
+    }
     if (dialog.open) dialog.close();
     gallery.scrollTop = 0;
     dialog.classList.remove("is-closing", "is-landing");
@@ -123,78 +135,81 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
     target?.focus({ preventScroll: true });
   };
 
-  const stepOut = async (): Promise<void> => {
-    if (!dialog.open || closing) return;
-    if (activePrint) {
-      closing = true;
-      const print = activePrint;
-      const focusImg = focus.querySelector<HTMLImageElement>("img.entry-focus-media");
-      const targetEl = print.querySelector<HTMLImageElement>("img") ?? print;
-      if (focusImg && !reduced()) {
-        cancelAnims(focusImg);
-        await flip(focusImg, focusImg.getBoundingClientRect(), targetEl.getBoundingClientRect(), true)?.finished.catch(
-          () => undefined,
-        );
-      }
-      if (signal.aborted || !dialog.open) return;
-      gallery.inert = false;
-      dialog.dataset.view = "gallery";
-      print.classList.remove("is-source-hidden");
-      focus.replaceChildren();
-      activePrint = null;
-      closing = false;
-      closeBtn.setAttribute("aria-label", "Close viewer");
-      print.focus({ preventScroll: true });
-      return;
+  const returnToGallery = async (print: HTMLButtonElement) => {
+    const image = focus.querySelector("img");
+    if (image && !reduced()) {
+      cancelAnims(image);
+      const target = print.querySelector("img") ?? print;
+      await Promise.all(flip([image], target.getBoundingClientRect(), flight, true).map(finished));
     }
-    closing = true;
+    if (signal.aborted || !dialog.open) return;
+    gallery.inert = false;
+    dialog.dataset.view = "gallery";
+    print.classList.remove("is-source-hidden");
+    focus.replaceChildren();
+    activePrint = null;
+    closing = false;
+    closeBtn.setAttribute("aria-label", "Close viewer");
+    print.focus({ preventScroll: true });
+  };
+
+  const animateStickerReturn = async (peek: HTMLElement, hero: HTMLImageElement, sticker: HTMLImageElement) => {
+    // Keep a single opaque layer until the thumbnail replaces it in the same frame.
+    dialog.classList.add("is-landing");
+    peek.classList.add("is-instant", "is-landing");
+    const start = getComputedStyle(hero).transform;
+    cancelAnims(hero);
+    await finished(hero.animate([{ transform: start }, { transform: stickerLanding(hero, sticker) }],
+      { ...flight, fill: "forwards" }));
+    peek.classList.remove("is-landing");
+    if (!signal.aborted) peek.classList.add("is-visible");
+  };
+
+  const animatePhotoReturn = async (peek?: HTMLElement | null) => {
+    peek?.classList.add("is-instant", "is-visible");
+    const targets = dialog.dataset.view === "focus"
+      ? Array.from(focus.querySelectorAll("img"))
+      : Array.from(grid.querySelectorAll<HTMLElement>(".memory-print"));
+    targets.forEach(cancelAnims);
+    const origin = peek?.querySelector("img:not([hidden])")?.getBoundingClientRect() ?? null;
+    const exits = flip(targets, origin, flight, true);
+    if (peek) exits.push(peek.animate(
+      [{ opacity: 0 }, { opacity: 0, offset: 0.60 }, { opacity: 1, offset: 0.72 }, { opacity: 1 }],
+      { duration: flight.duration },
+    ));
+    // Only the closing paper and flights own dismissal, not animations inside captions.
+    exits.push(...dialog.getAnimations().filter((a) => a instanceof CSSAnimation && a.animationName === "memory-viewer-out"));
+    await Promise.all(exits.map(finished));
+  };
+
+  const returnToEntry = async () => {
     dialog.classList.add("is-closing");
     const row = originRow;
     const peek = row?.querySelector<HTMLElement>(".entry-preview");
-    const sticker = peek?.querySelector<HTMLImageElement>("img.entry-sticker:not([hidden])");
-    const hero = focus.querySelector<HTMLImageElement>("img.entry-sticker");
-    if (!reduced() && peek && sticker && hero) {
-      // The flying sticker stays opaque until the real thumbnail replaces it.
-      dialog.classList.add("is-landing");
-      peek.classList.add("is-instant", "is-landing");
-      const start = getComputedStyle(hero).transform;
-      cancelAnims(hero);
-      const flight = hero.animate([{ transform: start }, { transform: stickerLanding(hero, sticker) }],
-        { ...FLIGHT, fill: "forwards" });
-      await flight.finished.catch(() => undefined);
-      peek.classList.remove("is-landing");
-      if (!signal.aborted) peek.classList.add("is-visible");
-    } else if (!reduced()) {
-      // Restore the actual thumbnail under the dialog as its backdrop starts fading.
-      // Measure it at rest, even if the pointer enlarged it on the way in.
-      peek?.classList.add("is-instant", "is-visible");
-      peek?.animate([{ opacity: 0 }, { opacity: 0, offset: 0.60 }, { opacity: 1, offset: 0.72 }, { opacity: 1 }],
-        { duration: FLIGHT.duration });
-      const originRect = peek?.querySelector("img:not([hidden])")?.getBoundingClientRect() ?? null;
-      if (dialog.dataset.view === "focus") {
-        const focusImg = focus.querySelector<HTMLImageElement>("img.entry-focus-media");
-        if (focusImg) {
-          cancelAnims(focusImg);
-          flip(focusImg, focusImg.getBoundingClientRect(), originRect, true);
-        }
-      } else {
-        for (const p of grid.querySelectorAll<HTMLElement>(".memory-print")) {
-          cancelAnims(p);
-          flip(p, p.getBoundingClientRect(), originRect, true);
-        }
-      }
-      const anims = dialog.getAnimations?.({ subtree: true }) ?? [];
-      await Promise.all(anims.map((a) => a.finished.catch(() => undefined)));
+    if (!reduced()) {
+      const sticker = peek?.querySelector<HTMLImageElement>("img.entry-sticker:not([hidden])");
+      const hero = focus.querySelector<HTMLImageElement>("img.entry-sticker");
+      if (peek && sticker && hero) await animateStickerReturn(peek, hero, sticker);
+      else await animatePhotoReturn(peek);
     }
     if (signal.aborted) {
       peek?.classList.remove("is-visible");
       return;
     }
-    reset();
+    resetViewer();
     if (row && peek?.classList.contains("is-visible")) onReturn(row);
   };
 
-  dialog.addEventListener("keydown", () => dialog.removeAttribute("data-pointer"), { signal });
+  const stepOut = () => {
+    if (!dialog.open || closing) return;
+    closing = true;
+    return activePrint ? returnToGallery(activePrint) : returnToEntry();
+  };
+
+  dialog.addEventListener("pointerdown", () => dialog.setAttribute("data-pointer", ""), { signal });
+  dialog.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") dialog.removeAttribute("data-pointer");
+  }, { signal });
   closeBtn.addEventListener("click", () => void stepOut(), { signal });
   dialog.addEventListener("cancel", (e) => {
     e.preventDefault();
@@ -216,7 +231,7 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
     dialog.dataset.view = "focus";
     closeBtn.setAttribute("aria-label", "Back to gallery");
     closeBtn.focus({ preventScroll: true });
-    if (media) flip(media, fromRect, media.getBoundingClientRect());
+    if (media) flip([media], fromRect, flight);
   }, { signal });
   signal.addEventListener("abort", () => {
     if (dialog.open) dialog.close();
@@ -225,6 +240,7 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
 
   const open = (row: HTMLElement, pointer = false): void => {
     if (signal.aborted || dialog.open || closing) return;
+    flight.duration = Number(getComputedStyle(dialog).getPropertyValue("--entry-flight-ms"));
     dialog.toggleAttribute("data-pointer", pointer);
     const imgs = [
       ...row.querySelectorAll<HTMLImageElement>(".entry-preview img"),
@@ -245,7 +261,7 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
       const media = renderFocus(imgs[0]);
       dialog.dataset.view = "focus";
       dialog.showModal();
-      if (media) flip(media, originRect, media.getBoundingClientRect());
+      if (media) flip([media], originRect, flight);
       return;
     }
 
@@ -260,7 +276,7 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
     grid.replaceChildren(...prints);
     dialog.dataset.view = "gallery";
     dialog.showModal();
-    for (const p of prints) flip(p, originRect, p.getBoundingClientRect());
+    flip(prints, originRect, flight);
   };
 
   return { open, isOpen: () => dialog.open };

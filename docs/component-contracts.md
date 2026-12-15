@@ -64,11 +64,23 @@ An intentional wrapper must not duplicate a component's own rail.
   full row to retain it. Anchor to the venue or role, independent of the
   trailing whitespace and expanded service annotation. The sibling `.entry-trigger` button owns the thumbnail
   and keyboard activation. Only a visible image (or the Note label for a
-  text-only supplement) accepts pointer activation. A tap on the row reveals
-  the thumbnail; inline links always keep native navigation.
+  text-only supplement) accepts pointer activation. A tap on the date or copy
+  reveals the thumbnail; inline links always keep native navigation.
+  `entry-preview-layout.ts` measures rendered text and resolves both photo sizes
+  against one set of obstacles. CSS owns resting sizes and the hover bridge gap.
+  Pointer intent and leave delays come from `js/preview-timing.js`. CSS tokens
+  shared with Web Animations use unitless milliseconds (`--entry-flight-ms`,
+  `--publication-motion-ms`); CSS adds the unit to avoid minifier conversions.
+  Keep `-webkit-backdrop-filter` before `backdrop-filter` on the viewer:
+  reversing them drops the unprefixed blur from minified CSS. Verify the built
+  page as well as the development preview when changing either motion or blur.
+  Each request owns its input source and entry bias; sharing image decode work never grants
+  an invalidated request permission to change the DOM.
   The service controller alone owns the full-name connector. `entry-viewer.ts`
   reads up to three thumbnails, any additional images from `template.entry-media`
-  and the optional note. One native dialog keeps the same circular button
+  and the optional note. A caption and its note share the final `figcaption`;
+  an identical caption replaces duplicate alt text only on the focused copy.
+  One native dialog keeps the same circular button
   throughout. Its accessible name changes from `Close viewer` to `Back to gallery`
   for a selected print; the centered SVG is decorative.
   On final dismissal the viewer hands the original visible thumbnail back to

@@ -1,6 +1,7 @@
 // Inspired by Sanyam's Lab (see README.md), adapted to a quiet reading list.
 // Neighboring placements protect the active paper; other content is a soft preference.
 import { canShowPublicationPreview, placePublicationPreview } from "./publication-preview-layout.js";
+import { INTENT_DELAY_MS, LEAVE_GRACE_MS } from "./preview-timing.js";
 
 /**
  * Enhance a static publication list once; call the returned disposer on unmount.
@@ -122,7 +123,7 @@ export function initializePublicationPreview(root = globalThis.document) {
     clearTimeout(intentTimer);
     generation += 1;
     requested = -1;
-    leaveTimer = setTimeout(() => hide(), 150);
+    leaveTimer = setTimeout(() => hide(), LEAVE_GRACE_MS);
   };
   const show = (index, fromKeyboard = false) => {
     if (document.documentElement.classList.contains("project-returned")) return;
@@ -169,7 +170,7 @@ export function initializePublicationPreview(root = globalThis.document) {
         placement = preview.animate([
           { translate: moving ? current : translate }, { translate },
         ], {
-          duration: moving ? parseFloat(style.getPropertyValue("--publication-motion-duration")) : 0,
+          duration: moving ? Number(style.getPropertyValue("--publication-motion-ms")) : 0,
           easing: style.getPropertyValue("--publication-motion-ease").trim(),
           fill: "forwards",
         });
@@ -186,10 +187,12 @@ export function initializePublicationPreview(root = globalThis.document) {
       preview.classList.add("is-visible");
     };
     if (fromKeyboard || preview.classList.contains("is-visible")) reveal();
-    else intentTimer = setTimeout(reveal, 75);
+    else intentTimer = setTimeout(reveal, INTENT_DELAY_MS);
   };
 
-  listen(document, "entrypreview", () => hide(true));
+  listen(document, "entrypreview", () => {
+    if (requested >= 0 || displayed >= 0 || !preview.classList.contains("is-instant")) hide(true);
+  });
   const groups = [...new Set(entries.map((entry) => entry.parentElement))];
   groups.forEach((group) => {
     listen(group, "pointerenter", () => {

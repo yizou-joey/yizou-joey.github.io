@@ -119,6 +119,34 @@ async function checkCitation(page) {
   }
 }
 
+async function checkPendingFocus(page, row) {
+  // Hold only this image's decode, even with a warm HTTP cache. Move focus
+  // without scrolling so a scroll handler cannot accidentally pass this test.
+  await page.keyboard.press("Tab");
+  const pending = await row.evaluateHandle((el) => {
+    const image = el.querySelector(".entry-preview img");
+    const decode = image.decode.bind(image);
+    const gate = {};
+    image.decode = () => {
+      delete image.decode;
+      gate.ready = new Promise((resolve) => { gate.release = resolve; }).then(decode);
+      return gate.ready;
+    };
+    el.querySelector(".entry-trigger").focus({ preventScroll: true });
+    return gate;
+  });
+  await page.waitForFunction((gate) => !!gate.release, pending);
+  const stale = await row.evaluate(async (el, gate) => {
+    document.querySelector(".site-theme-toggle").focus({ preventScroll: true });
+    gate.release();
+    await gate.ready;
+    await new Promise(requestAnimationFrame);
+    return !!el.querySelector(".entry-preview.is-visible");
+  }, pending);
+  await pending.dispose();
+  assert(!stale, "A late decode cannot revive a preview after keyboard focus leaves");
+}
+
 async function checkEntryPreviews(page, route, touch) {
   if (!await page.locator('[data-island="entryPreviews"]').count()) return;
   await page.locator("html[data-entry-previews]").waitFor();
@@ -127,6 +155,8 @@ async function checkEntryPreviews(page, route, touch) {
     await new Promise(requestAnimationFrame);
   });
   const dialog = page.locator("dialog.entry-viewer[open]");
+  const focusRings = (row) => row.locator(".entry-trigger, .entry-preview").evaluateAll((nodes) =>
+    nodes.filter((node) => getComputedStyle(node).outlineStyle !== "none").map((node) => node.tagName));
   const activate = (loc) => touch ? loc.tap() : loc.click();
   const openThumbnail = async (row) => {
     const date = row.locator(".editorial-date-start");
@@ -155,6 +185,7 @@ async function checkEntryPreviews(page, route, touch) {
       const first = rows.first();
       const second = rows.nth(1);
       await center(first);
+      await checkPendingFocus(page, first);
       await first.locator("time").hover();
       const outgoing = first.locator(".entry-preview");
       await outgoing.waitFor();
@@ -173,6 +204,14 @@ async function checkEntryPreviews(page, route, touch) {
       assert((await exit.jsonValue()).fading, "Previous news thumbnail fades rather than disappearing");
       await exit.dispose();
       assert.equal(await outgoing.evaluate((el) => getComputedStyle(el).opacity), "0", "News thumbnails do not overlap");
+      const incoming = second.locator(".entry-preview");
+      await incoming.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+      await first.locator("time").hover();
+      await second.locator(".entry-preview:not(.is-visible)").waitFor({ state: "attached" });
+      await second.locator("time").hover();
+      await page.waitForTimeout(450);
+      assert.equal(await rows.locator(".entry-preview.is-visible").count(), 1);
+      assert(await incoming.isVisible(), "Reversal keeps only the final News target");
       await page.mouse.move(4, 4);
     }
   }
@@ -188,7 +227,17 @@ async function checkEntryPreviews(page, route, touch) {
         await page.mouse.move(farX, midY);
         await page.waitForTimeout(140);
         assert.equal(await row.locator(".entry-preview.is-visible").count(), 0, "Trailing space cannot start a preview");
-        await date.hover();
+        const end = await row.evaluate((el) => {
+          const range = document.createRange();
+          return Math.max(...[...el.querySelectorAll(".news-copy,.editorial-item-title,.service-event a,.editorial-inst-sub")].map((node) => {
+            range.selectNodeContents(node);
+            return range.getBoundingClientRect().right;
+          }));
+        });
+        await page.mouse.move(end + 26, midY);
+        await page.waitForTimeout(110);
+        assert.equal(await row.locator(".entry-preview.is-visible").count(), 0, "Beyond the 24px buffer");
+        await page.mouse.move(end + 22, midY);
         await row.locator(".entry-preview.is-visible").waitFor();
         const service = await row.evaluate((el) => el.matches(".editorial-service-row"));
         await page.mouse.move(farX, midY);
@@ -200,6 +249,7 @@ async function checkEntryPreviews(page, route, touch) {
         const link = row.locator(".news-venue-link, .service-event a").first();
         if (await link.count()) {
           const origin = await preview.evaluate((el) => [el.offsetLeft, el.offsetTop]);
+          await date.hover();
           if (!service) {
             const venue = await link.boundingBox();
             assert(Math.abs(thumb.x + thumb.width / 2 - venue.x - venue.width / 2) <= thumb.width,
@@ -210,14 +260,7 @@ async function checkEntryPreviews(page, route, touch) {
           if (await tip.count()) {
             await row.locator(".service-event-tooltip.is-open").waitFor();
             const venue = await link.boundingBox();
-            const right = await row.evaluate((el) => Math.max(...[...el.querySelectorAll(
-              ".editorial-item-title,.service-event a,.editorial-inst-sub",
-            )].map((node) => {
-              const range = document.createRange();
-              range.selectNodeContents(node);
-              return range.getBoundingClientRect().right;
-            })));
-            assert(thumb.x - right >= 11 && thumb.x - right <= 25, "Sticker hugs the service text");
+            assert(thumb.x - end >= 11 && thumb.x - end <= 25, "Sticker hugs the service text");
             assert(thumb.y + thumb.height < venue.y + venue.height, "Keep the connector clear");
             await tip.hover();
           }
@@ -227,7 +270,12 @@ async function checkEntryPreviews(page, route, touch) {
         assert.deepEqual(await row.boundingBox(), before, "Hover leaves text in place");
       }
       await openThumbnail(row);
-      if (await row.locator(".news-note").count()) assert(await dialog.locator(".news-note").isVisible());
+      if (await row.locator(".news-note").count()) {
+        assert(await dialog.locator(".news-note").isVisible());
+        if (await dialog.locator("figcaption").count()) {
+          assert(await dialog.locator("figure > figcaption:last-child .news-note").isVisible());
+        }
+      }
       if (route === "/" && !touch && await row.locator(".news-note").count() &&
           !await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches)) {
         // Close over a project, then drift a few pixels without intentionally switching.
@@ -237,11 +285,14 @@ async function checkEntryPreviews(page, route, touch) {
         await page.mouse.move(x, y);
         await page.keyboard.press("Escape");
         await page.waitForFunction(() => !document.querySelector("dialog.entry-viewer[open]"));
+        assert(await row.locator(".entry-trigger:focus").count(), "Escape restores the source focus");
+        assert.deepEqual(await focusRings(row), [], "Pointer activation followed by Escape leaves no selection box");
         await page.mouse.move(x + 3, y + 2);
         await page.waitForTimeout(750);
         assert.equal(await preview.evaluate((el) => getComputedStyle(el).opacity), "1", "Sticker still settled after minor drift");
         assert.equal(await page.locator(".publication-preview.is-visible").count(), 0);
         await preview.waitFor({ state: "hidden", timeout: 1000 });
+        assert.deepEqual(await focusRings(row), [], "No row outline after the thumbnail fades");
       } else {
         await close();
       }
@@ -251,6 +302,18 @@ async function checkEntryPreviews(page, route, touch) {
       const row = page.locator(`#${id} .news-entry`);
       await center(row);
       if (!touch) {
+        if (id === "gallery-preview") {
+          await page.keyboard.press("Tab");
+          await center(row);
+          await row.locator(".entry-trigger").evaluate((el) => el.focus({ preventScroll: true }));
+          await row.locator(".entry-preview.is-visible").waitFor();
+          assert.deepEqual(await focusRings(row), ["SPAN"], "Keyboard focus outlines only the thumbnail");
+          assert.equal(await row.locator(".entry-preview").evaluate((el) => el.getAnimations({ subtree: true }).length),
+            0, "Keyboard focus shows the final fan immediately, including inner images");
+          await page.keyboard.press("Escape");
+          await page.mouse.move(4, 4);
+          await row.locator(".entry-preview").waitFor({ state: "hidden" });
+        }
         const target = row.locator(".news-copy a, .news-copy strong").last();
         await target.hover();
         const thumb = row.locator(".entry-preview.is-visible");
@@ -269,6 +332,9 @@ async function checkEntryPreviews(page, route, touch) {
         await activate(dialog.locator(".memory-print").first());
       }
       await page.locator('.entry-viewer[data-view="focus"][open]').waitFor();
+      if (id === "gallery-preview") {
+        assert(await dialog.locator("figure > figcaption:last-child .news-note").isVisible());
+      }
       assert.equal(page.url(), url);
       assert.match(await dialog.evaluate((el) => getComputedStyle(el, "::backdrop").backdropFilter), /blur/);
       if (id === "gallery-preview") {
@@ -279,6 +345,7 @@ async function checkEntryPreviews(page, route, touch) {
       // Close away from the row so hover cannot mask a missing handoff.
       await activate(dialog.locator(".memory-close"));
       await dialog.waitFor({ state: "detached" });
+      assert.deepEqual(await focusRings(row), [], "Closing by pointer restores focus without a ring");
       const preview = row.locator(".entry-preview");
       if (!await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches)) {
         assert(await preview.isVisible(), "The returning image lands on its original thumbnail");

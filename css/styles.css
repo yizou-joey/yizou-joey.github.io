@@ -207,9 +207,9 @@
   --link-feedback-ease: cubic-bezier(0.32, 0.72, 0, 1);
   --preview-ease: cubic-bezier(0.32, 0.72, 0, 1);
   --preview-duration: 200ms;
+  --entry-flight-ms: 340;
   --preview-rise: 4px;
   --publication-motion-ease: var(--preview-ease);
-  --publication-motion-duration: 250ms;
   --navigation-fade-duration: 200ms;
   color-scheme: light;
   /* === Tokens: colors === */
@@ -815,9 +815,6 @@ a {
   border: 1px solid var(--color-border-warm);
   border-radius: 8px;
   background: var(--color-page-bg);
-}
-
-.publication-preview {
   position: fixed;
   top: 0;
   left: 0;
@@ -1827,8 +1824,13 @@ html[data-entry-previews] .entry-trigger {
   text-decoration: none;
 }
 
-html[data-entry-previews] .entry-trigger:focus-visible:not(:has(.entry-preview.is-visible)),
-html[data-entry-previews] .entry-trigger:focus-visible .entry-preview.is-visible {
+/* The full-row button and its visible thumbnail share one keyboard focus ring. */
+html[data-entry-previews] .entry-trigger:focus-visible {
+  outline: none;
+}
+
+html[data-entry-previews] .entry-trigger:focus-visible:not([data-pointer-return], :has(.entry-preview.is-visible)),
+html[data-entry-previews] .entry-trigger:focus-visible:not([data-pointer-return]) .entry-preview.is-visible {
   outline: 2px solid var(--color-apple-blue);
   outline-offset: 4px;
   border-radius: var(--radius-sm, 6px);
@@ -1836,6 +1838,7 @@ html[data-entry-previews] .entry-trigger:focus-visible .entry-preview.is-visible
 
 .entry-preview {
   position: absolute;
+  --peek-gap: 10px;
   --preview-blur: 6px;
   --preview-scale: 0.92;
   left: var(--peek-x, 0);
@@ -1874,14 +1877,15 @@ html[data-entry-previews] .entry-trigger:focus-visible .entry-preview.is-visible
   position: absolute;
   inset-inline: 0;
   top: var(--peek-bridge);
-  height: 10px;
+  height: var(--peek-gap);
 }
 
 /* Measure the resting pose without painting a second sticker under the flight. */
 .entry-preview.is-landing {
   transform: none;
 }
-.entry-preview.is-landing img.entry-sticker { transition: none; }
+.entry-preview.is-landing img.entry-sticker,
+.news-entry:has(:focus-visible) .entry-preview--photo.is-instant.is-visible img { transition: none; }
 
 .entry-preview.is-instant {
   transition-duration: 0ms;
@@ -1903,24 +1907,34 @@ html[data-entry-previews] .entry-trigger:focus-visible .entry-preview.is-visible
   height: auto;
   object-fit: contain;
   filter: var(--sticker-shadow-base);
+  transform: rotate(-4deg);
   transition: transform var(--preview-duration) var(--preview-ease);
 }
 
 .entry-preview img[hidden] { display: none !important; }
-.entry-preview:not(.entry-preview--photo) img { transform: rotate(-4deg); }
 .entry-preview:not(.entry-preview--photo).is-visible:hover img {
   transform: rotate(-2deg) scale(1.06);
 }
 
 .entry-preview--photo {
-  position: absolute;
-  width: 60px;
-  height: 80px;
+  /* Expose both resting boxes to the solver without toggling layout classes. */
+  --print-width: 60px;
+  --print-height: 80px;
+  --compact-print-width: 45px;
+  --compact-print-height: 60px;
+  --peek-width: var(--print-width);
+  --peek-height: var(--print-height);
+  --compact-width: var(--compact-print-width);
+  --compact-height: var(--compact-print-height);
+  width: var(--peek-width);
+  height: var(--peek-height);
 }
 
 .entry-preview--photo:has(> img:nth-child(2)) {
-  width: 92px;
-  height: 88px;
+  --peek-width: 92px;
+  --peek-height: 88px;
+  --compact-width: 78px;
+  --compact-height: 64px;
 }
 
 .entry-preview--photo img {
@@ -1928,8 +1942,8 @@ html[data-entry-previews] .entry-trigger:focus-visible .entry-preview.is-visible
   inset: 0;
   margin: auto;
   display: block;
-  width: 60px;
-  height: 80px;
+  width: var(--print-width);
+  height: var(--print-height);
   object-fit: cover;
   box-sizing: border-box;
   border: 2px solid var(--color-surface, #fff);
@@ -1939,15 +1953,14 @@ html[data-entry-previews] .entry-trigger:focus-visible .entry-preview.is-visible
 }
 
 /* Smaller prints fit between wrapped lines without reducing the tap target below 44px. */
-.entry-preview--photo.is-compact,
-.entry-preview--photo.is-compact img {
-  width: 45px;
-  height: 60px;
+.entry-preview--photo.is-compact {
+  width: var(--compact-width);
+  height: var(--compact-height);
 }
 
-.entry-preview--photo.is-compact:has(> img:nth-child(2)) {
-  width: 78px;
-  height: 64px;
+.entry-preview--photo.is-compact img {
+  width: var(--compact-print-width);
+  height: var(--compact-print-height);
 }
 
 .entry-preview--photo img:only-child {
@@ -1997,7 +2010,8 @@ html:has(dialog.entry-viewer[open]) { overflow: hidden; scrollbar-gutter: stable
 .entry-viewer [hidden] { display: none; }
 .entry-viewer::backdrop {
   background: color-mix(in srgb, var(--color-page-bg) 50%, transparent);
-  backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: blur(7px);
   animation: memory-paper-in 240ms ease;
 }
 @keyframes memory-paper-in { from { opacity: 0; } }
@@ -2052,10 +2066,11 @@ html:has(dialog.entry-viewer[open]) { overflow: hidden; scrollbar-gutter: stable
   width: min(46vmin, 320px); background: transparent; border-radius: 0;
   box-shadow: none; filter: var(--sticker-shadow-base);
 }
-.entry-focus figcaption { margin: 0; max-width: 52ch; text-align: center; font-family: var(--font-sans); font-size: 0.875rem; line-height: 1.45; color: var(--color-muted); }
+.entry-focus figcaption { display: flex; flex-direction: column; align-items: center; gap: inherit; margin: 0; }
+.entry-focus figcaption > span { max-width: 52ch; text-align: center; font-family: var(--font-sans); font-size: 0.875rem; line-height: 1.45; color: var(--color-muted); }
 .entry-focus .news-note { margin: 0; max-width: 42ch; text-align: center; color: var(--color-ink); max-height: 24dvh; overflow-y: auto; }
-.entry-focus .news-note:only-child { font-size: 1.125rem; max-height: 72dvh; }
-.entry-focus :is(figcaption, .news-note) { animation: memory-paper-in 240ms 80ms backwards; }
+.entry-focus > .news-note:only-child { font-size: 1.125rem; max-height: 72dvh; }
+.entry-focus > :is(figcaption, .news-note) { animation: memory-paper-in 240ms 80ms backwards; }
 .memory-close {
   position: fixed;
   inset-inline: 0;
@@ -2082,8 +2097,8 @@ html:has(dialog.entry-viewer[open]) { overflow: hidden; scrollbar-gutter: stable
 .entry-viewer[open] .memory-close { animation: memory-close-in 140ms ease both; }
 .entry-viewer.is-closing { pointer-events: none; }
 .entry-viewer.is-closing:not(.is-landing),
-.entry-viewer.is-landing .entry-focus :is(figcaption, .news-note),
-.entry-viewer.is-closing::backdrop { animation: memory-viewer-out 340ms ease forwards; }
+.entry-viewer.is-landing .entry-focus > :is(figcaption, .news-note),
+.entry-viewer.is-closing::backdrop { animation: memory-viewer-out calc(var(--entry-flight-ms) * 1ms) ease forwards; }
 .entry-viewer.is-closing .memory-close { animation: memory-close-out 140ms ease forwards; }
 @keyframes memory-close-in {
   from { opacity: 0; transform: scale(0.94); }
@@ -2478,7 +2493,6 @@ html:has(dialog.entry-viewer[open]) { overflow: hidden; scrollbar-gutter: stable
 }
 
 .profile-news-panel #news-list,
-.news-list,
 #education-list,
 #teaching-list,
 .service-list {
@@ -3196,6 +3210,9 @@ html:has(dialog.entry-viewer[open]) { overflow: hidden; scrollbar-gutter: stable
 /* Project transitions keep image dimensions identical at both endpoints. */
 /* Project transition bootstrap start */
 :root {
+  /* WAAPI reads numbers in ms. CSS minifiers may rewrite time values as seconds. */
+  --publication-motion-ms: 250;
+  --publication-motion-duration: calc(var(--publication-motion-ms) * 1ms);
   --project-image-duration: 300ms;
   --project-title-duration: var(--publication-motion-duration);
   /* Title snapshots use a symmetric curve to preserve the return's text morph. */

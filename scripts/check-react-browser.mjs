@@ -74,8 +74,9 @@ async function checkStructure(page, javaScriptEnabled) {
   for (const island of await page.locator('[data-island="publications"]').all()) {
     const props = JSON.parse(await island.getAttribute("data-island-props"));
     const list = page.locator(`#${props.rootId}`);
-    const expected = publications.filter((entry) => entry.selected && entry.preview?.src)
-      .slice(0, props.rootId === "design-publications" ? 1 : undefined);
+    const expected = publications.filter((entry) => entry.selected)
+      .slice(0, props.rootId === "design-publications" ? 2 : undefined)
+      .filter((entry) => entry.preview?.src);
     const previews = await list.locator("template.publication-preview-source").evaluateAll((templates) =>
       templates.map((template) => Array.from(template.content.querySelectorAll("img")).map((image) => image.getAttribute("src"))));
     assert.deepEqual(previews, expected.map((entry) => [`/${entry.preview.src.replace(/^\//, "")}`]), "static preview payload survives controller initialization");
@@ -202,6 +203,29 @@ async function checkPreviewEdges(page, route) {
   }
 }
 
+async function checkExamplePlacement(peek, touch) {
+  const conflicts = await peek.evaluate(async (el, touch) => {
+    await Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished));
+    const example = el.closest(".design-example");
+    const region = example.getBoundingClientRect();
+    const boxes = [el, ...el.querySelectorAll("img")].map((node) => node.getBoundingClientRect())
+      .filter((box) => box.width && box.height);
+    const errors = [];
+    if (boxes.some((box) => box.top < region.top || box.bottom > region.bottom)) errors.push("divider");
+    const range = document.createRange();
+    for (const node of example.querySelectorAll(".design-eyebrow, .design-rule, .news-copy, time")) {
+      if (touch && el.matches(".is-local") && node.matches("time") && el.closest("li").contains(node)) continue;
+      range.selectNodeContents(node);
+      if ([...range.getClientRects()].some((r) => boxes.some((box) =>
+        r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top))) {
+        errors.push(node.className);
+      }
+    }
+    return errors;
+  }, touch);
+  assert.deepEqual(conflicts, [], "Thumbnails stay inside their own example and clear of text");
+}
+
 async function checkEntryPreviews(page, route, touch) {
   if (!await page.locator('[data-island="entryPreviews"]').count()) return;
   await page.locator("html[data-entry-previews]").waitFor();
@@ -222,6 +246,12 @@ async function checkEntryPreviews(page, route, touch) {
     assert.equal(await dialog.count(), 0, "Date cannot open the viewer");
     const peek = row.locator(".entry-preview.is-visible");
     await peek.waitFor();
+    if (route === "/design-components.html") await checkExamplePlacement(peek, touch);
+    if (touch && await row.locator(".service-event").count()) {
+      const dateBox = await date.boundingBox();
+      const box = await peek.boundingBox();
+      assert(box.y + box.height > dateBox.y, "A narrow service preview stays with its date, not the previous entry");
+    }
     const copy = row.locator(".news-copy, .editorial-item-title").first();
     const start = { position: { x: 4, y: 5 } };
     if (touch) await copy.tap(start);
@@ -229,6 +259,13 @@ async function checkEntryPreviews(page, route, touch) {
     assert.equal(await dialog.count(), 0, "Copy cannot open the viewer");
     await activate(peek.locator("img").first());
     await dialog.waitFor();
+    const sticker = row.locator(".entry-sticker");
+    if (await sticker.count()) {
+      const alt = await sticker.getAttribute("alt");
+      const caption = await sticker.getAttribute("data-caption") || alt;
+      assert.equal(await dialog.locator("figcaption > span").innerText(), caption);
+      assert.equal(await dialog.locator("img").getAttribute("alt"), caption === alt ? "" : alt);
+    }
   };
   const close = async () => {
     await page.keyboard.press("Escape");
@@ -330,6 +367,25 @@ async function checkEntryPreviews(page, route, touch) {
           if (await tip.count()) {
             await row.locator(".service-event-tooltip.is-open").waitFor();
             const venue = await link.boundingBox();
+            const role = await row.locator(".editorial-item-title").boundingBox();
+            const location = await row.locator(".editorial-inst-sub").evaluate((el) => {
+              const range = document.createRange();
+              range.selectNodeContents(el);
+              return range.getBoundingClientRect().toJSON();
+            });
+            const note = await tip.boundingBox();
+            assert(venue.x > role.x + role.width && venue.y < role.y + role.height,
+              "The conference sits beside its role");
+            assert(location.y >= venue.y + venue.height - 1 && Math.abs(location.x - role.x) < 1,
+              "The location starts a second line under the role");
+            assert(note.x >= location.x + location.width && note.x + note.width <= before.x + before.width + 1,
+              "The full name fits beside the location");
+            assert(await tip.evaluate((el) => {
+              const next = el.closest(".editorial-service-row").nextElementSibling;
+              return !next || el.getBoundingClientRect().bottom <= next.getBoundingClientRect().top;
+            }), "Wrapped conference names leave the next service clear");
+            assert.equal(await link.evaluate((el) => getComputedStyle(el, "::after").height), "1px");
+            assert.equal(await tip.evaluate((el) => getComputedStyle(el, "::before").height), "1px");
             assert(thumb.x - end >= 11 && thumb.x - end <= 25, "Sticker hugs the service text");
             assert(thumb.y + thumb.height < venue.y + venue.height, "Keep the connector clear");
             await tip.hover();
@@ -369,6 +425,38 @@ async function checkEntryPreviews(page, route, touch) {
       }
     }
   } else if (route === "/design-components.html") {
+    if (!touch) {
+      const list = page.locator("#design-publications");
+      await center(list);
+      for (const project of await list.locator(".editorial-publication-item:has(.publication-preview-source)").all()) {
+        await project.hover();
+        await project.and(page.locator(".is-preview-active")).waitFor();
+        const preview = page.locator(".publication-preview.is-visible");
+        await preview.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+        const box = await preview.boundingBox();
+        const nav = await page.locator(".design-doc-nav").boundingBox();
+        assert(box.x >= nav.x + nav.width + 11, "Project previews keep the navigation rail clear");
+      }
+      await page.mouse.move(4, 4);
+      if (await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches)) {
+        const original = page.viewportSize();
+        await page.setViewportSize({ ...original, width: 900 });
+        for (const row of await page.locator("#design-news .news-entry:has(.entry-sticker)").all()) {
+          await center(row);
+          await row.locator("time").hover({ position: { x: 6, y: 7 } });
+          const peek = row.locator(".entry-preview.is-visible");
+          await peek.waitFor();
+          await checkExamplePlacement(peek, false);
+        }
+        await page.mouse.move(4, 4);
+        await page.setViewportSize(original);
+      }
+    }
+    for (const row of await page.locator("#design-news .news-entry:has(.entry-sticker)").all()) {
+      await center(row);
+      await openThumbnail(row);
+      await close();
+    }
     for (const id of ["photo-preview", "gallery-preview"]) {
       const row = page.locator(`#${id} .news-entry`);
       await center(row);
@@ -389,10 +477,10 @@ async function checkEntryPreviews(page, route, touch) {
         await target.hover();
         const thumb = row.locator(".entry-preview.is-visible");
         await thumb.waitFor();
-        const box = await thumb.boundingBox();
-        const anchor = await target.boundingBox();
-        assert(box.y + box.height < (await row.boundingBox()).y, "Photos float above the row");
-        assert(Math.abs(box.x + box.width / 2 - anchor.x - anchor.width / 2) <= 25, "Photos stay anchored to the final phrase");
+        const position = () => thumb.evaluate((el) => [el.offsetLeft, el.offsetTop]);
+        const initial = await position();
+        await row.locator("time").hover();
+        assert.deepEqual(await position(), initial, "Moving from the phrase to the date keeps the thumbnail in place");
       }
       const scrollY = await page.evaluate(() => window.scrollY);
       const url = page.url();

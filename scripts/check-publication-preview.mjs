@@ -53,6 +53,14 @@ assert.equal(placePublicationPreview({ ...layout, previousSide: "bottom",
   protectedRects: [{ left: 700, right: 950, top: 530, bottom: 580 }] }).side, "top");
 assert.equal(placePublicationPreview({ ...layout, viewportWidth: 1920,
   source: { left: 500, right: 1300, top: 350, bottom: 500 }, previousSide: "left" }).side, "left");
+const guide = { ...layout, source: { ...layout.source, left: 320 },
+  navigation: { left: 20, right: 272, top: 96, bottom: 440 }, previousSide: "left" };
+assert.equal(placePublicationPreview(guide).side, "bottom", "A previous side cannot override the guide rail");
+assert.equal(placePublicationPreview({ ...guide, top: 250, bottom: 620 }), null,
+  "Skip the preview if the navigation is the only available space");
+assert.equal(placePublicationPreview({ ...layout, previousSide: "top",
+  navigation: { left: 50, right: 950, top: 70, bottom: 240 } }).side, "bottom",
+  "Stacked navigation is protected too");
 const wideShort = { viewportWidth: 1920, top: 61, bottom: 468, width: 320, height: 200,
   source: { left: 430, right: 1490, top: 180, bottom: 322 } };
 assert.equal(canShowPublicationPreview(wideShort), true);

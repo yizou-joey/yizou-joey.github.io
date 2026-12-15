@@ -19,6 +19,7 @@ export interface ServiceEntry {
   role?: string;
   logo?: string;
   logoAlt?: string;
+  logoCaption?: string;
 }
 export function ServiceRow({ entry = {}, index = 0, instanceId }: { entry: ServiceEntry; index?: number; instanceId: string }) {
   const venue = getVenueConfig(entry.venueKey);
@@ -29,17 +30,19 @@ export function ServiceRow({ entry = {}, index = 0, instanceId }: { entry: Servi
   const description = [normalizeInlineText(entry.eventEdition), fullName].filter(Boolean).join(" ");
   return <div className={`editorial-media-row editorial-service-row${venue ? ` ${venue.className}` : ""}`}>
     <div className="editorial-date-column"><div className="editorial-date-start">{date}</div></div>
-    <div className="editorial-detail-column"><h3 className="editorial-item-title">{entry.role || ""}</h3>
-      {(entry.event || entry.detail || entry.location) && <div className="editorial-item-subtitle">
-        {entry.event ? <div className="editorial-inst-name service-event">
+    <div className="editorial-detail-column">
+      <div className="service-heading">
+        {entry.role && <h3 className="editorial-item-title">{entry.role}</h3>}
+        {entry.event && <div className="editorial-inst-name service-event">
           <InlineTokens tokens={event} firstLinkDescriptionId={descriptionId} />
           {descriptionId && <span className="service-event-tooltip" id={descriptionId} role="tooltip"><span className="service-event-note">{description}</span></span>}
-        </div>
-          : entry.detail ? <div className="editorial-inst-name"><InlineMarkdown value={entry.detail} /></div> : null}
-        {entry.location && <div className="editorial-inst-sub"><InlineMarkdown value={entry.location} /></div>}
-      </div>}
+        </div>}
+      </div>
+      {!entry.event && entry.detail && <div className="editorial-inst-name"><InlineMarkdown value={entry.detail} /></div>}
+      {entry.location && <div className="editorial-inst-sub"><InlineMarkdown value={entry.location} /></div>}
     </div>
-    <EntryMedia label={`${date} ${entry.role || fullName}`} sticker={entry.logo} alt={entry.logoAlt} deferSticker />
+    <EntryMedia label={`${date} ${entry.role || fullName}`} sticker={entry.logo} alt={entry.logoAlt}
+      caption={entry.logoCaption} deferSticker />
   </div>;
 }
 /** Rows-only export for legacy callers that already provide the service-list rail. */

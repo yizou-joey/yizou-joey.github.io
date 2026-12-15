@@ -36,6 +36,12 @@ Optional fields determine the preview automatically:
 - `mascot` and `mascotAlt`: transparent sticker path and description. Services
   use `logo` and `logoAlt`. Preserve `eventFullName` and `eventEdition` for
   the conference link’s expanding underline.
+- `mascotCaption` (News) and `logoCaption` (Services): optional plain-text
+  sticker captions in the viewer, falling back to the image description.
+  Use `Conference Year Type · Detail`, omitting the separator when there is
+  no detail. For example, `ISMAR 2026 Logo · Rooster` or `MMSys 2026 Logo`.
+  Leave locations in the entry and personal reflections in `note`. Keep
+  `mascotAlt` and `logoAlt` descriptive; they also label the native link.
 - `photos`: array of `{ src, alt, caption?, thumbnail? }` with public-relative sources.
   Entries with a blank source or alt are skipped. Valid photos replace the
   sticker. The first three form the small fan; all appear in the gallery.
@@ -76,14 +82,15 @@ with a boolean value.
 
 ## Assets and venues
 
-Services keep `event` as the short conference link, for example
+Services pair `role` and `event` on the first line and show `location`
+below. Leave the spacing to the component. Keep `event` as the short conference link, for example
 `**[ISMAR 2026](https://www.ieeeismar.net/2026/)**`. Optional plain-text
 `eventFullName` and `eventEdition` (for example `25th`) provide the complete
 conference identity in a right-hand note below an extended underline on link
 hover or keyboard focus. The note does not reserve layout space. The edition
 precedes the full name; omit it when unknown. Descriptions remain in static HTML
-and are associated with the link for assistive technology. Touch devices and
-viewports below 1024px hide the visual description, without adding a button or
+and are associated with the link for assistive technology. Touch devices,
+viewports below 64em and detail columns below 32rem hide the visual description, without adding a button or
 changing the conference link. Without JavaScript, the short link and location
 remain available and no visual note opens.
 

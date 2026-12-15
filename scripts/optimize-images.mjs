@@ -88,6 +88,7 @@ const tasks = [
     input: source("about-profile.jpg"),
     outputs: [
       { path: output("about-profile-400.avif"), width: 400, format: "avif" },
+      { path: output("about-profile-512.avif"), width: 512, format: "avif" },
       { path: output("about-profile-400.jpg"), width: 400, format: "jpeg" },
     ],
   },

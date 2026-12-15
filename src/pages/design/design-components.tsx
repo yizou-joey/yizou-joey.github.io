@@ -1,7 +1,7 @@
 import { Citation } from "@site/components/citation/react";
 import news from "../../../contents/news.js";
 import publications from "../../../contents/publications.js";
-import { NewsItem } from "../../components/content";
+import { newestFirst, NewsItem } from "../../components/content";
 import { Island } from "../../components/island";
 import { PublicationSection } from "../../components/publications";
 import DesignNavigation from "./navigation";
@@ -11,7 +11,7 @@ export const metadata = {
   description: "Academic Components in the design guide of Yi Zou's academic website.",
 };
 
-const selectedPublications = publications.filter((item) => item.selected).slice(0, 1);
+const selectedPublications = publications.filter((item) => item.selected).slice(0, 2);
 const citationEntry = publications.find((entry) => entry.projectUrl === "dodgeui.html");
 
 export default function DesignComponentsPage() {
@@ -25,16 +25,16 @@ export default function DesignComponentsPage() {
         <header className="design-hero">
           <p className="design-eyebrow">Guide</p>
           <h1 className="type-title-hero" lang="en">Academic Components</h1>
-          <p className="design-lede type-body-bio">Publication and news rows use the homepage data and components. News shows the first three entries before the history disclosure. See <a className="inline-link" href="/design-links.html#service-annotation">Service Annotation</a> for the service row.</p>
+          <p className="design-lede type-body-bio">Try the homepage components with two selected projects, two recent news items, a single photo and a gallery. See <a className="inline-link" href="/design-links.html#service-annotation">Service Annotation</a> for the service row.</p>
         </header>
         <section className="design-section" id="components">
-          <div className="design-example"><p className="design-eyebrow">SELECTED PUBLICATIONS</p><PublicationSection id="design-publications" items={selectedPublications} /></div>
+          <div className="design-example"><p className="design-eyebrow">SELECTED PROJECTS</p><PublicationSection id="design-publications" items={selectedPublications} /></div>
           <div className="design-example">
-            <p className="design-eyebrow">NEWS</p>
+            <p className="design-eyebrow">RECENT NEWS</p>
             <ul id="design-news" className="news-list" data-content-rendered="static">
-              {news.slice(0, 1).map((entry, index) => <NewsItem key={index} entry={entry} />)}
+              {newestFirst(news).slice(0, 2).map((entry, index) => <NewsItem key={index} entry={entry} />)}
             </ul>
-            <p className="design-rule">Hover or tap the date or text. The thumbnail stays near the venue or end of the text. Select the image to open it.</p>
+            <p className="design-rule">Hover over or tap a date or the text, then select the thumbnail to open it. Links go straight to their destination.</p>
           </div>
           <div className="design-example" id="photo-preview">
             <p className="design-eyebrow">SINGLE PHOTO</p>

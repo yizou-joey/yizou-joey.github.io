@@ -13,7 +13,8 @@ export default [
     text: "Our **DodgeUI** poster won the Best Poster Award at IEEE VR 2026!",
     note: "Sincere thanks to all my collaborators! Appreciated everyone who came by and chatted :)",
     mascot: "files/generated/logos/ieee-vr-26-mascot-sticker.webp",
-    mascotAlt: "Sudal-E, the otter mascot of IEEE VR 2026, Daegu, Korea",
+    mascotAlt: "Sudal-E, the otter mascot of IEEE VR 2026",
+    mascotCaption: "IEEE VR 2026 Mascot · Sudal-E, the Otter",
   },
   {
     date: "2026-01",
@@ -23,6 +24,7 @@ export default [
     text: "Our NIDIT Workshop Paper and one Poster were accepted to **IEEE VR 2026**!",
     note: "See you at Daegu!",
     mascot: "files/generated/logos/ieee-vr-26-logo-sticker.webp",
-    mascotAlt: "IEEE VR 2026, Daegu, Korea",
+    mascotAlt: "IEEE VR 2026 logo",
+    mascotCaption: "IEEE VR 2026 Logo",
   },
 ];

@@ -9,6 +9,7 @@ export interface NewsEntry {
   dateLabel?: string;
   mascot?: string;
   mascotAlt?: string;
+  mascotCaption?: string;
   note?: string;
   photos?: EntryPhoto[];
 }
@@ -28,11 +29,17 @@ export function NewsItem({ entry = {} }: { entry: NewsEntry }) {
     <div className="editorial-news-content">
       <div className="news-copy" dangerouslySetInnerHTML={{ __html: renderNewsInline(entry) }} />
     </div>
-    <EntryMedia label={displayDate} sticker={entry.mascot} alt={entry.mascotAlt} note={note} photos={entry.photos} />
+    <EntryMedia label={displayDate} sticker={entry.mascot} alt={entry.mascotAlt}
+      caption={entry.mascotCaption} note={note} photos={entry.photos} />
   </li>;
 }
 
 const RECENT_NEWS_COUNT = 3;
+
+export function newestFirst<T extends NewsEntry>(items: T[]) {
+  const dateValue = (date = "") => Date.parse(date.length === 4 ? `${date}-01-01` : date.length === 7 ? `${date}-01` : date) || 0;
+  return [...items].sort((a, b) => dateValue(b.date) - dateValue(a.date));
+}
 
 export function NewsSection({ items, instanceId }: { items: NewsEntry[]; instanceId: string }) {
   if (!items.length) return null;

@@ -235,8 +235,13 @@ assert.equal(renderSelectedPublicationsHtml(selectedRows), renderPackageSelected
   "js/renderers.js forwards homepage/Design publication output to the same package API");
 assert.deepEqual(publicationRows(homepage), publicationRows(renderPackageSelectedPublicationsHtml(selectedRows)),
    "Homepage output contains the package-rendered selected publication rows");
-assert.deepEqual(publicationRows(design), publicationRows(renderPackageSelectedPublicationsHtml(selectedRows.slice(0, 1))),
-   "Design output contains its package-rendered publication specimen");
+assert.deepEqual(publicationRows(design), publicationRows(homepage).slice(0, 2),
+  "Design uses the same first two selected projects as the homepage");
+const newsRows = (html) => html.match(/<li class="news-entry editorial-news-row">[\s\S]*?<\/li>/g) || [];
+const guideNews = design.match(/<ul id="design-news"[^>]*>[\s\S]*?<\/ul>/)?.[0];
+assert(guideNews && newsRows(homepage).length, "Recent News is available in static HTML");
+assert.deepEqual(newsRows(guideNews), newsRows(homepage).slice(0, 2),
+  "Design shows the same latest News rows, media and notes as the homepage");
 const citationSection = (html) => html.match(/<section class="project-section project-citation"[\s\S]*?<\/section>/)?.[0];
 const designCitation = citationSection(design);
 assert(designCitation, "Design guide renders the project citation specimen");

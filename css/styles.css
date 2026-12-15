@@ -582,7 +582,7 @@ a {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  column-gap: var(--space-16);
+  column-gap: var(--space-12);
   row-gap: var(--space-4);
 }
 
@@ -591,18 +591,8 @@ a {
   line-height: 1.5;
 }
 
-.editorial-item-title + .service-event::before {
-  content: "·" / "";
-  position: absolute;
-  right: 100%;
-  width: var(--space-16);
-  text-align: center;
-  color: var(--color-muted);
-}
-
 @container service (width < 18rem) {
   .service-heading { flex-direction: column; }
-  .editorial-item-title + .service-event::before { content: none; }
 }
 
 @media (min-width: 40em) {

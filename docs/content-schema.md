@@ -83,7 +83,7 @@ with a boolean value.
 ## Assets and venues
 
 Services pair `role` and `event` on the first line and show `location`
-below. The component supplies the middle dot. Keep `event` as the short conference link, for example
+below. Leave the spacing to the component. Keep `event` as the short conference link, for example
 `**[ISMAR 2026](https://www.ieeeismar.net/2026/)**`. Optional plain-text
 `eventFullName` and `eventEdition` (for example `25th`) provide the complete
 conference identity in a right-hand note below an extended underline on link

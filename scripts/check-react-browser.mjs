@@ -74,8 +74,9 @@ async function checkStructure(page, javaScriptEnabled) {
   for (const island of await page.locator('[data-island="publications"]').all()) {
     const props = JSON.parse(await island.getAttribute("data-island-props"));
     const list = page.locator(`#${props.rootId}`);
-    const expected = publications.filter((entry) => entry.selected && entry.preview?.src)
-      .slice(0, props.rootId === "design-publications" ? 1 : undefined);
+    const expected = publications.filter((entry) => entry.selected)
+      .slice(0, props.rootId === "design-publications" ? 2 : undefined)
+      .filter((entry) => entry.preview?.src);
     const previews = await list.locator("template.publication-preview-source").evaluateAll((templates) =>
       templates.map((template) => Array.from(template.content.querySelectorAll("img")).map((image) => image.getAttribute("src"))));
     assert.deepEqual(previews, expected.map((entry) => [`/${entry.preview.src.replace(/^\//, "")}`]), "static preview payload survives controller initialization");
@@ -253,6 +254,13 @@ async function checkEntryPreviews(page, route, touch) {
     assert.equal(await dialog.count(), 0, "Copy cannot open the viewer");
     await activate(peek.locator("img").first());
     await dialog.waitFor();
+    const sticker = row.locator(".entry-sticker");
+    if (await sticker.count()) {
+      const alt = await sticker.getAttribute("alt");
+      const caption = await sticker.getAttribute("data-caption") || alt;
+      assert.equal(await dialog.locator("figcaption > span").innerText(), caption);
+      assert.equal(await dialog.locator("img").getAttribute("alt"), caption === alt ? "" : alt);
+    }
   };
   const close = async () => {
     await page.keyboard.press("Escape");
@@ -393,6 +401,38 @@ async function checkEntryPreviews(page, route, touch) {
       }
     }
   } else if (route === "/design-components.html") {
+    if (!touch) {
+      const list = page.locator("#design-publications");
+      await center(list);
+      for (const project of await list.locator(".editorial-publication-item:has(.publication-preview-source)").all()) {
+        await project.hover();
+        await project.and(page.locator(".is-preview-active")).waitFor();
+        const preview = page.locator(".publication-preview.is-visible");
+        await preview.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+        const box = await preview.boundingBox();
+        const nav = await page.locator(".design-doc-nav").boundingBox();
+        assert(box.x >= nav.x + nav.width + 11, "Project previews keep the navigation rail clear");
+      }
+      await page.mouse.move(4, 4);
+      if (await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches)) {
+        const original = page.viewportSize();
+        await page.setViewportSize({ ...original, width: 900 });
+        for (const row of await page.locator("#design-news .news-entry:has(.entry-sticker)").all()) {
+          await center(row);
+          await row.locator("time").hover({ position: { x: 6, y: 7 } });
+          const peek = row.locator(".entry-preview.is-visible");
+          await peek.waitFor();
+          await checkExamplePlacement(peek, false);
+        }
+        await page.mouse.move(4, 4);
+        await page.setViewportSize(original);
+      }
+    }
+    for (const row of await page.locator("#design-news .news-entry:has(.entry-sticker)").all()) {
+      await center(row);
+      await openThumbnail(row);
+      await close();
+    }
     for (const id of ["photo-preview", "gallery-preview"]) {
       const row = page.locator(`#${id} .news-entry`);
       await center(row);

@@ -4,6 +4,8 @@ This site is a quiet personal academic archive. Warm paper, editorial typography
 
 The visual reference is itself an example of this design system, not just a description of it. Apply the shared typography, spacing, components, and interaction rules to the page itself; use guide-specific presentation only where its explanatory role requires it. When a shared rule changes, update and verify both the reference page and its examples alongside the affected site pages.
 
+[Live examples](/design-components.html#components) share the homepage’s rendering, interactions and placement rules. Adapt to the available space: keep thumbnails inside their example, clear of labels, text and dividers. Project previews must leave the guide navigation unobstructed. [Static samples](/design-material.html#material) may enlarge an image to show its edges and shadow.
+
 ## Visual Direction And Boundaries
 
 - Content comes before decoration. Establish reading order with type, alignment, whitespace, and fine dividers, not default cards, heavy shadows, glows, or animation.

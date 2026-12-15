@@ -5,7 +5,7 @@ import news from "../../contents/news.js";
 import publications from "../../contents/publications.js";
 import services from "../../contents/services.js";
 import teaching from "../../contents/teaching.js";
-import { Bio, NewsSection, TeachingItem } from "../components/content";
+import { Bio, newestFirst, NewsSection, TeachingItem } from "../components/content";
 import { Island } from "../components/island";
 import { PublicationSection } from "../components/publications";
 
@@ -55,10 +55,6 @@ function ContactIcon({ children }: { children: ReactNode }) {
 }
 
 export function HomePage() {
-  const sortedNews = [...news].sort((a, b) => {
-    const dateValue = (date: string) => Date.parse(date.length === 4 ? `${date}-01-01` : date.length === 7 ? `${date}-01` : date) || 0;
-    return dateValue(b.date) - dateValue(a.date);
-  });
   return <main className="page-content-stack">
     <Island name="entryPreviews" as="span" props={{}} hidden>{null}</Island>
     <section id="about" className="profile-intro page-gutter">
@@ -99,7 +95,7 @@ export function HomePage() {
         </div>
       </div>
     </section>
-    <NewsSection items={sortedNews} instanceId="news" />
+    <NewsSection items={newestFirst(news)} instanceId="news" />
     <section id="selected-projects" className="page-section" aria-labelledby="selected-projects-heading">
       <div className="section-stack section-stack--center page-gutter">
         <div id="publications" className="section-rail-l1 section-heading-row"><h2 id="selected-projects-heading" className="type-title-section">Selected Projects</h2></div>

@@ -36,6 +36,11 @@ export function NewsItem({ entry = {} }: { entry: NewsEntry }) {
 
 const RECENT_NEWS_COUNT = 3;
 
+export function newestFirst<T extends NewsEntry>(items: T[]) {
+  const dateValue = (date = "") => Date.parse(date.length === 4 ? `${date}-01-01` : date.length === 7 ? `${date}-01` : date) || 0;
+  return [...items].sort((a, b) => dateValue(b.date) - dateValue(a.date));
+}
+
 export function NewsSection({ items, instanceId }: { items: NewsEntry[]; instanceId: string }) {
   if (!items.length) return null;
   const headingId = `${instanceId}-heading`;

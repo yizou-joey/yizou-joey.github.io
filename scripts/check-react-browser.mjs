@@ -266,8 +266,17 @@ async function checkEntryPreviews(page, route, touch) {
       await second.locator("time").hover();
       await page.waitForTimeout(450);
       assert.equal(await rows.locator(".entry-preview.is-visible").count(), 1);
-      assert(await incoming.isVisible(), "Reversal keeps only the final News target");
-      await page.mouse.move(4, 4);
+        assert(await incoming.isVisible(), "Reversal keeps only the final News target");
+        await page.mouse.move(4, 4);
+        const original = page.viewportSize();
+        await openThumbnail(first);
+        await page.setViewportSize({ width: 640, height: 900 });
+        await page.evaluate(() => new Promise(requestAnimationFrame));
+        await close();
+        const landing = await outgoing.boundingBox();
+        assert(landing && landing.x >= 0 && landing.x + landing.width <= 640,
+          "Closing after a resize uses a visible landing in the new layout");
+        await page.setViewportSize(original);
     }
   }
   if (route === "/" || route === "/design-links.html") {
@@ -299,7 +308,12 @@ async function checkEntryPreviews(page, route, touch) {
         await page.waitForTimeout(240);
         assert.equal(await row.locator(".entry-preview.is-visible").count(), 1, "Full row retains a visible preview");
         const thumb = await preview.boundingBox();
-        if (!service) assert(thumb.y + thumb.height < before.y, "News preview stays above its text");
+        if (!service) {
+          const rule = await page.locator("#recent-news .section-heading-row").boundingBox();
+          assert(thumb.y >= rule.y + rule.height, "News preview stays below the section divider");
+          assert(thumb.y + thumb.height < before.y || thumb.x >= end + 11,
+            "Desktop News preview stays above or just beside its own text");
+        }
         assert.equal(await row.locator(".news-note:visible").count(), 0, "Only the image appears on hover");
         const link = row.locator(".news-venue-link, .service-event a").first();
         if (await link.count()) {
@@ -307,7 +321,8 @@ async function checkEntryPreviews(page, route, touch) {
           await date.hover();
           if (!service) {
             const venue = await link.boundingBox();
-            assert(Math.abs(thumb.x + thumb.width / 2 - venue.x - venue.width / 2) <= thumb.width,
+            assert(thumb.x >= end ? thumb.x - end <= 25
+              : Math.abs(thumb.x + thumb.width / 2 - venue.x - venue.width / 2) <= thumb.width,
               "Collision avoidance stays local to the news venue");
           }
           await link.hover();

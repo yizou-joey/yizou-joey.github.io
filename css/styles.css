@@ -1893,11 +1893,17 @@ html[data-entry-previews] .entry-trigger:focus-visible:not([data-pointer-return]
 
 .entry-preview:not(.entry-preview--photo, .entry-preview--note) {
   --sticker-size: 68px;
+  --compact-sticker: 60px;
   width: var(--sticker-size);
   height: var(--sticker-size);
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.entry-preview.is-compact:not(.entry-preview--photo, .entry-preview--note) {
+  width: var(--compact-sticker);
+  height: var(--compact-sticker);
 }
 
 .entry-preview:not(.entry-preview--photo) img {

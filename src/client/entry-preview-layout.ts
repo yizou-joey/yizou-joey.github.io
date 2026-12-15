@@ -1,5 +1,5 @@
 const TEXT_SELECTOR = [
-  ".news-copy", ".editorial-date-start", ".section-heading-row h2", ".news-history summary",
+  ".news-copy", ".editorial-date-start", ".news-history summary",
   ".editorial-item-title", ".service-event a", ".editorial-inst-sub",
   ".design-eyebrow", ".design-rule", ".design-interaction-intro",
 ].join(", ");
@@ -36,14 +36,15 @@ function measureContext(area: EntryArea, peek: HTMLElement) {
   const px = (name: string) => parseFloat(style.getPropertyValue(name));
   const gap = px("--peek-gap");
   const photo = peek.classList.contains("entry-preview--photo");
+  const sticker = !photo && !peek.classList.contains("entry-preview--note");
   const normal = photo ? { w: px("--peek-width"), h: px("--peek-height") }
-    : peek.querySelector(".entry-sticker") && !peek.classList.contains("entry-preview--note")
-    ? { w: px("--sticker-size"), h: px("--sticker-size") }
+    : sticker ? { w: px("--sticker-size"), h: px("--sticker-size") }
     : { w: peek.offsetWidth, h: peek.offsetHeight };
-  const compact = photo ? { w: px("--compact-width"), h: px("--compact-height") } : null;
+  const compact = photo ? { w: px("--compact-width"), h: px("--compact-height") }
+    : sticker && !service ? { w: px("--compact-sticker"), h: px("--compact-sticker") } : null;
   const header = document.querySelector(".site-header")?.getBoundingClientRect().bottom ?? 0;
   return {
-    ...area, bounds, gap, normal, compact,
+    ...area, bounds, gap, normal, compact, sticker,
     top: Math.max(0, header) + gap,
     bottom: window.innerHeight - gap,
     minX: Math.max(bounds.left, gap),
@@ -56,7 +57,7 @@ type Context = NonNullable<ReturnType<typeof measureContext>>;
 
 // Services usually fit beside the title. Only collect line boxes for the
 // above/below search, once for both sizes and never on a pointermove loop.
-function measureNeighbors({ row, bounds, normal, gap }: Context) {
+function measureNeighbors({ row, bounds, normal, gap, service, sticker }: Context) {
   const cue = row.querySelector(".news-venue-link") ?? row.querySelector(".news-award-token") ??
     row.querySelector(".news-copy a:last-of-type, .news-copy strong:last-child, .service-event a");
   const range = document.createRange();
@@ -70,8 +71,10 @@ function measureNeighbors({ row, bounds, normal, gap }: Context) {
   const scope = row.closest("section, .design-interaction") ?? row.parentElement ?? document.body;
   const rects: DOMRect[] = [];
   const reach = normal.h + gap + 4;
-  // The next section's heading can be closer than the bottom of a thumbnail.
-  const next = scope.nextElementSibling?.querySelector(".section-heading-row h2");
+  // Protect the entire rule, including the whitespace next to the heading.
+  const heading = scope.querySelector(".section-heading-row");
+  const next = scope.nextElementSibling?.querySelector(".section-heading-row");
+  if (heading) rects.push(heading.getBoundingClientRect());
   if (next) rects.push(next.getBoundingClientRect());
   for (const el of scope.querySelectorAll(TEXT_SELECTOR)) {
     if (row.contains(el) || el.closest("details:not([open]) > :not(summary)")) continue;
@@ -82,7 +85,27 @@ function measureNeighbors({ row, bounds, normal, gap }: Context) {
       }
     }
   }
-  return { fragment, rects };
+  const copy = !service && sticker && row.querySelector(".news-copy");
+  let tail: DOMRect | undefined;
+  if (copy) {
+    range.selectNodeContents(copy);
+    const lines = range.getClientRects();
+    tail = lines[lines.length - 1];
+  }
+  return { fragment, rects, tail };
+}
+
+// A mark beside the final line belongs to this row even when there is
+// technically room to float above it in the preceding row's whitespace.
+function besideNews(c: Context, { rects, tail }: ReturnType<typeof measureNeighbors>, { w, h }: Size, bias: number) {
+  if (!tail) return;
+  const wrapped = tail.top > c.bounds.top + 12;
+  const x = Math.min(c.maxX - w, tail.right + Math.max(12, 16 + bias * 8));
+  if (x < tail.right + 12) return;
+  const y = Math.max(c.top, wrapped ? tail.top + 2 : c.bounds.top - 24, tail.top + (tail.height - h) / 2 - 6);
+  if (y >= tail.bottom || y + h > c.bottom) return;
+  if (rects.some((r) => r.left < x + w + c.gap && r.right > x - c.gap && r.top < y + h + 4 && r.bottom > y - 4)) return;
+  return { x, y, bridge: "0px" };
 }
 
 function besideRole(c: Context, { w, h }: Size, bias: number): Placement | undefined {
@@ -95,14 +118,21 @@ function besideRole(c: Context, { w, h }: Size, bias: number): Placement | undef
 }
 
 function resolvePosition(
-  c: Context, { fragment, rects }: ReturnType<typeof measureNeighbors>, { w, h }: Size, bias: number,
+  c: Context, neighbors: ReturnType<typeof measureNeighbors>, size: Size, bias: number,
 ): Placement | undefined {
+  const { fragment, rects } = neighbors;
+  const { w, h } = size;
   const { minX, maxX, bounds, gap } = c;
   const anchor = fragment ? (fragment.left + fragment.right) / 2 : c.right - w / 2;
   const clamp = (x: number) => Math.max(minX, Math.min(x, maxX - w));
   const base = clamp(anchor - w / 2);
   const target = clamp(base + bias * (c.service ? 8 : 24));
-  for (const y of [bounds.top - gap - h, bounds.bottom + gap]) {
+  const above = bounds.top - gap - h;
+  if (!c.service && c.sticker && rects.some(r => r.bottom > above && r.top < bounds.top)) {
+    const side = besideNews(c, neighbors, size, bias);
+    if (side) return side;
+  }
+  for (const y of [above, bounds.bottom + gap]) {
     if (y < c.top || y + h > c.bottom) continue;
     const near = rects.filter((r) => r.top < y + h + 4 && r.bottom > y - 4);
     let best: number | undefined;
@@ -132,12 +162,18 @@ export function placePreview(area: EntryArea, peek: HTMLElement, bias: number, e
     peek.style.setProperty("--peek-bridge", point.bridge);
     return true;
   }
-  // A tap must leave a usable target even when both sides are occupied.
-  if (explicit) {
-    const date = area.row.querySelector(".editorial-date-start")?.getBoundingClientRect();
+  // Use spare space in a wide date rail first. On tight touch layouts
+  // temporarily replace the date, never a link in the copy.
+  if (explicit || (!area.service && c.sticker)) {
+    const label = area.row.querySelector(".editorial-date-start");
     const size = 48;
-    if (!date) return false;
-    const x = Math.max(c.minX, Math.min(date.left, c.maxX - size));
+    if (!label) return false;
+    const date = label.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(label);
+    const after = range.getBoundingClientRect().right + 12;
+    if (!explicit && after + size > date.right) return false;
+    const x = Math.max(c.minX, after + size <= date.right ? after : date.left);
     const y = Math.max(c.top, Math.min(date.top + (date.height - size) / 2, c.bottom - size));
     peek.classList.add("is-local");
     peek.classList.remove("is-compact");

@@ -82,14 +82,15 @@ with a boolean value.
 
 ## Assets and venues
 
-Services keep `event` as the short conference link, for example
+Services pair `role` and `event` on the first line and show `location`
+below. The component supplies the middle dot. Keep `event` as the short conference link, for example
 `**[ISMAR 2026](https://www.ieeeismar.net/2026/)**`. Optional plain-text
 `eventFullName` and `eventEdition` (for example `25th`) provide the complete
 conference identity in a right-hand note below an extended underline on link
 hover or keyboard focus. The note does not reserve layout space. The edition
 precedes the full name; omit it when unknown. Descriptions remain in static HTML
-and are associated with the link for assistive technology. Touch devices and
-viewports below 1024px hide the visual description, without adding a button or
+and are associated with the link for assistive technology. Touch devices,
+viewports below 64em and detail columns below 32rem hide the visual description, without adding a button or
 changing the conference link. Without JavaScript, the short link and location
 remain available and no visual note opens.
 

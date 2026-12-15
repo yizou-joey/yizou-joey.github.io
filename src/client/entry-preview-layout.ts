@@ -21,7 +21,8 @@ export function measureEntry(row: HTMLElement) {
   const right = endOf(service
     ? ".editorial-item-title, .service-event a, .editorial-inst-name:not(.service-event), .editorial-inst-sub"
     : ".news-copy");
-  return { row, service, left, right, end: Math.max(right, endOf(".editorial-date-start")) + 24 };
+  const dateEnd = endOf(".editorial-date-start");
+  return { row, service, left, right, dateEnd, end: Math.max(right, dateEnd) + 24 };
 }
 
 export type EntryArea = ReturnType<typeof measureEntry>;
@@ -140,9 +141,18 @@ function besideNews(c: Context, { rects, tail }: ReturnType<typeof measureNeighb
 function besideRole(c: Context, { w, h }: Size, bias: number): Placement | undefined {
   if (!c.title) return;
   const x = Math.min(c.maxX - w, c.right + Math.max(12, 16 + bias * 8));
-  const y = Math.min(c.title.top + (c.title.height - h) / 2, (c.link?.bottom ?? c.bounds.bottom) - h - 6);
-  if (x >= c.right + 12 && y >= c.top && y + h <= c.bottom && y >= c.bounds.top - 24) {
+  const y = Math.min(c.title.top + (c.title.height - h) / 2, (c.link?.bottom ?? c.bounds.bottom) - h - 5);
+  if (x >= c.right + 12 && y >= c.top && y + h <= c.bottom && y >= c.bounds.top - 28) {
     return { x, y, bridge: "0px" };
+  }
+  // With a stacked date, use its empty end above the venue before looking
+  // outside the row, where the sticker could read as the previous service's.
+  if (c.link && c.title.top > c.bounds.top + 20) {
+    const x = Math.min(c.maxX, c.link.right) - w;
+    const y = c.title.top - h - 4;
+    if (x >= c.dateEnd + 12 && y >= c.top && y + h <= c.bottom) {
+      return { x, y, bridge: "0px" };
+    }
   }
 }
 
@@ -198,9 +208,7 @@ export function placePreview(area: EntryArea, peek: HTMLElement, bias: number, e
     const size = 48;
     if (!label) return false;
     const date = label.getBoundingClientRect();
-    const range = document.createRange();
-    range.selectNodeContents(label);
-    const after = range.getBoundingClientRect().right + 12;
+    const after = c.dateEnd + 12;
     if (!explicit && after + size > date.right) return false;
     const x = Math.max(c.minX, after + size <= date.right ? after : date.left);
     const y = Math.max(c.top, Math.min(date.top + (date.height - size) / 2, c.bottom - size));

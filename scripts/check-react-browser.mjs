@@ -247,6 +247,11 @@ async function checkEntryPreviews(page, route, touch) {
     const peek = row.locator(".entry-preview.is-visible");
     await peek.waitFor();
     if (route === "/design-components.html") await checkExamplePlacement(peek, touch);
+    if (touch && await row.locator(".service-event").count()) {
+      const dateBox = await date.boundingBox();
+      const box = await peek.boundingBox();
+      assert(box.y + box.height > dateBox.y, "A narrow service preview stays with its date, not the previous entry");
+    }
     const copy = row.locator(".news-copy, .editorial-item-title").first();
     const start = { position: { x: 4, y: 5 } };
     if (touch) await copy.tap(start);
@@ -362,6 +367,25 @@ async function checkEntryPreviews(page, route, touch) {
           if (await tip.count()) {
             await row.locator(".service-event-tooltip.is-open").waitFor();
             const venue = await link.boundingBox();
+            const role = await row.locator(".editorial-item-title").boundingBox();
+            const location = await row.locator(".editorial-inst-sub").evaluate((el) => {
+              const range = document.createRange();
+              range.selectNodeContents(el);
+              return range.getBoundingClientRect().toJSON();
+            });
+            const note = await tip.boundingBox();
+            assert(venue.x > role.x + role.width && venue.y < role.y + role.height,
+              "The conference sits beside its role");
+            assert(location.y >= venue.y + venue.height - 1 && Math.abs(location.x - role.x) < 1,
+              "The location starts a second line under the role");
+            assert(note.x >= location.x + location.width && note.x + note.width <= before.x + before.width + 1,
+              "The full name fits beside the location");
+            assert(await tip.evaluate((el) => {
+              const next = el.closest(".editorial-service-row").nextElementSibling;
+              return !next || el.getBoundingClientRect().bottom <= next.getBoundingClientRect().top;
+            }), "Wrapped conference names leave the next service clear");
+            assert.equal(await link.evaluate((el) => getComputedStyle(el, "::after").height), "1px");
+            assert.equal(await tip.evaluate((el) => getComputedStyle(el, "::before").height), "1px");
             assert(thumb.x - end >= 11 && thumb.x - end <= 25, "Sticker hugs the service text");
             assert(thumb.y + thumb.height < venue.y + venue.height, "Keep the connector clear");
             await tip.hover();

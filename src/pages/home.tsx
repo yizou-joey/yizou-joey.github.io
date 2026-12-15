@@ -69,8 +69,9 @@ export function HomePage() {
         </div>
         <div className="profile-aside">
           <div className="profile-photo-frame"><picture>
-            <source srcSet="files/generated/about-profile-400.avif" type="image/avif" />
-            <img src="files/generated/about-profile-400.jpg" alt="Profile Picture" width="400" height="400" fetchPriority="high" decoding="async" className="profile-photo" />
+            <source srcSet="files/generated/about-profile-400.avif 400w, files/generated/about-profile-512.avif 512w"
+              sizes="(min-width: 56.25em) 248px, 144px" type="image/avif" />
+            <img src="files/generated/about-profile-400.jpg" alt="Yi Zou" width="400" height="400" fetchPriority="high" decoding="async" className="profile-photo" />
           </picture></div>
           <div className="profile-contact-panel"><div className="profile-contact-list type-body-sm">
             <div className="contact-row profile-location">

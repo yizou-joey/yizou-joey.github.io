@@ -2919,13 +2919,37 @@ html:has(dialog.entry-viewer[open]) { overflow: hidden; scrollbar-gutter: stable
     grid-template-columns: minmax(0, 1fr) min(16.5rem, 32%);
     align-items: start;
     column-gap: clamp(var(--space-48), 5vw, 56px);
+    row-gap: var(--space-48);
   }
 
   .profile-aside {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: center;
     width: 100%;
     align-items: stretch;
     justify-content: flex-start;
-    gap: var(--space-12);
+    gap: var(--space-20);
+  }
+
+  /* The name has its own row; center the identity group against the bio. */
+  .profile-main {
+    display: contents;
+  }
+
+  .profile-bio {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .profile-photo-frame picture {
+    width: min(100%, 248px);
+  }
+
+  .profile-photo {
+    display: block;
+    width: 100%;
+    height: auto;
   }
 
   /* Only the archived study still reserves a lane for its scrolling sticker. */
@@ -2933,13 +2957,18 @@ html:has(dialog.entry-viewer[open]) { overflow: hidden; scrollbar-gutter: stable
     grid-template-columns: minmax(0, 1fr) clamp(304px, 30vw, 364px);
   }
 
+  .profile-aside:has(.profile-news-panel) {
+    grid-row: 1;
+    align-self: start;
+    gap: var(--space-12);
+  }
+
   .profile-aside:has(.profile-news-panel) :is(.profile-photo-frame, .profile-contact-panel) {
     width: calc(100% - 100px);
   }
 
-  .profile-photo {
+  .profile-aside:has(.profile-news-panel) picture {
     width: 152px;
-    height: 152px;
   }
 
   .profile-contact-panel {
@@ -2960,7 +2989,8 @@ html:has(dialog.entry-viewer[open]) { overflow: hidden; scrollbar-gutter: stable
     margin-top: var(--space-12);
   }
 
-  .profile-main {
+  .profile-intro-layout:has(.profile-news-panel) .profile-main {
+    display: flex;
     flex: 1 1 0;
     align-items: flex-start;
     align-self: start;

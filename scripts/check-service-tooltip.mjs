@@ -12,7 +12,7 @@ import { renderServiceListHtml } from "../packages/site-components/src/service/r
 
 assert.doesNotThrow(() => initializeServiceTooltip(), "Importing and initializing without a DOM is safe.");
 const styles = await readFile(new URL("../css/styles.css", import.meta.url), "utf8");
-const serviceStyles = styles.slice(styles.indexOf(".service-event a[aria-describedby]::after"), styles.indexOf("/* === Component: service mascot sticker === */"));
+const serviceStyles = styles.slice(styles.indexOf(".service-event a[aria-describedby]::after"), styles.indexOf("/* Service links retain their own annotation"));
 assert.match(serviceStyles, /height:\s*var\(--link-underline-rest-width\)/);
 assert.equal((serviceStyles.match(/height:\s*var\(--link-underline-rest-width\)/g) || []).length, 2, "Both line segments use the shared width token.");
 assert.doesNotMatch(serviceStyles, /scale(?:Y)?\([^)]*1\.5/);

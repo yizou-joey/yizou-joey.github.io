@@ -138,16 +138,12 @@ runtime requirement. Interactive regions use explicit React islands:
   calls `hydrateRoot` on that boundary. It reports recoverable hydration errors.
   Only pages with islands request this entry; there is no client router or
   whole-page hydration.
-- Publication/news behavior wrappers in `src/client/` initialize the existing
-  DOM controllers in effects and return cleanup. `ServiceList` and `Citation`
-  own their respective behavior lifecycles. News measurement and preview
-  overlay mutations retain explicit ownership; avoid competing React writes
-  or rerenders over controller-managed nodes.
+- The publication preview effect initializes its DOM controller and returns
+  cleanup. `ServiceList` and `Citation` own their respective behavior lifecycles.
 - `PublicationSection` leaves its list static and hydrates only an adjacent
   hidden controller boundary. This preserves native reveal ownership of title
   markers and avoids downloading publication rendering/data just to attach
-  preview behavior. News uses a narrow `news-island.tsx` entry so the browser
-  does not download biography or teaching components.
+  preview behavior.
 
 Document-level enhancements remain:
 
@@ -172,9 +168,13 @@ Document-level enhancements remain:
   capture into a component effect.
 - `js/404.js` provides the 404-page interaction.
 
-`js/news-scroll.js` and `js/news-sticker.js` remain the news controller
-implementation, initialized/cleaned up through the news island rather than a
-document script. Theme changes do not replace images or reset news position.
+`NewsSection` is static. Native `details` exposes older rows without JavaScript;
+the no-script fallback preserves access to the first image. `entryPreviews`
+  keeps thumbnails local to the hovered row, including links. Services reserve
+  the connector side for the full name. The same-page `entry-viewer.ts` opens
+  a modal dialog with theme-tinted backdrop blur, focus return and scroll lock.
+  Only the current entry supplies its images and handwriting. The scrolling controller and
+fixed sticker stage are only used by the archived spatial study.
 
 GoatCounter is loaded asynchronously for visitor analytics. None of these
 scripts is required for reading the page content.

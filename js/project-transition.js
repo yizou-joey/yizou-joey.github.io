@@ -154,7 +154,7 @@
             { height: `${height}px`, transformOrigin: "left top", transform: `scale(${to})` },
           ], {
             pseudoElement: `::view-transition-${name}(project-title)`,
-            duration: parseFloat(style.getPropertyValue("--project-title-duration")),
+            duration: Number(style.getPropertyValue("--publication-motion-ms")),
             easing: style.getPropertyValue("--project-title-ease").trim(), fill: "both",
           }));
         }

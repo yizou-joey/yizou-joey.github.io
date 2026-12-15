@@ -5,7 +5,7 @@ import news from "../../contents/news.js";
 import publications from "../../contents/publications.js";
 import services from "../../contents/services.js";
 import teaching from "../../contents/teaching.js";
-import { Bio, NewsPanel, TeachingItem } from "../components/content";
+import { Bio, NewsSection, TeachingItem } from "../components/content";
 import { Island } from "../components/island";
 import { PublicationSection } from "../components/publications";
 
@@ -60,6 +60,7 @@ export function HomePage() {
     return dateValue(b.date) - dateValue(a.date);
   });
   return <main className="page-content-stack">
+    <Island name="entryPreviews" as="span" props={{}} hidden>{null}</Island>
     <section id="about" className="profile-intro page-gutter">
       <div className="profile-intro-layout section-rail-l2">
         <div className="profile-main">
@@ -95,12 +96,10 @@ export function HomePage() {
               </a></span>
             </div>
           </div></div>
-          <Island name="news" props={{ items: sortedNews, instanceId: "news", rootId: "recent-news" }} as="section" id="recent-news" className="profile-news-panel" aria-labelledby="news-heading">
-            <NewsPanel items={sortedNews} instanceId="news" />
-          </Island>
         </div>
       </div>
     </section>
+    <NewsSection items={sortedNews} instanceId="news" />
     <section id="selected-projects" className="page-section" aria-labelledby="selected-projects-heading">
       <div className="section-stack section-stack--center page-gutter">
         <div id="publications" className="section-rail-l1 section-heading-row"><h2 id="selected-projects-heading" className="type-title-section">Selected Projects</h2></div>

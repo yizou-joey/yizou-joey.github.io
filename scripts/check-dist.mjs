@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import news from "../contents/news.js";
 import publications from "../contents/publications.js";
 import { escapeHtml } from "../js/utils.js";
 import { designPages } from "../contents/design-navigation.js";
@@ -15,7 +16,7 @@ const STATIC_CONTENT_TARGETS = Object.freeze({
   ...Object.fromEntries(projectEntries.map((entry) => [entry.projectUrl, ["project-heading"]])),
   "index.html": Object.freeze([
     "bio-intro",
-    "news-list",
+    ...(news.length ? ["news-list"] : []),
     "publications-list",
     "services-list",
     "teaching-list",

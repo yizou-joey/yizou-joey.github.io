@@ -11,7 +11,7 @@ tool for static content, not a prerequisite for reading it.
 - Keep native document URLs, links, refresh, history, and browser scroll
   restoration. Do not introduce a CSR SPA, client router, or new UI library.
 - Static page compositions ship HTML, not their runtime React or whole-page
-  hydration. Explicit news, publication, service, and citation islands hydrate
+  hydration. Explicit publication, entry preview, service, and citation islands hydrate
   their interactive components and own controller initialization/cleanup.
   Publications use a behavior-only sibling island; the list itself stays static.
 - Preserve `contents/*.js` as content data and existing public component
@@ -40,7 +40,7 @@ are not production entries; deferred Chinese-site work is outside this migration
   shared content components; inline helpers use browser-safe package entries.
 - `src/components/island.tsx`: static island container and serialized props.
   `src/client/islands.tsx`: per-kind imports and boundary hydration.
-- React effects own news/preview controller lifecycles and service/citation
+- React effects own preview controller lifecycles and service/citation
   behavior. The original DOM controllers expose cleanup-aware initialization;
   the historical top-level module limitations below describe the baseline,
   not the migrated lifecycle.
@@ -64,7 +64,7 @@ when checking bootstrap timing and asset scope.
   `PublicationSection` renders the list and a hidden sibling controller boundary.
   Native `pagereveal` may mark titles before the controller mounts without an
   attribute-ownership conflict. No hydration warnings are suppressed.
-- Hydrated news/service images use `publicAssetPath`, giving SSR and client the
+- Hydrated service images use `publicAssetPath`, giving SSR and client the
   same root-relative URL spelling after Vite's development HTML transform.
 - `IslandData` types connect server props and browser loaders. Props are JSON
   encoded in a React-escaped attribute; do not construct inline JavaScript from
@@ -293,8 +293,8 @@ wrapped in repeatedly mounting effects without refactoring.
    names and transition diagnostic attributes during capture. Check both a
    native cross-document implementation and a genuinely unsupported browser;
    verify reduced motion, veil/progress deadlines, and preserved scroll.
-7. Exercise news scroll/expand/collapse, resize across the breakpoint,
-   image/font completion, sticker interruption/hover/focus and reduced motion.
+7. Exercise native news expansion/collapse with and without JavaScript, resizing,
+   image/font completion, sticker hover/focus and reduced motion.
    Exercise preview warm/cold/broken images, keyboard/Escape, touch versus
    fine pointers, placement near viewport edges, and return suppression.
    Also retain service-tooltip, citation-copy (including insecure HTTP

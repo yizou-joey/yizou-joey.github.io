@@ -28,8 +28,23 @@ Biography content exports an array of paragraph strings. Supported inline
 formatting remains intentionally small: `**bold**`, `*italic*`, and
 `[label](url)`.
 
-News entries may add a plain-text `note`, rendered as a quiet handwritten line
-below the main copy.
+News shows the month but sorts on the full date. After three entries, older
+news goes into a native disclosure. Put all essential information in `text`.
+Optional fields determine the preview automatically:
+
+- `note`: plain text in the full viewer only. When used alone, a small Note control takes the place of the thumbnail.
+- `mascot` and `mascotAlt`: transparent sticker path and description. Services
+  use `logo` and `logoAlt`. Preserve `eventFullName` and `eventEdition` for
+  the conference link’s expanding underline.
+- `photos`: array of `{ src, alt, caption?, thumbnail? }` with public-relative sources.
+  Entries with a blank source or alt are skipped. Valid photos replace the
+  sticker. The first three form the small fan; all appear in the gallery.
+  One image opens directly. Captions are plain text. For large photos, supply
+  a smaller `thumbnail` for the fan. The viewer and native fallback link use
+  `src`; without a thumbnail the same image is reused at both sizes.
+
+No mode flag or separate page is needed. A bare entry has no viewer. See the
+single and multiple image examples in `src/pages/design/design-components.tsx`.
 
 Teaching entries may add an `instructors` array. Each instructor has a required
 `name` and an optional `url`; the renderer labels one entry as `Instructor` and

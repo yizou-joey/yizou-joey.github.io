@@ -1,6 +1,7 @@
 // Inspired by Sanyam's Lab (see README.md), adapted to a quiet reading list.
 // Neighboring placements protect the active paper; other content is a soft preference.
 import { canShowPublicationPreview, placePublicationPreview } from "./publication-preview-layout.js";
+import { INTENT_DELAY_MS, LEAVE_GRACE_MS } from "./preview-timing.js";
 
 /**
  * Enhance a static publication list once; call the returned disposer on unmount.
@@ -49,6 +50,7 @@ export function initializePublicationPreview(root = globalThis.document) {
   let layoutKey = "";
   let eligible = false;
   let navigating = false;
+  let exiting = false;
 
   const imageFor = (index) => {
     if (!images.has(index)) {
@@ -66,13 +68,16 @@ export function initializePublicationPreview(root = globalThis.document) {
 
   const decodeImage = (index) => {
     if (!decoded.has(index)) {
-      const ready = imageFor(index).decode().catch((error) => {
+      const state = { ready: false };
+      state.promise = imageFor(index).decode().then(() => {
+        state.ready = true;
+      }, (error) => {
         if (!disposed) decoded.delete(index);
         throw error;
       });
-      decoded.set(index, ready);
+      decoded.set(index, state);
     }
-    return decoded.get(index);
+    return decoded.get(index).promise;
   };
   const warmImages = () => {
     if (disposed || !eligible) return;
@@ -105,6 +110,10 @@ export function initializePublicationPreview(root = globalThis.document) {
   };
   const hide = (instant = false) => {
     if (disposed || navigating) return;
+    // An intent timer always owns a requested index. Keep an in-progress
+    // fade cancellable, but don't visit the list on every idle scroll.
+    if (requested < 0 && displayed < 0 && !leaveTimer && !exiting) return;
+    exiting = !instant && !reducedMotion.matches && (displayed >= 0 || exiting);
     clearTimeout(intentTimer);
     clearTimeout(leaveTimer);
     leaveTimer = undefined;
@@ -122,7 +131,7 @@ export function initializePublicationPreview(root = globalThis.document) {
     clearTimeout(intentTimer);
     generation += 1;
     requested = -1;
-    leaveTimer = setTimeout(() => hide(), 150);
+    leaveTimer = setTimeout(() => hide(), LEAVE_GRACE_MS);
   };
   const show = (index, fromKeyboard = false) => {
     if (document.documentElement.classList.contains("project-returned")) return;
@@ -143,14 +152,19 @@ export function initializePublicationPreview(root = globalThis.document) {
     };
     const reveal = async () => {
       if (disposed || ticket !== generation) return;
-      if (!findLocation(index)) { unavailable(); return; }
-      try { await decodeImage(index); } catch {
-        if (ticket === generation) hide();
-        return;
-      }
-      if (disposed || ticket !== generation || !eligible) return;
-      const next = findLocation(index);
+      let next = findLocation(index);
       if (!next) { unavailable(); return; }
+      if (!decoded.get(index)?.ready) {
+        try { await decodeImage(index); } catch {
+          if (ticket === generation) hide();
+          return;
+        }
+        // Only an asynchronous decode can outlive this layout or request.
+        if (disposed || ticket !== generation || !eligible) return;
+        next = findLocation(index);
+        if (!next) { unavailable(); return; }
+      }
+      exiting = false;
       keyboard = fromKeyboard;
       const instant = keyboard || reducedMotion.matches;
       preview.classList.toggle("is-instant", instant);
@@ -159,17 +173,17 @@ export function initializePublicationPreview(root = globalThis.document) {
       // during an interrupted exit keep their current opacity and crossfade.
       const opening = Number(style.opacity) === 0;
       preview.classList.toggle("is-preparing", opening);
-      const transform = `translate(${next.x}px, ${next.y}px)`;
+      const translate = `${next.x}px ${next.y}px`;
       if (instant || !location || location.x !== next.x || location.y !== next.y) {
-        // Retarget from the rendered transform so rapid reversals never restart
+        // Retarget from the rendered position so rapid reversals never restart
         // from an old endpoint. WAAPI avoids inline layout styles.
-        const current = style.transform;
+        const current = style.translate;
         const moving = location && preview.classList.contains("is-visible") && !instant;
         placement?.cancel();
         placement = preview.animate([
-          { transform: moving ? current : transform }, { transform },
+          { translate: moving ? current : translate }, { translate },
         ], {
-          duration: moving ? parseFloat(style.getPropertyValue("--publication-motion-duration")) : 0,
+          duration: moving ? Number(style.getPropertyValue("--publication-motion-ms")) : 0,
           easing: style.getPropertyValue("--publication-motion-ease").trim(),
           fill: "forwards",
         });
@@ -186,9 +200,14 @@ export function initializePublicationPreview(root = globalThis.document) {
       preview.classList.add("is-visible");
     };
     if (fromKeyboard || preview.classList.contains("is-visible")) reveal();
-    else intentTimer = setTimeout(reveal, 75);
+    else intentTimer = setTimeout(reveal, INTENT_DELAY_MS);
   };
 
+  listen(document, "entrypreview", () => hide(true));
+  listen(preview, "transitionend", (event) => {
+    if (event.target === preview && event.propertyName === "opacity"
+      && !preview.classList.contains("is-visible")) exiting = false;
+  });
   const groups = [...new Set(entries.map((entry) => entry.parentElement))];
   groups.forEach((group) => {
     listen(group, "pointerenter", () => {
@@ -196,6 +215,7 @@ export function initializePublicationPreview(root = globalThis.document) {
     }, { passive: true });
     listen(group, "focusin", warmImages);
     listen(group, "pointermove", (event) => {
+      if (document.documentElement.hasAttribute("data-entry-return")) return;
       if (document.documentElement.classList.contains("project-returned")) {
         if (!event.movementX && !event.movementY) return;
         document.documentElement.classList.remove("project-returned");
@@ -226,10 +246,10 @@ export function initializePublicationPreview(root = globalThis.document) {
     clearTimeout(intentTimer);
     clearTimeout(leaveTimer);
     generation += 1;
-    const currentTransform = getComputedStyle(preview).transform;
+    const currentPosition = getComputedStyle(preview).translate;
     placement?.cancel();
     placement = preview.animate([
-      { transform: alreadyVisible ? currentTransform : `translate(${point.x}px, ${point.y}px)` },
+      { translate: alreadyVisible ? currentPosition : `${point.x}px ${point.y}px` },
     ], { duration: 0, fill: "forwards" });
     frames.forEach((frame, key) => frame.classList.toggle("is-current", key === index));
     setSource(index, false);
@@ -276,11 +296,16 @@ export function initializePublicationPreview(root = globalThis.document) {
       keyboard = false;
     }
   });
-  const reset = () => { hide(true); location = null; keyboard = false; dismissed = -1; };
+  const reset = () => {
+    hide(true);
+    location = null;
+    keyboard = false;
+    requestKeyboard = false;
+    dismissed = -1;
+  };
   const header = document.querySelector(".site-header");
   const updateLayout = () => {
     if (disposed) return;
-    const size = preview.getBoundingClientRect();
     const entrySizes = entries.filter((entry, index) => sources[index])
       .map((entry) => {
         const rect = entry.getBoundingClientRect();
@@ -290,8 +315,9 @@ export function initializePublicationPreview(root = globalThis.document) {
       viewportWidth: document.documentElement.clientWidth,
       top: Math.max(12, (header?.getBoundingClientRect().bottom || 0) + 12),
       bottom: window.innerHeight - 12,
-      width: size.width,
-      height: size.height,
+      // Measure the resting box, not the scaled first frame.
+      width: preview.offsetWidth,
+      height: preview.offsetHeight,
     };
     const key = JSON.stringify([next, entrySizes]);
     if (key === layoutKey) return;

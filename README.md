@@ -14,7 +14,7 @@ files under `html/` are entry markers. Design, project and development-archive
 entries are grouped separately; see [HTML source entries](html/README.md).
 Public URLs remain unchanged. Page composition lives in `src/pages/`, the shared document in
 `src/components/site.tsx`, and the page registry in `build/react-pages.tsx`.
-Content stays in `contents/*.js`. Only news, publication previews, service
+Content stays in `contents/*.js`. News uses native HTML disclosure. Only publication and entry previews, service
 tooltips, and citation-copy islands hydrate; static sections need no runtime
 React. Theme and navigation bootstraps retain their early document timing.
 

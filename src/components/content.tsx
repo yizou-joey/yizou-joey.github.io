@@ -1,7 +1,7 @@
 import React from "react";
 import { normalizeInlineText, renderInlineMarkdown, renderNewsInline } from "@site/components/shared/render";
 import { formatIsoDateLabel } from "@site/components/shared/date";
-import { publicAssetPath } from "@site/components/shared/asset";
+import { EntryMedia, type EntryPhoto } from "@site/components/react";
 
 export interface NewsEntry {
   [key: string]: unknown;
@@ -10,6 +10,7 @@ export interface NewsEntry {
   mascot?: string;
   mascotAlt?: string;
   note?: string;
+  photos?: EntryPhoto[];
 }
 
 export function Bio({ paragraphs }: { paragraphs: string[] }) {
@@ -19,41 +20,41 @@ export function Bio({ paragraphs }: { paragraphs: string[] }) {
 }
 
 export function NewsItem({ entry = {} }: { entry: NewsEntry }) {
-  const displayDate = normalizeInlineText(entry.dateLabel) || formatIsoDateLabel(entry.date);
-  const match = normalizeInlineText(displayDate || "").match(/^(.*?)(,?)\s+(\d{4})$/);
-  const note = normalizeInlineText(entry.note || "");
-  return <li className="news-entry">
-    <article className="editorial-news-row">
-      <div className="editorial-date-column">
-        {match ? <div className="editorial-date-start editorial-news-date"><span>{normalizeInlineText(match[1])}{match[2] && <span className="editorial-news-date-separator">{match[2]}</span>}</span>{" "}<span>{match[3]}</span></div>
-          : <div className="editorial-date-start">{displayDate}</div>}
-      </div>
-      <div className="editorial-news-content">
-        <div className="news-copy" dangerouslySetInnerHTML={{ __html: renderNewsInline(entry) }} />
-        {note && <div className="news-note">{note}</div>}
-      </div>
-    </article>
-    {entry.mascot && <div className="news-mascot-column"><img className="news-mascot-sticker" src={publicAssetPath(entry.mascot)} alt={entry.mascotAlt || "Conference mascot"} loading="eager" decoding="async" width="80" height="80" /></div>}
+  const month = entry.date?.slice(0, 7);
+  const displayDate = normalizeInlineText(entry.dateLabel) || formatIsoDateLabel(month);
+  const note = normalizeInlineText(entry.note);
+  return <li className="news-entry editorial-news-row">
+    <time className="editorial-date-start" dateTime={month}>{displayDate}</time>
+    <div className="editorial-news-content">
+      <div className="news-copy" dangerouslySetInnerHTML={{ __html: renderNewsInline(entry) }} />
+    </div>
+    <EntryMedia label={displayDate} sticker={entry.mascot} alt={entry.mascotAlt} note={note} photos={entry.photos} />
   </li>;
 }
 
-// The Island supplies the existing section; this fragment adds no layout wrapper.
-export function NewsPanel({ items, instanceId }: { items: NewsEntry[]; instanceId: string }) {
+const RECENT_NEWS_COUNT = 3;
+
+export function NewsSection({ items, instanceId }: { items: NewsEntry[]; instanceId: string }) {
+  if (!items.length) return null;
   const headingId = `${instanceId}-heading`;
-  const listId = `${instanceId}-list`;
-  return <>
-    <div id={instanceId} className="section-heading-row"><h2 id={headingId} className="type-title-section" data-news-heading="">Recent News</h2></div>
-    <div className="news-scroll-shell" data-news-scroll-shell="">
-      <div className="news-scroll-region" data-news-scroll-region="">
-        <ul id={listId} className="news-bullet-list" data-news-list="" data-content-rendered="static">{items.map((entry, index) => <NewsItem key={index} entry={entry} />)}</ul>
+  const older = items.slice(RECENT_NEWS_COUNT);
+  return <section id={`recent-${instanceId}`} className="page-section page-gutter" aria-labelledby={headingId}>
+    <div className="section-rail-l1 section-stack section-stack--center">
+      <div id={instanceId} className="section-heading-row"><h2 id={headingId} className="type-title-section">Recent News</h2></div>
+      <div className="section-rail-l2">
+        <ul id={`${instanceId}-list`} className="news-list" data-content-rendered="static">
+          {items.slice(0, RECENT_NEWS_COUNT).map((entry, index) => <NewsItem key={index} entry={entry} />)}
+        </ul>
+        {older.length > 0 && <details className="news-history">
+          <summary className="inline-link type-body-sm">
+            <span>Show Older News <span aria-hidden="true">↓</span></span>
+            <span>Show Less <span aria-hidden="true">↑</span></span>
+          </summary>
+          <ul className="news-list">{older.map((entry, index) => <NewsItem key={index} entry={entry} />)}</ul>
+        </details>}
       </div>
-      <button className="news-scroll-control" type="button" aria-controls={listId} aria-label="Show older news" hidden data-news-scroll-control="">
-        <svg className="news-scroll-chevrons" viewBox="0 0 24 24" aria-hidden="true">
-          <polyline points="7 3 12 8 17 3" /><polyline points="7 9 12 14 17 9" /><polyline points="7 15 12 20 17 15" />
-        </svg>
-      </button>
     </div>
-  </>;
+  </section>;
 }
 
 interface TeachingEntry {

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { designPages } from "../contents/design-navigation.js";
+import news from "../contents/news.js";
 import publications from "../contents/publications.js";
 
 // Build/serve separately. Override BASE_URL to check a remote dev or preview origin.
@@ -55,8 +56,6 @@ async function checkStructure(page, javaScriptEnabled) {
   assert.equal(await page.locator("main").count(), 1, "exactly one main landmark");
   assert((await page.locator("main").innerText()).trim().length > 40, "useful static main text");
   assert.equal(await page.locator("[data-theme-toggle]").count(), 1, "one theme control");
-  assert.equal(await page.locator("[data-news-scroll-control]").count(),
-    await page.locator("[data-news-scroll-shell]").count(), "one news control per panel");
   assert.equal(await page.locator(".project-citation-copy").count(),
     await page.locator(".project-citation").count(), "one copy control per citation");
   const overflow = await page.evaluate(() => ({
@@ -65,8 +64,11 @@ async function checkStructure(page, javaScriptEnabled) {
     viewport: document.documentElement.clientWidth,
   }));
   assert(Math.max(overflow.document, overflow.body) <= overflow.viewport + 1, `horizontal overflow: ${JSON.stringify(overflow)}`);
-  const badImages = await page.locator("img").evaluateAll((images) => images.filter((image) =>
-    !(Number(image.getAttribute("width")) > 0 && Number(image.getAttribute("height")) > 0))
+  const badImages = await page.locator("img").evaluateAll((images) => images.filter((image) => {
+    // Moving between sections warms the existing fixed-size publication overlay.
+    if (image.closest(".publication-preview-frame")) return !image.offsetWidth || !image.offsetHeight;
+    return !(Number(image.getAttribute("width")) > 0 && Number(image.getAttribute("height")) > 0);
+  })
     .map((image) => image.getAttribute("src")));
   assert.deepEqual(badImages, [], "content images reserve dimensions");
   for (const island of await page.locator('[data-island="publications"]').all()) {
@@ -117,19 +119,332 @@ async function checkCitation(page) {
   }
 }
 
-async function checkMobileNews(page) {
-  const control = page.locator("[data-news-scroll-control]");
-  if (!await control.count()) return;
-  await page.waitForFunction(() => document.querySelector("[data-news-scroll-control]").hasAttribute("aria-expanded"));
-  if (!await control.isVisible()) return; // Short datasets need no disclosure.
-  const hidden = await page.locator(".news-entry[hidden]").count();
-  assert(hidden > 0, "mobile news initially collapsed");
-  await control.click();
-  await page.waitForFunction(() => document.querySelector("[data-news-scroll-control]").getAttribute("aria-expanded") === "true");
-  assert.equal(await page.locator(".news-entry[hidden]").count(), 0, "expand reveals all news");
-  await control.click();
-  await page.waitForFunction(() => document.querySelector("[data-news-scroll-control]").getAttribute("aria-expanded") === "false");
-  assert.equal(await page.locator(".news-entry[hidden]").count(), hidden, "collapse restores visible subset");
+async function checkPendingFocus(page, row) {
+  // Hold only this image's decode, even with a warm HTTP cache. Move focus
+  // without scrolling so a scroll handler cannot accidentally pass this test.
+  await page.keyboard.press("Tab");
+  const pending = await row.evaluateHandle((el) => {
+    const image = el.querySelector(".entry-preview img");
+    const decode = image.decode.bind(image);
+    const gate = {};
+    image.decode = () => {
+      delete image.decode;
+      gate.ready = new Promise((resolve) => { gate.release = resolve; }).then(decode);
+      return gate.ready;
+    };
+    el.querySelector(".entry-trigger").focus({ preventScroll: true });
+    return gate;
+  });
+  await page.waitForFunction((gate) => !!gate.release, pending);
+  const stale = await row.evaluate(async (el, gate) => {
+    document.querySelector(".site-theme-toggle").focus({ preventScroll: true });
+    gate.release();
+    await gate.ready;
+    await new Promise(requestAnimationFrame);
+    return !!el.querySelector(".entry-preview.is-visible");
+  }, pending);
+  await pending.dispose();
+  assert(!stale, "A late decode cannot revive a preview after keyboard focus leaves");
+}
+
+async function checkPreviewEdges(page, route) {
+  const original = page.viewportSize();
+  const dialog = page.locator("dialog.entry-viewer[open]");
+  const dismiss = async () => {
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "detached" });
+  };
+  try {
+    if (route === "/") {
+      const row = page.locator(".news-entry:visible:has(.entry-sticker)").last();
+      if (!await row.count()) return;
+      await page.setViewportSize({ width: 390, height: 844 });
+      for (const top of [350, 700]) {
+        await row.evaluate(async (el, top) => {
+          window.scrollBy({ top: el.getBoundingClientRect().top - top, behavior: "instant" });
+          await new Promise(requestAnimationFrame);
+        }, top);
+        await row.locator("time").tap({ position: { x: 6, y: 7 } });
+        const image = row.locator(".entry-preview.is-visible img").first();
+        await image.waitFor();
+        assert(await page.locator("#selected-projects h2").evaluate((heading) => {
+          const r = heading.getBoundingClientRect();
+          return !document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest(".entry-preview");
+        }), "The next heading is not a thumbnail hit target");
+        await image.tap();
+        await dialog.waitFor();
+        await dismiss();
+      }
+    } else if (route === "/design-components.html") {
+      const row = page.locator("#gallery-preview .news-entry");
+      await page.setViewportSize({ width: 568, height: 320 });
+      await row.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+      await row.locator("time").tap({ position: { x: 6, y: 7 } });
+      await row.locator(".entry-preview.is-visible img").first().tap();
+      await dialog.locator(".memory-print").first().tap();
+      assert((await dialog.evaluate((el) => el.querySelector(".memory-close").getBoundingClientRect().top
+        - el.querySelector(".news-note").getBoundingClientRect().bottom)) >= 10, "Landscape note clears Close");
+      await page.keyboard.press("Escape");
+      await page.locator('dialog[open][data-view="gallery"]').waitFor();
+      await dismiss();
+      // Simulate a decode failure without swallowing genuine HTTP errors.
+      await row.locator(".entry-preview img").nth(1).evaluate((img) => {
+        img.src = "data:image/png;base64,AAAA";
+      });
+      await row.locator("time").tap({ position: { x: 6, y: 7 } });
+      await row.locator(".entry-preview.is-visible img").first().tap();
+      await dialog.waitFor();
+      assert.equal(await dialog.locator(".memory-print").count(), 2, "Failed images cannot open blank prints");
+      await dismiss();
+    }
+  } finally {
+    await page.setViewportSize(original);
+  }
+}
+
+async function checkEntryPreviews(page, route, touch) {
+  if (!await page.locator('[data-island="entryPreviews"]').count()) return;
+  await page.locator("html[data-entry-previews]").waitFor();
+  const center = (loc) => loc.evaluate(async (el) => {
+    el.scrollIntoView({ block: "center", behavior: "instant" });
+    await new Promise(requestAnimationFrame);
+  });
+  const dialog = page.locator("dialog.entry-viewer[open]");
+  const focusRings = (row) => row.locator(".entry-trigger, .entry-preview").evaluateAll((nodes) =>
+    nodes.filter((node) => getComputedStyle(node).outlineStyle !== "none").map((node) => node.tagName));
+  const activate = (loc) => touch ? loc.tap() : loc.click();
+  const openThumbnail = async (row) => {
+    const date = row.locator(".editorial-date-start");
+    // On narrow Services rows the date element spans the entire rail.
+    // Target the date text, not the empty center of that block.
+    if (touch) await date.tap({ position: { x: 6, y: 8 } });
+    else await date.click();
+    assert.equal(await dialog.count(), 0, "Date cannot open the viewer");
+    const peek = row.locator(".entry-preview.is-visible");
+    await peek.waitFor();
+    const copy = row.locator(".news-copy, .editorial-item-title").first();
+    const start = { position: { x: 4, y: 5 } };
+    if (touch) await copy.tap(start);
+    else await copy.click(start);
+    assert.equal(await dialog.count(), 0, "Copy cannot open the viewer");
+    await activate(peek.locator("img").first());
+    await dialog.waitFor();
+  };
+  const close = async () => {
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "detached" });
+  };
+  if (route === "/" && !touch && !await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches)) {
+    const rows = page.locator(".news-entry:visible:has(.entry-preview)");
+    if (await rows.count() >= 2) {
+      const first = rows.first();
+      const second = rows.nth(1);
+      await center(first);
+      await checkPendingFocus(page, first);
+      await first.locator("time").hover();
+      const outgoing = first.locator(".entry-preview");
+      await outgoing.waitFor();
+      await outgoing.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+      const exit = await outgoing.evaluateHandle((el) => {
+        const state = { fading: false };
+        el.addEventListener("transitionrun", function watch(event) {
+          if (event.target !== el || event.propertyName !== "opacity") return;
+          state.fading = true;
+          el.removeEventListener("transitionrun", watch);
+        });
+        return state;
+      });
+      await second.locator("time").hover();
+      await second.locator(".entry-preview.is-visible").waitFor();
+      assert((await exit.jsonValue()).fading, "Previous news thumbnail fades rather than disappearing");
+      await exit.dispose();
+      assert.equal(await outgoing.evaluate((el) => getComputedStyle(el).opacity), "0", "News thumbnails do not overlap");
+      const incoming = second.locator(".entry-preview");
+      await incoming.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+      await first.locator("time").hover();
+      await second.locator(".entry-preview:not(.is-visible)").waitFor({ state: "attached" });
+      await second.locator("time").hover();
+      await page.waitForTimeout(450);
+      assert.equal(await rows.locator(".entry-preview.is-visible").count(), 1);
+        assert(await incoming.isVisible(), "Reversal keeps only the final News target");
+        await page.mouse.move(4, 4);
+        const original = page.viewportSize();
+        await openThumbnail(first);
+        await page.setViewportSize({ width: 640, height: 900 });
+        await page.evaluate(() => new Promise(requestAnimationFrame));
+        await close();
+        const landing = await outgoing.boundingBox();
+        assert(landing && landing.x >= 0 && landing.x + landing.width <= 640,
+          "Closing after a resize uses a visible landing in the new layout");
+        await page.setViewportSize(original);
+    }
+  }
+  if (route === "/" || route === "/design-links.html") {
+    for (const row of await page.locator(".news-entry:visible:has(.entry-preview), .editorial-service-row:has(.entry-preview)").all()) {
+      await center(row);
+      const date = row.locator(".editorial-date-start");
+      const preview = row.locator(".entry-preview");
+      if (!touch) {
+        const before = await row.boundingBox();
+        const farX = before.x + before.width - 12;
+        const midY = before.y + before.height / 2;
+        await page.mouse.move(farX, midY);
+        await page.waitForTimeout(140);
+        assert.equal(await row.locator(".entry-preview.is-visible").count(), 0, "Trailing space cannot start a preview");
+        const end = await row.evaluate((el) => {
+          const range = document.createRange();
+          return Math.max(...[...el.querySelectorAll(".news-copy,.editorial-item-title,.service-event a,.editorial-inst-sub")].map((node) => {
+            range.selectNodeContents(node);
+            return range.getBoundingClientRect().right;
+          }));
+        });
+        await page.mouse.move(end + 26, midY);
+        await page.waitForTimeout(110);
+        assert.equal(await row.locator(".entry-preview.is-visible").count(), 0, "Beyond the 24px buffer");
+        await page.mouse.move(end + 22, midY);
+        await row.locator(".entry-preview.is-visible").waitFor();
+        const service = await row.evaluate((el) => el.matches(".editorial-service-row"));
+        await page.mouse.move(farX, midY);
+        await page.waitForTimeout(240);
+        assert.equal(await row.locator(".entry-preview.is-visible").count(), 1, "Full row retains a visible preview");
+        const thumb = await preview.boundingBox();
+        if (!service) {
+          const rule = await page.locator("#recent-news .section-heading-row").boundingBox();
+          assert(thumb.y >= rule.y + rule.height, "News preview stays below the section divider");
+          assert(thumb.y + thumb.height < before.y || thumb.x >= end + 11,
+            "Desktop News preview stays above or just beside its own text");
+        }
+        assert.equal(await row.locator(".news-note:visible").count(), 0, "Only the image appears on hover");
+        const link = row.locator(".news-venue-link, .service-event a").first();
+        if (await link.count()) {
+          const origin = await preview.evaluate((el) => [el.offsetLeft, el.offsetTop]);
+          await date.hover();
+          if (!service) {
+            const venue = await link.boundingBox();
+            assert(thumb.x >= end ? thumb.x - end <= 25
+              : Math.abs(thumb.x + thumb.width / 2 - venue.x - venue.width / 2) <= thumb.width,
+              "Collision avoidance stays local to the news venue");
+          }
+          await link.hover();
+          const tip = row.locator(".service-event-tooltip");
+          if (await tip.count()) {
+            await row.locator(".service-event-tooltip.is-open").waitFor();
+            const venue = await link.boundingBox();
+            assert(thumb.x - end >= 11 && thumb.x - end <= 25, "Sticker hugs the service text");
+            assert(thumb.y + thumb.height < venue.y + venue.height, "Keep the connector clear");
+            await tip.hover();
+          }
+          assert.equal(await row.locator(".entry-preview.is-visible").count(), 1, "Links keep the thumbnail");
+          assert.deepEqual(await preview.evaluate((el) => [el.offsetLeft, el.offsetTop]), origin);
+        }
+        assert.deepEqual(await row.boundingBox(), before, "Hover leaves text in place");
+      }
+      await openThumbnail(row);
+      if (await row.locator(".news-note").count()) {
+        assert(await dialog.locator(".news-note").isVisible());
+        if (await dialog.locator("figcaption").count()) {
+          assert(await dialog.locator("figure > figcaption:last-child .news-note").isVisible());
+        }
+      }
+      if (route === "/" && !touch && await row.locator(".news-note").count() &&
+          !await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches)) {
+        // Close over a project, then drift a few pixels without intentionally switching.
+        const project = await page.locator(".editorial-publication-item").first().boundingBox();
+        const x = project.x + 12;
+        const y = project.y + 12;
+        await page.mouse.move(x, y);
+        await page.keyboard.press("Shift");
+        await page.keyboard.press("Escape");
+        await page.waitForFunction(() => !document.querySelector("dialog.entry-viewer[open]"));
+        assert(await row.locator(".entry-trigger:focus").count(), "Escape restores the source focus");
+        assert.deepEqual(await focusRings(row), [], "Pointer activation followed by Escape leaves no selection box");
+        await page.mouse.move(x + 3, y + 2);
+        await page.waitForTimeout(750);
+        assert.equal(await preview.evaluate((el) => getComputedStyle(el).opacity), "1", "Sticker still settled after minor drift");
+        assert.equal(await page.locator(".publication-preview.is-visible").count(), 0);
+        await preview.waitFor({ state: "hidden", timeout: 1000 });
+        assert.deepEqual(await focusRings(row), [], "No row outline after the thumbnail fades");
+      } else {
+        await close();
+      }
+    }
+  } else if (route === "/design-components.html") {
+    for (const id of ["photo-preview", "gallery-preview"]) {
+      const row = page.locator(`#${id} .news-entry`);
+      await center(row);
+      if (!touch) {
+        if (id === "gallery-preview") {
+          await page.keyboard.press("Tab");
+          await center(row);
+          await row.locator(".entry-trigger").evaluate((el) => el.focus({ preventScroll: true }));
+          await row.locator(".entry-preview.is-visible").waitFor();
+          assert.deepEqual(await focusRings(row), ["SPAN"], "Keyboard focus outlines only the thumbnail");
+          assert.equal(await row.locator(".entry-preview").evaluate((el) => el.getAnimations({ subtree: true }).length),
+            0, "Keyboard focus shows the final fan immediately, including inner images");
+          await page.keyboard.press("Escape");
+          await page.mouse.move(4, 4);
+          await row.locator(".entry-preview").waitFor({ state: "hidden" });
+        }
+        const target = row.locator(".news-copy a, .news-copy strong").last();
+        await target.hover();
+        const thumb = row.locator(".entry-preview.is-visible");
+        await thumb.waitFor();
+        const box = await thumb.boundingBox();
+        const anchor = await target.boundingBox();
+        assert(box.y + box.height < (await row.boundingBox()).y, "Photos float above the row");
+        assert(Math.abs(box.x + box.width / 2 - anchor.x - anchor.width / 2) <= 25, "Photos stay anchored to the final phrase");
+      }
+      const scrollY = await page.evaluate(() => window.scrollY);
+      const url = page.url();
+      await openThumbnail(row);
+      if (id === "gallery-preview") {
+        await page.locator('.entry-viewer[data-view="gallery"][open]').waitFor();
+        assert.equal(await dialog.locator(".memory-print").count(), 3);
+        await activate(dialog.locator(".memory-print").first());
+      }
+      await page.locator('.entry-viewer[data-view="focus"][open]').waitFor();
+      if (id === "gallery-preview") {
+        assert(await dialog.locator("figure > figcaption:last-child .news-note").isVisible());
+      }
+      assert.equal(page.url(), url);
+      assert.match(await dialog.evaluate((el) => getComputedStyle(el, "::backdrop").backdropFilter), /blur/);
+      if (id === "gallery-preview") {
+        await activate(dialog.locator(".memory-close"));
+        await page.locator('.entry-viewer[data-view="gallery"][open]').waitFor();
+        assert(!await row.locator(".entry-preview").isVisible(), "Back to gallery stays in the viewer");
+      }
+      // Close away from the row so hover cannot mask a missing handoff.
+      await activate(dialog.locator(".memory-close"));
+      await dialog.waitFor({ state: "detached" });
+      assert.deepEqual(await focusRings(row), [], "Closing by pointer restores focus without a ring");
+      const preview = row.locator(".entry-preview");
+      if (!await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches)) {
+        assert(await preview.isVisible(), "The returning image lands on its original thumbnail");
+        await preview.waitFor({ state: "hidden", timeout: 1500 });
+      } else {
+        assert(!await preview.isVisible(), "Reduced motion skips the handoff");
+      }
+      assert(await row.locator(".entry-trigger:focus").count());
+      assert(Math.abs((await page.evaluate(() => window.scrollY)) - scrollY) <= 2, "Scroll retained");
+    }
+  }
+}
+
+
+async function checkNews(page) {
+  const rows = page.locator("#recent-news .news-entry");
+  const count = news.length;
+  assert.equal(await rows.count(), count, "every news item is present in the document");
+  const visible = page.locator("#recent-news .news-entry:visible");
+  const control = page.locator("#recent-news summary");
+  assert.equal(await visible.count(), Math.min(3, count));
+  assert.equal(await control.count(), Number(count > 3));
+  if (count > 3) {
+    await control.click();
+    assert.equal(await visible.count(), count);
+    await control.click();
+    assert.equal(await visible.count(), 3);
+  }
 }
 
 try {
@@ -175,8 +490,12 @@ try {
           await settle(page, javaScriptEnabled);
           if (javaScriptEnabled) {
             await checkCitation(page);
-            if (options.isMobile) await checkMobileNews(page);
+            await checkEntryPreviews(page, route, options.hasTouch);
+            if (name === "mobile-light-reduced" && (route === "/" || route === "/design-components.html")) {
+              await checkPreviewEdges(page, route);
+            }
           }
+          if (route === "/") await checkNews(page);
           await settle(page, javaScriptEnabled);
           await checkStructure(page, javaScriptEnabled);
           assert.deepEqual(failures, [], "browser errors / failed first-party resources");

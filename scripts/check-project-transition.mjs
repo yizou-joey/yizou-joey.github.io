@@ -28,7 +28,7 @@ function page(url, { reduced = false, native = true, titleVisible = true } = {})
   const root = { dataset: {},
     classList: { add: (...values) => values.forEach((v) => classes.add(v)),
       remove: (...values) => values.forEach((v) => classes.delete(v)), contains: (v) => classes.has(v) },
-    animate: () => { const animation = { cancel() {} }; animations.push(animation); return animation; } };
+    animate: (_, { duration }) => { const animation = { duration, cancel() {} }; animations.push(animation); return animation; } };
   const isHome = url === home;
   const browser = { innerHeight: 800, innerWidth: 1200, scrollY: 250,
     navigation: { activation: { from: { url: isHome ? project : home } } },
@@ -45,7 +45,7 @@ function page(url, { reduced = false, native = true, titleVisible = true } = {})
         ? (isHome ? [{ href: project, closest: () => title }] : [])
         : (attributes.size ? [title] : []) },
     matchMedia: () => ({ matches: reduced }),
-    getComputedStyle: () => ({ opacity: "1", fontSize: "20px", getPropertyValue: (name) => name.includes("duration") ? "250ms" : "ease" }),
+    getComputedStyle: () => ({ opacity: "1", fontSize: "20px", getPropertyValue: (name) => name === "--publication-motion-ms" ? "250" : "ease" }),
   });
   return { events, classes, root, browser, history, animations, attributes };
 }
@@ -72,6 +72,7 @@ for (let visit = 0; visit < 2; visit += 1) {
   assert.equal(incoming.skipped, false);
   assert(h.classes.has("project-return-arriving"));
   assert(h.attributes.has("data-project-return-target"));
+  assert.deepEqual(h.animations.slice(-2).map((a) => a.duration), [250, 250], "Both title snapshots use milliseconds");
   assert.equal(h.browser.scrollY, 250, "History owns scroll restoration");
   assert.equal(h.history.scrollRestoration, "auto");
   await finish(outgoing); await finish(incoming);

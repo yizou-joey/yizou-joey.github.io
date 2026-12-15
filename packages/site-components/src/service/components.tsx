@@ -4,7 +4,7 @@ import { hasInlineLink, InlineMarkdown, InlineTokens, parseInlineTokens } from "
 import { getVenueConfig } from "../shared/venue.js";
 import { normalizeInlineText } from "../shared/text.js";
 import { initializeServiceTooltip } from "./behavior.js";
-import { publicAssetPath } from "../shared/asset.js";
+import { EntryMedia } from "../shared/entry-media";
 
 export interface ServiceEntry {
   [key: string]: unknown;
@@ -39,7 +39,7 @@ export function ServiceRow({ entry = {}, index = 0, instanceId }: { entry: Servi
         {entry.location && <div className="editorial-inst-sub"><InlineMarkdown value={entry.location} /></div>}
       </div>}
     </div>
-    {entry.logo && <div className="editorial-media-column service-mascot-column"><img className="service-mascot-sticker" src={publicAssetPath(entry.logo)} alt={entry.logoAlt || "Conference mascot"} loading="eager" decoding="async" width="80" height="80" /></div>}
+    <EntryMedia label={`${date} ${entry.role || fullName}`} sticker={entry.logo} alt={entry.logoAlt} deferSticker />
   </div>;
 }
 /** Rows-only export for legacy callers that already provide the service-list rail. */
@@ -50,5 +50,21 @@ export function ServiceRows({ items = [], instanceId }: { items?: ServiceEntry[]
 export function ServiceList({ items = [], instanceId, id, className = "service-list" }: { items?: ServiceEntry[]; instanceId: string; id?: string; className?: string }) {
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => initializeServiceTooltip({ root: root.current }), [items, instanceId]);
+  useEffect(() => {
+    const list = root.current;
+    if (!list || !window.IntersectionObserver) return;
+    // Start warming just before each service enters view, after hydration.
+    const observer = new IntersectionObserver((entries) => {
+      for (const { target, isIntersecting } of entries) {
+        if (!isIntersecting) continue;
+        observer.unobserve(target);
+        if (target instanceof HTMLImageElement && target.dataset.previewSrc && !target.src) {
+          target.src = target.dataset.previewSrc;
+        }
+      }
+    }, { rootMargin: "160px 0px" });
+    list.querySelectorAll("img[data-preview-src]").forEach(img => observer.observe(img));
+    return () => observer.disconnect();
+  }, [items]);
   return <div id={id} className={className} ref={root}><ServiceRows items={items} instanceId={instanceId} /></div>;
 }

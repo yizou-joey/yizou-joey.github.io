@@ -8,6 +8,13 @@
 
 `npm run optimize:images` 复用 `tools/sticker/js/core.js` 的默认配方（ink、4px 白边、80px 原图画布、4×），生成四张无损 WebP 到 `public/files/generated/logos/`。VR 水獭和字标使用工具内的透明原图，ISMAR 使用公鸡标志；MMSys 使用现有透明原图，并保留中性灰 `recolor: 90`。不再压缩历史烘焙贴纸作为正式素材，也不在网页运行生成算法。
 
+## Sources and credits
+
+News 与 Services 的悬浮小图和原页查看交互受 [Danny Williams 的 About 页面](https://dannyjpwilliams.com/about/) 启发。
+
+- ISMAR 2026 的公鸡取自[官方静态图](https://www.ieeeismar.net/assets/2026/img/static.png)。[视觉识别说明](https://www.ieeeismar.net/2026/visual-identity/)将其描述为源自 Puglia 陶瓷的传统图案，象征好运与新生。悬浮和完整查看都使用静态贴纸，无需加载官网动画。
+- [IEEE VR 2026 的说明](https://ieeevr.org/2026/attend/On-siteServices/)介绍了水獭吉祥物与当地生态恢复的联系。图注先写会议、年份和素材类型，再补充名字或图案，个人手记另列。
+
 ## Entry previews
 
 首页 News 与 Services 静止时只排文字。从日期到文字末端外 24px 可触发小图，右侧远处留白不触发。出现后整行可保持预览，移入链接或小图时不跟随指针。News 在会议名、奖项或正文末尾上方浮出，允许 ±24px 的初始偏移。Services 贴纸靠近角色和会议名的右上角，偏移不超过 ±8px，避开分隔线和下划线。Services 会议全名同时沿下划线向右展开。只有点击贴纸或照片小图才打开原页半透明浮层，日期、正文、留白和小图下方的悬停间隙不触发全屏。触屏先轻点日期或正文显示小图，再轻点小图打开；行内链接直接跳转。仅有手记时，点悬浮的 Note 查看。单图直接打开，多图先散开再聚焦，底部关闭键始终为 44px 圆形，使用居中的 SVG 叉号。返回图库时按钮保持原位，退出浮层时等比缩小并淡出。从小图打开时，贴纸飞回原位并对齐原始尺寸与倾角。落稳后小图停留 900ms，忽略关闭位置周围 8px 内的指针微动，再按与 Selected Projects 共用的 200ms 节奏渐隐。指针仍在条目内时保留小图。完整规则见 [DESIGN.md](../DESIGN.md)，字段见 [内容规范](content-schema.md)。

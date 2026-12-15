@@ -9,6 +9,7 @@ export interface NewsEntry {
   dateLabel?: string;
   mascot?: string;
   mascotAlt?: string;
+  mascotCaption?: string;
   note?: string;
   photos?: EntryPhoto[];
 }
@@ -28,7 +29,8 @@ export function NewsItem({ entry = {} }: { entry: NewsEntry }) {
     <div className="editorial-news-content">
       <div className="news-copy" dangerouslySetInnerHTML={{ __html: renderNewsInline(entry) }} />
     </div>
-    <EntryMedia label={displayDate} sticker={entry.mascot} alt={entry.mascotAlt} note={note} photos={entry.photos} />
+    <EntryMedia label={displayDate} sticker={entry.mascot} alt={entry.mascotAlt}
+      caption={entry.mascotCaption} note={note} photos={entry.photos} />
   </li>;
 }
 

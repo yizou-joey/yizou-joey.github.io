@@ -9,10 +9,11 @@ export interface EntryPhoto {
 }
 
 /** Static supplement. The focus target is a sibling, never a wrapper around links. */
-export function EntryMedia({ label, sticker, alt, note, photos, deferSticker }: {
+export function EntryMedia({ label, sticker, alt, caption, note, photos, deferSticker }: {
   label: string;
   sticker?: string;
   alt?: string;
+  caption?: string;
   note?: string;
   photos?: EntryPhoto[];
   deferSticker?: boolean;
@@ -34,7 +35,7 @@ export function EntryMedia({ label, sticker, alt, note, photos, deferSticker }: 
   const images: EntryPhoto[] = hasPhotos
     ? validPhotos
     : stickerSrc
-      ? [{ src: stickerSrc, alt: stickerAlt }]
+      ? [{ src: stickerSrc, alt: stickerAlt, caption: caption?.trim() || undefined }]
       : [];
 
   if (!images.length && !cleanNote) return null;

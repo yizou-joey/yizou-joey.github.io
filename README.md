@@ -32,4 +32,5 @@ workflow, service lifecycle, SSH fallback, and whole-page verification standard.
 ## Special thanks
 
 - Publication previews are inspired by [Sanyam's Lab](https://sanyam.sh/lab), particularly its quiet text list and shared, on-demand preview window.
+- Hover previews and in-place image viewing in Recent News and Services are inspired by [Danny Williams’ About page](https://dannyjpwilliams.com/about/).
 - Visitor analytics powered by [GoatCounter](https://www.goatcounter.com/).

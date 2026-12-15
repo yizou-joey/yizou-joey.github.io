@@ -36,6 +36,12 @@ Optional fields determine the preview automatically:
 - `mascot` and `mascotAlt`: transparent sticker path and description. Services
   use `logo` and `logoAlt`. Preserve `eventFullName` and `eventEdition` for
   the conference link’s expanding underline.
+- `mascotCaption` (News) and `logoCaption` (Services): optional plain-text
+  sticker captions in the viewer, falling back to the image description.
+  Use `Conference Year Type · Detail`, omitting the separator when there is
+  no detail. For example, `ISMAR 2026 Logo · Rooster` or `MMSys 2026 Logo`.
+  Leave locations in the entry and personal reflections in `note`. Keep
+  `mascotAlt` and `logoAlt` descriptive; they also label the native link.
 - `photos`: array of `{ src, alt, caption?, thumbnail? }` with public-relative sources.
   Entries with a blank source or alt are skipped. Valid photos replace the
   sticker. The first three form the small fan; all appear in the gallery.

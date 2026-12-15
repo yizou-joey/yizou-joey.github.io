@@ -19,6 +19,7 @@ export interface ServiceEntry {
   role?: string;
   logo?: string;
   logoAlt?: string;
+  logoCaption?: string;
 }
 export function ServiceRow({ entry = {}, index = 0, instanceId }: { entry: ServiceEntry; index?: number; instanceId: string }) {
   const venue = getVenueConfig(entry.venueKey);
@@ -39,7 +40,8 @@ export function ServiceRow({ entry = {}, index = 0, instanceId }: { entry: Servi
         {entry.location && <div className="editorial-inst-sub"><InlineMarkdown value={entry.location} /></div>}
       </div>}
     </div>
-    <EntryMedia label={`${date} ${entry.role || fullName}`} sticker={entry.logo} alt={entry.logoAlt} deferSticker />
+    <EntryMedia label={`${date} ${entry.role || fullName}`} sticker={entry.logo} alt={entry.logoAlt}
+      caption={entry.logoCaption} deferSticker />
   </div>;
 }
 /** Rows-only export for legacy callers that already provide the service-list rail. */

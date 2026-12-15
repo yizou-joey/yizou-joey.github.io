@@ -9,6 +9,7 @@ export default [
     venueKey: "ismar",
     logo: "files/generated/logos/ismar-2026-logo-sticker.webp",
     logoAlt: "ISMAR 2026 rooster logo",
+    logoCaption: "ISMAR 2026 Logo · Rooster",
   },
   {
     date: "2026-04",
@@ -19,6 +20,7 @@ export default [
     location: "Hong Kong SAR",
     logo: "files/generated/logos/mmsys-2026-logo-sticker.webp",
     logoAlt: "MMSys 2026 logo",
+    logoCaption: "MMSys 2026 Logo",
     logoLink: "https://2026.acmmmsys.org/",
   },
 ];

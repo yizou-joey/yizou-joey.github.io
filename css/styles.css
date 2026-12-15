@@ -3365,13 +3365,29 @@ html.navigation-progress::before {
 .project-citation { margin-top: var(--space-48); }
 .project-citation-frame { margin-top: var(--space-16); border: 1px solid var(--color-border-warm); background: var(--color-line); }
 .project-citation-code { margin: 0; padding: var(--space-16); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--color-ink); font: 0.875rem/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; }
-.project-citation-copy { float: right; display: grid; place-items: center; width: 40px; height: 40px; margin: 4px 4px 0 var(--space-8); padding: 0; cursor: pointer; border: 0; border-radius: 4px; background: transparent; color: var(--color-muted); }
-.project-citation-copy svg { width: 18px; height: 18px; stroke-width: 1.5; }
-@media (hover: hover) and (pointer: fine) { .project-citation-copy:hover { color: var(--color-ink); background: var(--color-border-warm); } }
-.project-citation-copy[hidden] { display: none; }
-.project-citation-check-icon, .project-citation-copy[data-copied] .project-citation-copy-icon { display: none; }
-.project-citation-copy[data-copied] .project-citation-check-icon { display: block; }
-.project-citation-copy:focus-visible { outline: 2px solid var(--color-apple-blue); outline-offset: -2px; }
+.inline-tool-button {
+  --tool-size: 24px;
+  display: inline-flex;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--tool-size);
+  block-size: var(--tool-size);
+  padding: 4px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-muted);
+  cursor: pointer;
+}
+.inline-tool-button:disabled { opacity: 0.5; cursor: default; }
+@media (hover: hover) and (pointer: fine) {
+  .inline-tool-button:enabled:hover { color: var(--color-ink); background: var(--color-border-warm); }
+}
+.inline-tool-button:focus-visible { outline: 2px solid var(--color-apple-blue); outline-offset: -2px; }
+@media (any-pointer: coarse) { .inline-tool-button { --tool-size: 44px; } }
+.inline-tool-button[hidden] { display: none; }
+.project-citation-copy { float: inline-end; margin: 4px 4px 0 var(--space-8); }
 .project-citation-status { color: var(--color-muted); font-size: 0.875rem; line-height: 1.25; }
 .project-citation-status:not([data-failed]) { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .project-citation-temporary { position: fixed; inset: 0 auto auto 0; opacity: 0; pointer-events: none; }

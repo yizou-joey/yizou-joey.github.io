@@ -73,7 +73,12 @@ export default function DesignComponentsPage() {
             </ul>
             <p className="design-rule">Select a print to bring it into focus. The same 44px circle stays in place. Press it once to return to the gallery and again to return to the row.</p>
           </div>
-          <div className="design-example"><p className="design-eyebrow">PROJECT CITATION</p><p className="design-intro">A live BibTeX citation from DodgeUI, rendered with the same markup and copy control as the project page. Long lines wrap visually; copying preserves the original text.</p><Island id="design-citation" name="citation" props={{ bibtex: citationEntry.citation.bibtex, headingLevel: "h3", instanceId: "project-citation" }}><Citation bibtex={citationEntry.citation.bibtex} headingLevel="h3" instanceId="project-citation" /></Island><p className="design-rule">A warm border and quiet surface frame the citation. The icon confirms a successful copy; a visible message reports failure. Without JavaScript, the citation remains selectable.</p></div>
+        </section>
+        <section className="design-section" id="icon-buttons" aria-labelledby="icon-buttons-title">
+          <h2 id="icon-buttons-title" className="type-title-section">Icon buttons</h2>
+          <p className="design-intro">A quiet, square control for a single action. The citation below uses the same copy button as the project pages: select it to copy the original BibTeX and see the icon confirm success.</p>
+          <p className="design-rule">Center a 16px Lucide icon in a 24px square with 4px on every side. The default surface is transparent and borderless. Hover fills the 8px rounded surface without moving the icon; keyboard focus outlines it. Touch targets grow to 44px. Give each action an accessible name.</p>
+          <div className="design-example"><p className="design-eyebrow">PROJECT CITATION</p><Island id="design-citation" name="citation" props={{ bibtex: citationEntry.citation.bibtex, headingLevel: "h3", instanceId: "project-citation" }}><Citation bibtex={citationEntry.citation.bibtex} headingLevel="h3" instanceId="project-citation" /></Island><p className="design-rule">The code frame places its copy button at the upper right with a 4px inset; placement belongs to the frame, not the button. Long lines wrap visually without changing copied text. A visible message reports failure. Without JavaScript, the citation remains selectable.</p></div>
         </section>
       </div>
     </main>

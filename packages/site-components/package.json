@@ -8,6 +8,7 @@
     "react-dom": "^19.0.0"
   },
   "exports": {
+    "./tool-icon": "./src/tool-icon.tsx",
     "./react": "./src/react.ts",
     "./citation/react": "./src/citation/components.tsx",
     "./publication/react": "./src/publication/components.tsx",

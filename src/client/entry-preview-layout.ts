@@ -37,6 +37,8 @@ function measureContext(area: EntryArea, peek: HTMLElement) {
   const gap = px("--peek-gap");
   const photo = peek.classList.contains("entry-preview--photo");
   const normal = photo ? { w: px("--peek-width"), h: px("--peek-height") }
+    : peek.querySelector(".entry-sticker") && !peek.classList.contains("entry-preview--note")
+    ? { w: px("--sticker-size"), h: px("--sticker-size") }
     : { w: peek.offsetWidth, h: peek.offsetHeight };
   const compact = photo ? { w: px("--compact-width"), h: px("--compact-height") } : null;
   const header = document.querySelector(".site-header")?.getBoundingClientRect().bottom ?? 0;
@@ -68,6 +70,9 @@ function measureNeighbors({ row, bounds, normal, gap }: Context) {
   const scope = row.closest("section, .design-interaction") ?? row.parentElement ?? document.body;
   const rects: DOMRect[] = [];
   const reach = normal.h + gap + 4;
+  // The next section's heading can be closer than the bottom of a thumbnail.
+  const next = scope.nextElementSibling?.querySelector(".section-heading-row h2");
+  if (next) rects.push(next.getBoundingClientRect());
   for (const el of scope.querySelectorAll(TEXT_SELECTOR)) {
     if (row.contains(el) || el.closest("details:not([open]) > :not(summary)")) continue;
     range.selectNodeContents(el);
@@ -112,18 +117,32 @@ function resolvePosition(
   }
 }
 
-export function placePreview(area: EntryArea, peek: HTMLElement, bias: number): boolean {
+export function placePreview(area: EntryArea, peek: HTMLElement, bias: number, explicit = false): boolean {
   const c = measureContext(area, peek);
-  if (!c) return false;
+  if (!c || c.bounds.bottom <= c.top || c.bounds.top >= c.bottom) return false;
   let neighbors;
   for (const size of [c.normal, c.compact]) {
     if (!size || !size.w || !size.h || size.w > c.maxX - c.minX || size.h > c.bottom - c.top) continue;
     const point = besideRole(c, size, bias) ?? resolvePosition(c, neighbors ??= measureNeighbors(c), size, bias);
     if (!point) continue;
+    peek.classList.remove("is-local");
     peek.classList.toggle("is-compact", size === c.compact);
     peek.style.setProperty("--peek-x", `${point.x - c.bounds.left}px`);
     peek.style.setProperty("--peek-y", `${point.y - c.bounds.top}px`);
     peek.style.setProperty("--peek-bridge", point.bridge);
+    return true;
+  }
+  // A tap must leave a usable target even when both sides are occupied.
+  if (explicit) {
+    const date = area.row.querySelector(".editorial-date-start")?.getBoundingClientRect();
+    const size = 48;
+    if (!date) return false;
+    const x = Math.max(c.minX, Math.min(date.left, c.maxX - size));
+    const y = Math.max(c.top, Math.min(date.top + (date.height - size) / 2, c.bottom - size));
+    peek.classList.add("is-local");
+    peek.classList.remove("is-compact");
+    peek.style.setProperty("--peek-x", `${x - c.bounds.left}px`);
+    peek.style.setProperty("--peek-y", `${y - c.bounds.top}px`);
     return true;
   }
   return false;

@@ -147,6 +147,61 @@ async function checkPendingFocus(page, row) {
   assert(!stale, "A late decode cannot revive a preview after keyboard focus leaves");
 }
 
+async function checkPreviewEdges(page, route) {
+  const original = page.viewportSize();
+  const dialog = page.locator("dialog.entry-viewer[open]");
+  const dismiss = async () => {
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "detached" });
+  };
+  try {
+    if (route === "/") {
+      const row = page.locator(".news-entry:visible:has(.entry-sticker)").last();
+      if (!await row.count()) return;
+      await page.setViewportSize({ width: 390, height: 844 });
+      for (const top of [350, 700]) {
+        await row.evaluate(async (el, top) => {
+          window.scrollBy({ top: el.getBoundingClientRect().top - top, behavior: "instant" });
+          await new Promise(requestAnimationFrame);
+        }, top);
+        await row.locator("time").tap({ position: { x: 6, y: 7 } });
+        const image = row.locator(".entry-preview.is-visible img").first();
+        await image.waitFor();
+        assert(await page.locator("#selected-projects h2").evaluate((heading) => {
+          const r = heading.getBoundingClientRect();
+          return !document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest(".entry-preview");
+        }), "The next heading is not a thumbnail hit target");
+        await image.tap();
+        await dialog.waitFor();
+        await dismiss();
+      }
+    } else if (route === "/design-components.html") {
+      const row = page.locator("#gallery-preview .news-entry");
+      await page.setViewportSize({ width: 568, height: 320 });
+      await row.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+      await row.locator("time").tap({ position: { x: 6, y: 7 } });
+      await row.locator(".entry-preview.is-visible img").first().tap();
+      await dialog.locator(".memory-print").first().tap();
+      assert((await dialog.evaluate((el) => el.querySelector(".memory-close").getBoundingClientRect().top
+        - el.querySelector(".news-note").getBoundingClientRect().bottom)) >= 10, "Landscape note clears Close");
+      await page.keyboard.press("Escape");
+      await page.locator('dialog[open][data-view="gallery"]').waitFor();
+      await dismiss();
+      // Simulate a decode failure without swallowing genuine HTTP errors.
+      await row.locator(".entry-preview img").nth(1).evaluate((img) => {
+        img.src = "data:image/png;base64,AAAA";
+      });
+      await row.locator("time").tap({ position: { x: 6, y: 7 } });
+      await row.locator(".entry-preview.is-visible img").first().tap();
+      await dialog.waitFor();
+      assert.equal(await dialog.locator(".memory-print").count(), 2, "Failed images cannot open blank prints");
+      await dismiss();
+    }
+  } finally {
+    await page.setViewportSize(original);
+  }
+}
+
 async function checkEntryPreviews(page, route, touch) {
   if (!await page.locator('[data-island="entryPreviews"]').count()) return;
   await page.locator("html[data-entry-previews]").waitFor();
@@ -283,6 +338,7 @@ async function checkEntryPreviews(page, route, touch) {
         const x = project.x + 12;
         const y = project.y + 12;
         await page.mouse.move(x, y);
+        await page.keyboard.press("Shift");
         await page.keyboard.press("Escape");
         await page.waitForFunction(() => !document.querySelector("dialog.entry-viewer[open]"));
         assert(await row.locator(".entry-trigger:focus").count(), "Escape restores the source focus");
@@ -420,6 +476,9 @@ try {
           if (javaScriptEnabled) {
             await checkCitation(page);
             await checkEntryPreviews(page, route, options.hasTouch);
+            if (name === "mobile-light-reduced" && (route === "/" || route === "/design-components.html")) {
+              await checkPreviewEdges(page, route);
+            }
           }
           if (route === "/") await checkNews(page);
           await settle(page, javaScriptEnabled);

@@ -1,3 +1,5 @@
+import { measureEntry, placePreview } from "./entry-preview-layout";
+
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   cls = "",
@@ -63,7 +65,7 @@ function cancelAnims(target: Element): void {
 }
 
 export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLElement) => void): {
-  open(row: HTMLElement, pointer?: boolean): void;
+  open(row: HTMLElement, pointer: boolean, bias: number): void;
   isOpen: () => boolean;
 } {
   const grid = el("div", "entry-gallery-grid");
@@ -90,6 +92,8 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
   let activePrint: HTMLButtonElement | null = null;
   let trigger: HTMLElement | null = null;
   let originRow: HTMLElement | null = null;
+  let originBias = 0;
+  let layoutChanged = false;
   let closing = false;
   let note = "";
   const flight = { duration: 0, easing: "cubic-bezier(0.22, 1, 0.36, 1)" };
@@ -134,6 +138,35 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
     trigger = null;
     target?.focus({ preventScroll: true });
   };
+
+  // Images from the template load only after opening. Never leave a failed
+  // print selectable or a blank focused image in the dialog.
+  dialog.addEventListener("error", (event) => {
+    const img = event.target;
+    if (!(img instanceof HTMLImageElement) || !dialog.open || closing) return;
+    const print = img.closest(".memory-print");
+    if (print) {
+      if (print === activePrint) {
+        activePrint = null;
+        gallery.inert = false;
+        closeBtn.setAttribute("aria-label", "Close viewer");
+        focus.replaceChildren();
+        dialog.dataset.view = "gallery";
+      }
+      print.remove();
+      if (activePrint || grid.childElementCount > 1) return;
+      const remaining = grid.querySelector("img");
+      grid.replaceChildren();
+      dialog.dataset.view = "focus";
+      closeBtn.focus({ preventScroll: true });
+      if (remaining) {
+        renderFocus(remaining);
+        return;
+      }
+    }
+    renderFocus();
+    if (!note) focus.append(el("figcaption", "", el("span", "", "Image unavailable")));
+  }, { capture: true, signal });
 
   const returnToGallery = async (print: HTMLButtonElement) => {
     const image = focus.querySelector("img");
@@ -184,7 +217,11 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
 
   const returnToEntry = async () => {
     dialog.classList.add("is-closing");
-    const row = originRow;
+    let row = originRow;
+    if (row && layoutChanged) {
+      const preview = row.querySelector<HTMLElement>(".entry-preview");
+      if (!preview || !placePreview(measureEntry(row), preview, originBias, true)) row = null;
+    }
     const peek = row?.querySelector<HTMLElement>(".entry-preview");
     if (!reduced()) {
       const sticker = peek?.querySelector<HTMLImageElement>("img.entry-sticker:not([hidden])");
@@ -206,9 +243,12 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
     return activePrint ? returnToGallery(activePrint) : returnToEntry();
   };
 
+  const invalidateOrigin = () => { if (dialog.open) layoutChanged = true; };
+  window.addEventListener("resize", invalidateOrigin, { signal });
+  document.fonts.addEventListener("loadingdone", invalidateOrigin, { signal });
   dialog.addEventListener("pointerdown", () => dialog.setAttribute("data-pointer", ""), { signal });
   dialog.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape") dialog.removeAttribute("data-pointer");
+    if (["Tab", "Enter", " "].includes(event.key)) dialog.removeAttribute("data-pointer");
   }, { signal });
   closeBtn.addEventListener("click", () => void stepOut(), { signal });
   dialog.addEventListener("cancel", (e) => {
@@ -238,19 +278,21 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
     dialog.remove();
   }, { once: true });
 
-  const open = (row: HTMLElement, pointer = false): void => {
+  const open = (row: HTMLElement, pointer: boolean, bias: number): void => {
     if (signal.aborted || dialog.open || closing) return;
     flight.duration = Number(getComputedStyle(dialog).getPropertyValue("--entry-flight-ms"));
     dialog.toggleAttribute("data-pointer", pointer);
     const imgs = [
-      ...row.querySelectorAll<HTMLImageElement>(".entry-preview img"),
+      ...row.querySelectorAll<HTMLImageElement>(".entry-preview img:not([hidden])"),
       ...Array.from(row.querySelector<HTMLTemplateElement>("template.entry-media")?.content.querySelectorAll<HTMLImageElement>("img") ?? []),
-    ];
+    ].filter((img) => !img.isConnected || !img.complete || img.naturalWidth > 0);
     note = row.querySelector(".news-note")?.textContent?.trim() || "";
     if (!imgs.length && !note) return;
 
     const originRect = row.querySelector<HTMLImageElement>(".entry-preview.is-visible img:not([hidden])")?.getBoundingClientRect() ?? null;
     originRow = originRect ? row : null;
+    originBias = bias;
+    layoutChanged = false;
     trigger = row.querySelector<HTMLElement>(".entry-trigger");
     trigger?.focus({ preventScroll: true });
 

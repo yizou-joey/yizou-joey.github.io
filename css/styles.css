@@ -1872,7 +1872,7 @@ html[data-entry-previews] .entry-trigger:focus-visible:not([data-pointer-return]
 }
 
 /* Keep the gap traversable when moving slowly from the row to its preview. */
-.entry-preview.is-visible:not(.entry-preview--note)::before {
+.entry-preview.is-visible:not(.entry-preview--note, .is-local)::before {
   content: "";
   position: absolute;
   inset-inline: 0;
@@ -1892,8 +1892,9 @@ html[data-entry-previews] .entry-trigger:focus-visible:not([data-pointer-return]
 }
 
 .entry-preview:not(.entry-preview--photo, .entry-preview--note) {
-  width: 68px;
-  height: 68px;
+  --sticker-size: 68px;
+  width: var(--sticker-size);
+  height: var(--sticker-size);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1999,6 +2000,20 @@ html[data-entry-previews] .entry-trigger:focus-visible:not([data-pointer-return]
   transform: translate(16px, 3px) rotate(14deg);
 }
 
+/* Last-resort touch target in the narrow date rail, without moving the copy. */
+.entry-trigger .entry-preview.is-local {
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  background: var(--color-page-bg);
+}
+.entry-trigger .entry-preview.is-local img {
+  width: 100%;
+  height: 100%;
+  transform: none;
+}
+.entry-preview.is-local img:not([hidden]) ~ img { display: none; }
+
 /* === Component: entry viewer === */
 html:has(dialog.entry-viewer[open]) { overflow: hidden; scrollbar-gutter: stable; }
 .entry-viewer {
@@ -2059,6 +2074,7 @@ html:has(dialog.entry-viewer[open]) { overflow: hidden; scrollbar-gutter: stable
   z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 12px; overflow-wrap: anywhere;
 }
 .entry-focus-media {
+  min-height: 0;
   display: block; width: auto; height: auto; max-width: min(90vw, 860px); max-height: 64dvh;
   object-fit: contain; border-radius: clamp(12px, 4vmin, 32px);
 }
@@ -2066,7 +2082,10 @@ html:has(dialog.entry-viewer[open]) { overflow: hidden; scrollbar-gutter: stable
   width: min(46vmin, 320px); background: transparent; border-radius: 0;
   box-shadow: none; filter: var(--sticker-shadow-base);
 }
-.entry-focus figcaption { display: flex; flex-direction: column; align-items: center; gap: inherit; margin: 0; }
+.entry-focus figcaption {
+  display: flex; flex-direction: column; align-items: center; gap: inherit; margin: 0;
+  flex: none; max-height: 40dvh; overflow-y: auto;
+}
 .entry-focus figcaption > span { max-width: 52ch; text-align: center; font-family: var(--font-sans); font-size: 0.875rem; line-height: 1.45; color: var(--color-muted); }
 .entry-focus .news-note { margin: 0; max-width: 42ch; text-align: center; color: var(--color-ink); max-height: 24dvh; overflow-y: auto; }
 .entry-focus > .news-note:only-child { font-size: 1.125rem; max-height: 72dvh; }

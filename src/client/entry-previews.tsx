@@ -47,6 +47,7 @@ function initialize() {
   document.documentElement.setAttribute("data-entry-previews", "");
 
   let active: HTMLElement | null = null;
+  let activeBias = 0;
   let newsExit: { row: HTMLElement; fade: Animation } | null = null;
   let pending: PreviewRequest | null = null;
   let dismissed: HTMLElement | null = null;
@@ -126,7 +127,8 @@ function initialize() {
     const images = Array.from(peek.querySelectorAll("img"));
     const ready = await Promise.all(images.map(decodeImage));
     if (!current()) return;
-    if (images.length && !ready.some(Boolean)) {
+    const failed = images.length > 0 && !ready.some(Boolean);
+    if (failed && !row.querySelector(".news-note")) {
       hide(true);
       return;
     }
@@ -143,9 +145,16 @@ function initialize() {
       const hidden = !ready[i];
       if (img.hidden !== hidden) img.hidden = hidden;
     });
-    if (!placePreview(area, peek, bias)) return;
+    if (images.length && failed !== peek.classList.contains("entry-preview--note")) {
+      peek.classList.toggle("entry-preview--note", failed);
+      if (!peek.querySelector(".entry-sticker")) peek.classList.toggle("entry-preview--photo", !failed);
+      if (failed) peek.append("Note");
+      else peek.lastChild?.remove();
+    }
+    if (!placePreview(area, peek, bias, source !== "pointer")) return;
     document.dispatchEvent(new Event("entrypreview"));
     active = row;
+    activeBias = bias;
     peek.classList.toggle("is-instant", !newsHover && row.matches(":focus-within"));
     peek.classList.add("is-visible");
   }
@@ -197,7 +206,7 @@ function initialize() {
     cancelFocus();
     if (active !== row) retireActive(true);
     dismissed = row;
-    viewer.open(row, pointer);
+    viewer.open(row, pointer, activeBias);
     hide(true);
   }
 

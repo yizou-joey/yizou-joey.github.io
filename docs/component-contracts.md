@@ -87,6 +87,11 @@ An intentional wrapper must not duplicate a component's own rail.
   the row controller, which owns hover retention and the cancellable fade.
   During the return hold, `data-entry-return` suppresses incidental pointer
   motion for both row and publication previews until deliberate movement.
+  If a resize or font load invalidates a landing, recompute it once on close;
+  fade out without scrolling if its row has left the viewport. Navigation keys,
+  not modifiers or Escape, switch a pointer-opened viewer to keyboard focus.
+  Omit failed prints, show one surviving image directly and retain notes when
+  no image remains. Short viewports reserve space for the fixed close button.
   The `entrypreview` event cancels an outstanding publication preview.
 - Services: the island container encloses `ServiceList`, which supplies exactly
   one `.service-list` rail. Do not put the same class on both. Service inline

@@ -44,7 +44,7 @@ function measureContext(area: EntryArea, peek: HTMLElement) {
     : sticker && !service ? { w: px("--compact-sticker"), h: px("--compact-sticker") } : null;
   const header = document.querySelector(".site-header")?.getBoundingClientRect().bottom ?? 0;
   return {
-    ...area, bounds, gap, normal, compact, sticker,
+    ...area, bounds, gap, normal, compact,
     top: Math.max(0, header) + gap,
     bottom: window.innerHeight - gap,
     minX: Math.max(bounds.left, gap),
@@ -57,7 +57,7 @@ type Context = NonNullable<ReturnType<typeof measureContext>>;
 
 // Services usually fit beside the title. Only collect line boxes for the
 // above/below search, once for both sizes and never on a pointermove loop.
-function measureNeighbors({ row, bounds, normal, gap, service, sticker }: Context) {
+function measureNeighbors({ row, bounds, normal, gap }: Context) {
   const cue = row.querySelector(".news-venue-link") ?? row.querySelector(".news-award-token") ??
     row.querySelector(".news-copy a:last-of-type, .news-copy strong:last-child, .service-event a");
   const range = document.createRange();
@@ -76,16 +76,38 @@ function measureNeighbors({ row, bounds, normal, gap, service, sticker }: Contex
   const next = scope.nextElementSibling?.querySelector(".section-heading-row");
   if (heading) rects.push(heading.getBoundingClientRect());
   if (next) rects.push(next.getBoundingClientRect());
-  for (const el of scope.querySelectorAll(TEXT_SELECTOR)) {
-    if (row.contains(el) || el.closest("details:not([open]) > :not(summary)")) continue;
+  const collect = (el: Element) => {
     range.selectNodeContents(el);
     for (const r of range.getClientRects()) {
       if (r.width > 0.5 && r.height > 0.5 && r.bottom > bounds.top - reach && r.top < bounds.bottom + reach) {
         rects.push(r);
       }
     }
+  };
+  const inList = row.parentElement?.matches(".news-list") && !row.closest(".design-example");
+  if (inList) {
+    // News is a vertical list. Stop at the first out-of-reach sibling, even
+    // with a long open history. The disclosure separates the two lists.
+    for (const direction of ["previousElementSibling", "nextElementSibling"] as const) {
+      for (let item = row[direction]; item; item = item[direction]) {
+        const box = item.getBoundingClientRect();
+        if (box.bottom <= bounds.top - reach || box.top >= bounds.bottom + reach) break;
+        item.querySelectorAll(".news-copy, .editorial-date-start").forEach(collect);
+      }
+    }
+    const summary = scope.querySelector(".news-history summary");
+    if (summary) {
+      const box = summary.getBoundingClientRect();
+      rects.push(new DOMRect(bounds.left, box.top, bounds.width, box.height));
+    }
+  } else {
+    for (const el of scope.querySelectorAll(TEXT_SELECTOR)) {
+      if (row.contains(el)) continue;
+      const box = el.getBoundingClientRect();
+      if (box.bottom > bounds.top - reach && box.top < bounds.bottom + reach) collect(el);
+    }
   }
-  const copy = !service && sticker && row.querySelector(".news-copy");
+  const copy = inList && row.querySelector(".news-copy");
   let tail: DOMRect | undefined;
   if (copy) {
     range.selectNodeContents(copy);
@@ -128,7 +150,7 @@ function resolvePosition(
   const base = clamp(anchor - w / 2);
   const target = clamp(base + bias * (c.service ? 8 : 24));
   const above = bounds.top - gap - h;
-  if (!c.service && c.sticker && rects.some(r => r.bottom > above && r.top < bounds.top)) {
+  if (neighbors.tail && rects.some(r => r.bottom > above && r.top < bounds.top)) {
     const side = besideNews(c, neighbors, size, bias);
     if (side) return side;
   }
@@ -164,7 +186,7 @@ export function placePreview(area: EntryArea, peek: HTMLElement, bias: number, e
   }
   // Use spare space in a wide date rail first. On tight touch layouts
   // temporarily replace the date, never a link in the copy.
-  if (explicit || (!area.service && c.sticker)) {
+  if (explicit || !area.service) {
     const label = area.row.querySelector(".editorial-date-start");
     const size = 48;
     if (!label) return false;

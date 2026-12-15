@@ -17,6 +17,22 @@ function copyImg(src: HTMLImageElement, cls = ""): HTMLImageElement {
   img.removeAttribute("width");
   img.removeAttribute("height");
   img.loading = "eager";
+  if (!img.src && src.dataset.previewSrc) img.src = src.dataset.previewSrc;
+  const full = src.dataset.fullSrc;
+  if (full && src.naturalWidth) {
+    // Keep the thumbnail in the flight until the original is ready. Failed
+    // upgrades leave the usable image intact, and detached views stay inert.
+    const original = new Image();
+    original.src = full;
+    original.decode().then(() => {
+      if (!img.isConnected) return;
+      img.src = original.src;
+      delete img.dataset.fullSrc;
+    }, () => {});
+  } else if (full) {
+    img.src = full;
+    delete img.dataset.fullSrc;
+  }
   img.className = cls;
   if (src.classList.contains("entry-sticker")) img.classList.add("entry-sticker");
   return img;
@@ -283,9 +299,10 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
     flight.duration = Number(getComputedStyle(dialog).getPropertyValue("--entry-flight-ms"));
     dialog.toggleAttribute("data-pointer", pointer);
     const imgs = [
-      ...row.querySelectorAll<HTMLImageElement>(".entry-preview img:not([hidden])"),
+      ...row.querySelectorAll<HTMLImageElement>(".entry-preview img"),
       ...Array.from(row.querySelector<HTMLTemplateElement>("template.entry-media")?.content.querySelectorAll<HTMLImageElement>("img") ?? []),
-    ].filter((img) => !img.isConnected || !img.complete || img.naturalWidth > 0);
+    ].filter((img) => img.dataset.fullSrc || !img.isConnected ||
+      (!img.hidden && (!img.src || !img.complete || img.naturalWidth > 0)));
     note = row.querySelector(".news-note")?.textContent?.trim() || "";
     if (!imgs.length && !note) return;
 

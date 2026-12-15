@@ -50,6 +50,7 @@ export function initializePublicationPreview(root = globalThis.document) {
   let layoutKey = "";
   let eligible = false;
   let navigating = false;
+  let exiting = false;
 
   const imageFor = (index) => {
     if (!images.has(index)) {
@@ -67,13 +68,16 @@ export function initializePublicationPreview(root = globalThis.document) {
 
   const decodeImage = (index) => {
     if (!decoded.has(index)) {
-      const ready = imageFor(index).decode().catch((error) => {
+      const state = { ready: false };
+      state.promise = imageFor(index).decode().then(() => {
+        state.ready = true;
+      }, (error) => {
         if (!disposed) decoded.delete(index);
         throw error;
       });
-      decoded.set(index, ready);
+      decoded.set(index, state);
     }
-    return decoded.get(index);
+    return decoded.get(index).promise;
   };
   const warmImages = () => {
     if (disposed || !eligible) return;
@@ -106,6 +110,10 @@ export function initializePublicationPreview(root = globalThis.document) {
   };
   const hide = (instant = false) => {
     if (disposed || navigating) return;
+    // An intent timer always owns a requested index. Keep an in-progress
+    // fade cancellable, but don't visit the list on every idle scroll.
+    if (requested < 0 && displayed < 0 && !leaveTimer && !exiting) return;
+    exiting = !instant && !reducedMotion.matches && (displayed >= 0 || exiting);
     clearTimeout(intentTimer);
     clearTimeout(leaveTimer);
     leaveTimer = undefined;
@@ -144,14 +152,19 @@ export function initializePublicationPreview(root = globalThis.document) {
     };
     const reveal = async () => {
       if (disposed || ticket !== generation) return;
-      if (!findLocation(index)) { unavailable(); return; }
-      try { await decodeImage(index); } catch {
-        if (ticket === generation) hide();
-        return;
-      }
-      if (disposed || ticket !== generation || !eligible) return;
-      const next = findLocation(index);
+      let next = findLocation(index);
       if (!next) { unavailable(); return; }
+      if (!decoded.get(index)?.ready) {
+        try { await decodeImage(index); } catch {
+          if (ticket === generation) hide();
+          return;
+        }
+        // Only an asynchronous decode can outlive this layout or request.
+        if (disposed || ticket !== generation || !eligible) return;
+        next = findLocation(index);
+        if (!next) { unavailable(); return; }
+      }
+      exiting = false;
       keyboard = fromKeyboard;
       const instant = keyboard || reducedMotion.matches;
       preview.classList.toggle("is-instant", instant);
@@ -190,8 +203,10 @@ export function initializePublicationPreview(root = globalThis.document) {
     else intentTimer = setTimeout(reveal, INTENT_DELAY_MS);
   };
 
-  listen(document, "entrypreview", () => {
-    if (requested >= 0 || displayed >= 0 || !preview.classList.contains("is-instant")) hide(true);
+  listen(document, "entrypreview", () => hide(true));
+  listen(preview, "transitionend", (event) => {
+    if (event.target === preview && event.propertyName === "opacity"
+      && !preview.classList.contains("is-visible")) exiting = false;
   });
   const groups = [...new Set(entries.map((entry) => entry.parentElement))];
   groups.forEach((group) => {
@@ -281,7 +296,13 @@ export function initializePublicationPreview(root = globalThis.document) {
       keyboard = false;
     }
   });
-  const reset = () => { hide(true); location = null; keyboard = false; dismissed = -1; };
+  const reset = () => {
+    hide(true);
+    location = null;
+    keyboard = false;
+    requestKeyboard = false;
+    dismissed = -1;
+  };
   const header = document.querySelector(".site-header");
   const updateLayout = () => {
     if (disposed) return;

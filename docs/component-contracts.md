@@ -56,7 +56,9 @@ An intentional wrapper must not duplicate a component's own rail.
 - Publications: `#publications-list` contains a static `PublicationList`; an
   adjacent hidden island mounts its controller using the list's `rootId`.
   Preserve selection props, row selectors, preview templates, and the native
-  navigation transfer contract.
+  navigation transfer contract. Measure placement once for a decoded project
+  image; recheck after an asynchronous decode. Idle scroll resets invalidate
+  placement without toggling every entry's classes.
 - Entry previews: mount one hidden `entryPreviews` island with empty props on
   home, Components and Links. `src/client/entry-previews.tsx` delegates to rows
   including newly disclosed history, with no per-row hydration in News. Never
@@ -67,7 +69,8 @@ An intentional wrapper must not duplicate a component's own rail.
   text-only supplement) accepts pointer activation. A tap on the date or copy
   reveals the thumbnail; inline links always keep native navigation.
   `entry-preview-layout.ts` measures rendered text and resolves both photo sizes
-  against one set of obstacles. CSS owns resting sizes and the hover bridge gap.
+  against one set of obstacles. Walk only reachable News siblings, stopping
+  at the history disclosure. CSS owns resting sizes and the hover bridge gap.
   Pointer intent and leave delays come from `js/preview-timing.js`. CSS tokens
   shared with Web Animations use unitless milliseconds (`--entry-flight-ms`,
   `--publication-motion-ms`); CSS adds the unit to avoid minifier conversions.
@@ -78,7 +81,12 @@ An intentional wrapper must not duplicate a component's own rail.
   an invalidated request permission to change the DOM.
   The service controller alone owns the full-name connector. `entry-viewer.ts`
   reads up to three thumbnails, any additional images from `template.entry-media`
-  and the optional note. A caption and its note share the final `figcaption`;
+  and the optional note. Optional `thumbnail` sources keep the originals out
+  of the initial request set. A failed original can reuse a working thumbnail.
+  News uses native lazy loading, including inside closed history. After hydration
+  Services warms deferred logos within 160px of the viewport; direct activation
+  also resolves the source without waiting for the observer.
+  A caption and its note share the final `figcaption`;
   an identical caption replaces duplicate alt text only on the focused copy.
   One native dialog keeps the same circular button
   throughout. Its accessible name changes from `Close viewer` to `Back to gallery`

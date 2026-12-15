@@ -36,10 +36,12 @@ Optional fields determine the preview automatically:
 - `mascot` and `mascotAlt`: transparent sticker path and description. Services
   use `logo` and `logoAlt`. Preserve `eventFullName` and `eventEdition` for
   the conference link’s expanding underline.
-- `photos`: array of `{ src, alt, caption? }` with public-relative sources.
+- `photos`: array of `{ src, alt, caption?, thumbnail? }` with public-relative sources.
   Entries with a blank source or alt are skipped. Valid photos replace the
   sticker. The first three form the small fan; all appear in the gallery.
-  One image opens directly. Captions are plain text.
+  One image opens directly. Captions are plain text. For large photos, supply
+  a smaller `thumbnail` for the fan. The viewer and native fallback link use
+  `src`; without a thumbnail the same image is reused at both sizes.
 
 No mode flag or separate page is needed. A bare entry has no viewer. See the
 single and multiple image examples in `src/pages/design/design-components.tsx`.

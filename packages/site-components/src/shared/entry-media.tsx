@@ -3,21 +3,24 @@ import { publicAssetPath } from "./asset.js";
 
 export interface EntryPhoto {
   src: string;
+  thumbnail?: string;
   alt: string;
   caption?: string;
 }
 
 /** Static supplement. The focus target is a sibling, never a wrapper around links. */
-export function EntryMedia({ label, sticker, alt, note, photos }: {
+export function EntryMedia({ label, sticker, alt, note, photos, deferSticker }: {
   label: string;
   sticker?: string;
   alt?: string;
   note?: string;
   photos?: EntryPhoto[];
+  deferSticker?: boolean;
 }) {
   const validPhotos: EntryPhoto[] = (Array.isArray(photos) ? photos : [])
     .map((item) => ({
       src: publicAssetPath(item?.src?.trim()),
+      thumbnail: publicAssetPath(item?.thumbnail?.trim()) || undefined,
       alt: item?.alt?.trim() || "",
       caption: item?.caption?.trim() || undefined,
     }))
@@ -56,7 +59,9 @@ export function EntryMedia({ label, sticker, alt, note, photos }: {
           {previewImages.map((item, index) => (
             <img
               key={index}
-              src={item.src}
+              src={deferSticker && !hasPhotos ? undefined : item.thumbnail || item.src}
+              data-preview-src={deferSticker && !hasPhotos ? item.src : undefined}
+              data-full-src={item.thumbnail ? item.src : undefined}
               alt={item.alt}
               className={hasPhotos ? undefined : "entry-sticker"}
               data-caption={item.caption}

@@ -23,6 +23,11 @@ const news = ["first", "second"].map((name) => ({
   items: Array.from({ length: 5 }, (_, index) => ({
     date: `2026-11-0${5 - index}`, text: `${name} panel news item ${index + 1}.`,
     note: index === 3 ? `${name} personal note` : undefined,
+    photos: index === 4 ? [{
+      src: `files/generated/about-profile-400.jpg?original=${name}`,
+      thumbnail: `files/generated/about-profile-400.jpg?thumb=${name}`,
+      alt: `${name} photo`,
+    }] : undefined,
   })),
 }));
 const island = (name, props, child, attributes = {}) =>
@@ -160,6 +165,9 @@ try {
   }
 
   const panel = (index) => page.locator(`#recent-${news[index].instanceId}`);
+  const requested = (query) => page.evaluate((query) =>
+    performance.getEntriesByType("resource").some((entry) => entry.name.includes(query)), query);
+  assert(!await requested("?thumb="), "Closed history does not fetch thumbnails");
   const visibleItems = (index) => panel(index).locator(".news-entry:visible").count();
   const control = (index) => panel(index).locator("summary");
   assert.equal(await visibleItems(0), 3);
@@ -174,6 +182,17 @@ try {
   const viewer = page.locator("dialog.entry-viewer[open]");
   await viewer.waitFor();
   assert.match(await viewer.innerText(), /first personal note/);
+  await page.keyboard.press("Escape");
+  await viewer.waitFor({ state: "detached" });
+  const photo = panel(0).locator(".news-entry").last();
+  await photo.locator(".entry-trigger").focus();
+  await photo.locator(".entry-preview.is-visible img").waitFor();
+  assert(await requested("?thumb=first") && !await requested("?original="),
+    "Revealing a history photo fetches only its thumbnail");
+  await page.keyboard.press("Enter");
+  await viewer.waitFor();
+  await page.waitForFunction(() => document.querySelector("dialog[open] img")?.currentSrc.includes("?original=first"));
+  assert(!await requested("?thumb=second"), "The other history stays cold");
   await page.keyboard.press("Escape");
   await viewer.waitFor({ state: "detached" });
   await page.setViewportSize({ width: 390, height: 844 });

@@ -193,13 +193,15 @@ const photoNews = renderNewsItemHtml({
   date: "2026-11", text: "A photo", mascot: "files/fallback.webp", note: "Thank you!",
   photos: [
     { src: "files/missing-alt.jpg", alt: " " },
-    { src: "files/photo.jpg", alt: "At the venue", caption: "One & two" },
+    { src: "files/photo.jpg", thumbnail: "files/small.jpg", alt: "At the venue", caption: "One & two" },
     { src: "files/second.jpg", alt: "Second" },
     { src: "files/third.jpg", alt: "Third" },
     { src: "files/later.jpg", alt: "Later" },
   ],
 });
 assert.match(photoNews, /href="\/files\/photo.jpg"/, "First described photo is a native link without scripts");
+assert.match(photoNews, /<img src="\/files\/small.jpg"[^>]*data-full-src="\/files\/photo.jpg"/,
+  "Only the thumbnail is an initial image source");
 assert.match(photoNews, /One &amp; two/);
 assert.match(photoNews, /Thank you!/);
 assert.doesNotMatch(photoNews, /fallback.webp|missing-alt.jpg/, "Valid photos replace the sticker");

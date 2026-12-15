@@ -26,10 +26,13 @@ function getPreview(row: HTMLElement): HTMLElement | null {
 const decoded = new WeakMap<HTMLImageElement, { src: string; ready: Promise<boolean> }>();
 
 function decodeImage(img: HTMLImageElement) {
+  if (!img.src && img.dataset.previewSrc) img.src = img.dataset.previewSrc;
   const src = img.src;
   const previous = decoded.get(img);
   if (previous?.src === src && (!img.complete || img.naturalWidth)) return previous.ready;
   if (img.loading !== "eager") img.loading = "eager";
+  // decode() alone cannot restart a failed network request.
+  if (img.complete && !img.naturalWidth && src) img.src = src;
   const ready: Promise<boolean> = img.decode().then(() => img.src === src, () => {
     if (decoded.get(img)?.ready === ready) decoded.delete(img);
     return false;
@@ -128,7 +131,8 @@ function initialize() {
     const ready = await Promise.all(images.map(decodeImage));
     if (!current()) return;
     const failed = images.length > 0 && !ready.some(Boolean);
-    if (failed && !row.querySelector(".news-note")) {
+    const more = failed && (row.querySelector("template.entry-media") || images.some(img => img.dataset.fullSrc));
+    if (failed && !more && !row.querySelector(".news-note")) {
       hide(true);
       return;
     }
@@ -148,7 +152,7 @@ function initialize() {
     if (images.length && failed !== peek.classList.contains("entry-preview--note")) {
       peek.classList.toggle("entry-preview--note", failed);
       if (!peek.querySelector(".entry-sticker")) peek.classList.toggle("entry-preview--photo", !failed);
-      if (failed) peek.append("Note");
+      if (failed) peek.append(more ? "Photos" : "Note");
       else peek.lastChild?.remove();
     }
     if (!placePreview(area, peek, bias, source !== "pointer")) return;

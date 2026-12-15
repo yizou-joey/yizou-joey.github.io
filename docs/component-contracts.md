@@ -58,7 +58,8 @@ An intentional wrapper must not duplicate a component's own rail.
   Preserve selection props, row selectors, preview templates, and the native
   navigation transfer contract. Measure placement once for a decoded project
   image; recheck after an asynchronous decode. Idle scroll resets invalidate
-  placement without toggling every entry's classes.
+  placement without toggling every entry's classes. Guide navigation is a
+  hard placement boundary, both in the side rail and above the article.
 - Entry previews: mount one hidden `entryPreviews` island with empty props on
   home, Components and Links. `src/client/entry-previews.tsx` delegates to rows
   including newly disclosed history, with no per-row hydration in News. Never
@@ -70,7 +71,9 @@ An intentional wrapper must not duplicate a component's own rail.
   reveals the thumbnail; inline links always keep native navigation.
   `entry-preview-layout.ts` measures rendered text and resolves both photo sizes
   against one set of obstacles. Walk only reachable News siblings, stopping
-  at the history disclosure. CSS owns resting sizes and the hover bridge gap.
+  at the history disclosure. Guide examples use the same final-line anchor
+  and protect their own dividers, labels and instructions. CSS owns resting
+  sizes and the hover bridge gap.
   Pointer intent and leave delays come from `js/preview-timing.js`. CSS tokens
   shared with Web Animations use unitless milliseconds (`--entry-flight-ms`,
   `--publication-motion-ms`); CSS adds the unit to avoid minifier conversions.

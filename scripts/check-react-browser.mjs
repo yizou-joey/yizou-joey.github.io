@@ -202,6 +202,29 @@ async function checkPreviewEdges(page, route) {
   }
 }
 
+async function checkExamplePlacement(peek, touch) {
+  const conflicts = await peek.evaluate(async (el, touch) => {
+    await Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished));
+    const example = el.closest(".design-example");
+    const region = example.getBoundingClientRect();
+    const boxes = [el, ...el.querySelectorAll("img")].map((node) => node.getBoundingClientRect())
+      .filter((box) => box.width && box.height);
+    const errors = [];
+    if (boxes.some((box) => box.top < region.top || box.bottom > region.bottom)) errors.push("divider");
+    const range = document.createRange();
+    for (const node of example.querySelectorAll(".design-eyebrow, .design-rule, .news-copy, time")) {
+      if (touch && el.matches(".is-local") && node.matches("time") && el.closest("li").contains(node)) continue;
+      range.selectNodeContents(node);
+      if ([...range.getClientRects()].some((r) => boxes.some((box) =>
+        r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top))) {
+        errors.push(node.className);
+      }
+    }
+    return errors;
+  }, touch);
+  assert.deepEqual(conflicts, [], "Thumbnails stay inside their own example and clear of text");
+}
+
 async function checkEntryPreviews(page, route, touch) {
   if (!await page.locator('[data-island="entryPreviews"]').count()) return;
   await page.locator("html[data-entry-previews]").waitFor();
@@ -222,6 +245,7 @@ async function checkEntryPreviews(page, route, touch) {
     assert.equal(await dialog.count(), 0, "Date cannot open the viewer");
     const peek = row.locator(".entry-preview.is-visible");
     await peek.waitFor();
+    if (route === "/design-components.html") await checkExamplePlacement(peek, touch);
     const copy = row.locator(".news-copy, .editorial-item-title").first();
     const start = { position: { x: 4, y: 5 } };
     if (touch) await copy.tap(start);
@@ -389,10 +413,10 @@ async function checkEntryPreviews(page, route, touch) {
         await target.hover();
         const thumb = row.locator(".entry-preview.is-visible");
         await thumb.waitFor();
-        const box = await thumb.boundingBox();
-        const anchor = await target.boundingBox();
-        assert(box.y + box.height < (await row.boundingBox()).y, "Photos float above the row");
-        assert(Math.abs(box.x + box.width / 2 - anchor.x - anchor.width / 2) <= 25, "Photos stay anchored to the final phrase");
+        const position = () => thumb.evaluate((el) => [el.offsetLeft, el.offsetTop]);
+        const initial = await position();
+        await row.locator("time").hover();
+        assert.deepEqual(await position(), initial, "Moving from the phrase to the date keeps the thumbnail in place");
       }
       const scrollY = await page.evaluate(() => window.scrollY);
       const url = page.url();

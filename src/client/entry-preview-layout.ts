@@ -68,14 +68,20 @@ function measureNeighbors({ row, bounds, normal, gap }: Context) {
       if (rect.width > (fragment?.width ?? 0.5) && rect.height > 0.5) fragment = rect;
     }
   }
-  const scope = row.closest("section, .design-interaction") ?? row.parentElement ?? document.body;
+  const example = row.closest(".design-example");
+  const scope = example ?? row.closest("section, .design-interaction") ?? row.parentElement ?? document.body;
   const rects: DOMRect[] = [];
   const reach = normal.h + gap + 4;
   // Protect the entire rule, including the whitespace next to the heading.
-  const heading = scope.querySelector(".section-heading-row");
-  const next = scope.nextElementSibling?.querySelector(".section-heading-row");
-  if (heading) rects.push(heading.getBoundingClientRect());
-  if (next) rects.push(next.getBoundingClientRect());
+  if (example) {
+    const box = example.getBoundingClientRect();
+    rects.push(new DOMRect(box.left, box.top, box.width, 1), new DOMRect(box.left, box.bottom, box.width, 1));
+  } else {
+    const heading = scope.querySelector(".section-heading-row");
+    const next = scope.nextElementSibling?.querySelector(".section-heading-row");
+    if (heading) rects.push(heading.getBoundingClientRect());
+    if (next) rects.push(next.getBoundingClientRect());
+  }
   const collect = (el: Element) => {
     range.selectNodeContents(el);
     for (const r of range.getClientRects()) {
@@ -84,7 +90,7 @@ function measureNeighbors({ row, bounds, normal, gap }: Context) {
       }
     }
   };
-  const inList = row.parentElement?.matches(".news-list") && !row.closest(".design-example");
+  const inList = row.parentElement?.matches(".news-list");
   if (inList) {
     // News is a vertical list. Stop at the first out-of-reach sibling, even
     // with a long open history. The disclosure separates the two lists.
@@ -100,6 +106,7 @@ function measureNeighbors({ row, bounds, normal, gap }: Context) {
       const box = summary.getBoundingClientRect();
       rects.push(new DOMRect(bounds.left, box.top, bounds.width, box.height));
     }
+    example?.querySelectorAll(".design-eyebrow, .design-rule, .design-caption").forEach(collect);
   } else {
     for (const el of scope.querySelectorAll(TEXT_SELECTOR)) {
       if (row.contains(el)) continue;

@@ -2006,7 +2006,7 @@ html[data-entry-previews] .entry-trigger:focus-visible:not([data-pointer-return]
   transform: translate(16px, 3px) rotate(14deg);
 }
 
-/* Last-resort touch target in the narrow date rail, without moving the copy. */
+/* Last-resort target in the date rail, without moving the copy on reveal. */
 .entry-trigger .entry-preview.is-local {
   width: 48px;
   height: 48px;
@@ -2539,15 +2539,26 @@ html:has(dialog.entry-viewer[open]) { overflow: hidden; scrollbar-gutter: stable
 
 .news-list .editorial-news-row {
   display: grid;
-  grid-template-columns: 3.25rem minmax(0, 1fr);
+  grid-template-columns: calc(3.25rem + var(--date-clearance, 0px)) minmax(0, 1fr);
   align-items: baseline;
   column-gap: var(--space-12);
   overflow-wrap: anywhere;
 }
 
 .news-list .editorial-date-start {
+  padding-inline-end: var(--date-clearance, 0px);
   font-family: var(--font-serif-sc);
   font-variant-numeric: oldstyle-nums;
+}
+
+/* A mouse hover cannot replace the date. Keep the wrapped date and a
+   local target side by side when the full date column no longer fits. */
+@media (hover: hover) and (pointer: fine) {
+  @container news (width < 38rem) {
+    .news-list:has(.entry-trigger) .editorial-news-row {
+      --date-clearance: calc(var(--space-48) + var(--space-12));
+    }
+  }
 }
 
 @container news (min-width: 38rem) {

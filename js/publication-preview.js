@@ -1,5 +1,5 @@
 // Inspired by Sanyam's Lab (see README.md), adapted to a quiet reading list.
-// Neighboring placements protect the active paper; other content is a soft preference.
+// Placements protect the active paper and guide navigation; other content is a soft preference.
 import { canShowPublicationPreview, placePublicationPreview } from "./publication-preview-layout.js";
 import { INTENT_DELAY_MS, LEAVE_GRACE_MS } from "./preview-timing.js";
 
@@ -14,6 +14,7 @@ export function initializePublicationPreview(root = globalThis.document) {
   const window = document?.defaultView;
   if (!window || !document.body) return () => {};
   const entries = [...root.querySelectorAll(".editorial-publication-item")];
+  const navigation = document.querySelector(".design-doc-nav");
   const sources = entries.map((entry) => entry.querySelector(".publication-preview-source"));
   if (!sources.some(Boolean)) return () => {};
 
@@ -96,6 +97,7 @@ export function initializePublicationPreview(root = globalThis.document) {
     return placePublicationPreview({
       ...layout,
       source: entries[index].getBoundingClientRect(),
+      navigation: navigation?.getBoundingClientRect(),
       previousSide: location?.side,
       protectedRects: protectedElements.map((element) => element.getBoundingClientRect()),
     });

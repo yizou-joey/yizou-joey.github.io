@@ -21,10 +21,10 @@ export function Bio({ paragraphs }: { paragraphs: string[] }) {
   )}</>;
 }
 
-const projectLinkClasses = new Map<string, string>();
+const newsInlineOptions = { linkClasses: new Map<string, string>() };
 for (const { projectUrl, venueKey } of publications) {
   const venue = getVenueConfig(venueKey);
-  if (projectUrl && venue) projectLinkClasses.set(projectUrl, `news-project-link ${venue.className}`);
+  if (projectUrl && venue) newsInlineOptions.linkClasses.set(projectUrl, `news-project-link ${venue.className}`);
 }
 
 export function NewsItem({ entry = {} }: { entry: NewsEntry }) {
@@ -34,7 +34,7 @@ export function NewsItem({ entry = {} }: { entry: NewsEntry }) {
   return <li className="news-entry editorial-news-row">
     <time className="editorial-date-start" dateTime={month}>{displayDate}</time>
     <div className="editorial-news-content">
-      <div className="news-copy" dangerouslySetInnerHTML={{ __html: renderNewsInline(entry, { linkClasses: projectLinkClasses }) }} />
+      <div className="news-copy" dangerouslySetInnerHTML={{ __html: renderNewsInline(entry, newsInlineOptions) }} />
     </div>
     <EntryMedia label={displayDate} sticker={entry.mascot} alt={entry.mascotAlt}
       caption={entry.mascotCaption} note={note} photos={entry.photos} />

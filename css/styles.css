@@ -228,7 +228,6 @@
   --color-apple-blue: #0071e3;
   --color-venue-ieee-vr: #262189;
   --color-venue-ieee-vr-text: var(--color-venue-ieee-vr);
-  --color-news-venue-accent: var(--color-venue-ieee-vr-text);
   --color-venue-mmsys: rgb(24, 86, 105);
   --color-venue-mmsys-text: var(--color-venue-mmsys);
   /* Blue sampled from the official ISMAR 2026 rooster; darker for light-paper text. */
@@ -2376,7 +2375,8 @@ html:has(dialog.entry-viewer[open]) { overflow: hidden; scrollbar-gutter: stable
   }
 
   .profile-main,
-  .profile-aside {
+  .profile-aside,
+  .profile-contact-links {
     display: contents;
   }
 
@@ -2385,7 +2385,6 @@ html:has(dialog.entry-viewer[open]) { overflow: hidden; scrollbar-gutter: stable
     grid-row: 1;
     display: grid;
     grid-template-rows: repeat(3, minmax(var(--profile-name-row-min), auto));
-    align-items: center;
     justify-content: start;
     gap: var(--space-12);
     text-align: left;
@@ -2437,16 +2436,9 @@ html:has(dialog.entry-viewer[open]) { overflow: hidden; scrollbar-gutter: stable
     display: none;
   }
 
-  .profile-contact-links {
-    display: contents;
-  }
-
   .profile-contact-compact-link {
     width: 100%;
     min-height: var(--profile-contact-row-size);
-    flex-direction: row;
-    justify-content: flex-start;
-    gap: var(--space-8);
   }
 
   .profile-bio {
@@ -2476,10 +2468,6 @@ html:has(dialog.entry-viewer[open]) { overflow: hidden; scrollbar-gutter: stable
   .profile-intro-layout {
     max-width: 680px;
     margin-inline: auto;
-  }
-
-  .profile-name-row {
-    gap: var(--space-12);
   }
 }
 
@@ -2880,14 +2868,10 @@ html:has(dialog.entry-viewer[open]) { overflow: hidden; scrollbar-gutter: stable
 }
 
 :is(.editorial-news-content, .project-labels) :is(.news-venue-link, .news-project-link) {
-  --news-venue-hover-color: var(--color-news-venue-accent);
+  --news-venue-hover-color: var(--color-venue-ieee-vr-text);
   --link-text-rest: var(--color-ink);
   --link-text-emphasis: var(--news-venue-hover-color);
   --link-underline-accent: var(--news-venue-hover-color);
-}
-
-:is(.editorial-news-content, .project-labels) .inline-link.venue-ieee-vr {
-  --news-venue-hover-color: var(--color-venue-ieee-vr-text);
 }
 
 :is(.editorial-news-content, .project-labels) .inline-link.venue-ismar {

@@ -117,11 +117,11 @@ const tasks = [
     ],
   },
   {
-    name: "IEEE VR 2027 logo sticker",
-    input: source("logos", "ieee-vr-2027-wordmark.svg"),
+    name: "IEEE VR 2027 mascot sticker",
+    input: source("logos", "ieee-vr-2027-koala.png"),
     sticker: {},
     outputs: [
-      { path: output("logos/ieee-vr-27-logo-sticker.webp"), format: "webp", options: { lossless: true } },
+      { path: output("logos/ieee-vr-27-mascot-sticker.webp"), format: "webp", options: { lossless: true } },
     ],
   },
   {

@@ -11,9 +11,9 @@ export default [
     venueUrl: "https://ieeevr.org/2027/",
     text: "Our paper **CoRe** was conditionally accepted to **IEEE VR 2027**!",
     note: "See you in Melbourne!",
-    mascot: "files/generated/logos/ieee-vr-27-logo-sticker.webp",
-    mascotAlt: "IEEE VR 2027 wordmark",
-    mascotCaption: "IEEE VR 2027 Logo",
+    mascot: "files/generated/logos/ieee-vr-27-mascot-sticker.webp",
+    mascotAlt: "The IEEE VR 2027 koala wearing a VR headset",
+    mascotCaption: "IEEE VR 2027 Mascot · Koala",
   },
   {
     date: "2026-03-25",

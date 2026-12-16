@@ -2370,7 +2370,7 @@ html:has(dialog.entry-viewer[open]) { overflow: hidden; scrollbar-gutter: stable
   .profile-intro-layout {
     display: grid;
     grid-template-columns: minmax(min-content, 1fr) minmax(0, 144px) max-content;
-    align-items: center;
+    align-items: stretch;
     column-gap: var(--profile-photo-contact-gap);
     row-gap: var(--space-24);
   }
@@ -2415,12 +2415,12 @@ html:has(dialog.entry-viewer[open]) { overflow: hidden; scrollbar-gutter: stable
   .profile-contact-panel {
     grid-column: 3;
     grid-row: 1;
-    align-self: center;
     padding-inline: 0;
   }
 
   .profile-contact-list {
     display: grid;
+    flex: 1;
     grid-auto-rows: minmax(var(--profile-contact-row-size), auto);
     width: 100%;
     justify-items: start;
@@ -2430,7 +2430,6 @@ html:has(dialog.entry-viewer[open]) { overflow: hidden; scrollbar-gutter: stable
   }
 
   .profile-location {
-    min-height: var(--profile-contact-row-size);
     white-space: nowrap;
   }
 
@@ -2485,8 +2484,17 @@ html:has(dialog.entry-viewer[open]) { overflow: hidden; scrollbar-gutter: stable
 }
 
 @media (pointer: coarse) and (width < 56.25em) {
-  .profile-intro {
-    --profile-contact-row-size: 44px;
+  /* Only the links need 44px targets. Space their labels evenly after the shorter location row. */
+  .profile-location {
+    align-self: end;
+  }
+
+  .profile-contact-link-item:first-child .profile-contact-compact-link {
+    padding-block-start: var(--space-16);
+  }
+
+  .profile-contact-link-item:nth-child(2) .profile-contact-compact-link {
+    padding-block-start: var(--space-8);
   }
 }
 

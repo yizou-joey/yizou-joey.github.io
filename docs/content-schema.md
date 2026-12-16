@@ -30,6 +30,11 @@ formatting remains intentionally small: `**bold**`, `*italic*`, and
 
 News shows the month but sorts on the full date. After three entries, older
 news goes into a native disclosure. Put all essential information in `text`.
+Link a project only once its page exists. Use its exact `projectUrl` from
+`contents/publications.js`, e.g. `**[DodgeUI](dodgeui.html)**`. A joint
+announcement can link each work separately by type. Each link takes its
+accent from the publication's `venueKey` and opens in the same tab.
+
 Optional fields determine the preview automatically:
 
 - `note`: plain text in the full viewer only. When used alone, a small Note control takes the place of the thumbnail.

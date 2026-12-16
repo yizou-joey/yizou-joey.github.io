@@ -2879,15 +2879,23 @@ html:has(dialog.entry-viewer[open]) { overflow: hidden; scrollbar-gutter: stable
   font-weight: 700;
 }
 
-:is(.editorial-news-content, .project-labels) .news-venue-link {
+:is(.editorial-news-content, .project-labels) :is(.news-venue-link, .news-project-link) {
   --news-venue-hover-color: var(--color-news-venue-accent);
   --link-text-rest: var(--color-ink);
   --link-text-emphasis: var(--news-venue-hover-color);
   --link-underline-accent: var(--news-venue-hover-color);
 }
 
-:is(.editorial-news-content, .project-labels) .news-venue-token.venue-ieee-vr {
+:is(.editorial-news-content, .project-labels) .inline-link.venue-ieee-vr {
   --news-venue-hover-color: var(--color-venue-ieee-vr-text);
+}
+
+:is(.editorial-news-content, .project-labels) .inline-link.venue-ismar {
+  --news-venue-hover-color: var(--color-venue-ismar-text);
+}
+
+:is(.editorial-news-content, .project-labels) .inline-link.venue-mmsys {
+  --news-venue-hover-color: var(--color-venue-mmsys-text);
 }
 
 /* Handwritten personal context in the preview or expanded photograph. */

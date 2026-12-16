@@ -34,7 +34,7 @@ export default function DesignComponentsPage() {
             <ul id="design-news" className="news-list" data-content-rendered="static">
               {newestFirst(news).slice(0, 2).map((entry, index) => <NewsItem key={index} entry={entry} />)}
             </ul>
-            <p className="design-rule">Hover over or tap a date or the text, then select the thumbnail to open it. Links go straight to their destination.</p>
+            <p className="design-rule">Hover over or tap the date or text to reveal the thumbnail. Project links open in this tab. Their text and underline take the publication’s venue color on hover, focus or press.</p>
           </div>
           <div className="design-example" id="photo-preview">
             <p className="design-eyebrow">SINGLE PHOTO</p>

@@ -1,7 +1,8 @@
 import React from "react";
-import { normalizeInlineText, renderInlineMarkdown, renderNewsInline } from "@site/components/shared/render";
+import { getVenueConfig, normalizeInlineText, renderInlineMarkdown, renderNewsInline } from "@site/components/shared/render";
 import { formatIsoDateLabel } from "@site/components/shared/date";
 import { EntryMedia, type EntryPhoto } from "@site/components/react";
+import publications from "../../contents/publications.js";
 
 export interface NewsEntry {
   [key: string]: unknown;
@@ -20,6 +21,12 @@ export function Bio({ paragraphs }: { paragraphs: string[] }) {
   )}</>;
 }
 
+const newsInlineOptions = { linkClasses: new Map<string, string>() };
+for (const { projectUrl, venueKey } of publications) {
+  const venue = getVenueConfig(venueKey);
+  if (projectUrl && venue) newsInlineOptions.linkClasses.set(projectUrl, `news-project-link ${venue.className}`);
+}
+
 export function NewsItem({ entry = {} }: { entry: NewsEntry }) {
   const month = entry.date?.slice(0, 7);
   const displayDate = normalizeInlineText(entry.dateLabel) || formatIsoDateLabel(month);
@@ -27,7 +34,7 @@ export function NewsItem({ entry = {} }: { entry: NewsEntry }) {
   return <li className="news-entry editorial-news-row">
     <time className="editorial-date-start" dateTime={month}>{displayDate}</time>
     <div className="editorial-news-content">
-      <div className="news-copy" dangerouslySetInnerHTML={{ __html: renderNewsInline(entry) }} />
+      <div className="news-copy" dangerouslySetInnerHTML={{ __html: renderNewsInline(entry, newsInlineOptions) }} />
     </div>
     <EntryMedia label={displayDate} sticker={entry.mascot} alt={entry.mascotAlt}
       caption={entry.mascotCaption} note={note} photos={entry.photos} />

@@ -228,7 +228,6 @@
   --color-apple-blue: #0071e3;
   --color-venue-ieee-vr: #262189;
   --color-venue-ieee-vr-text: var(--color-venue-ieee-vr);
-  --color-news-venue-accent: var(--color-venue-ieee-vr-text);
   --color-venue-mmsys: rgb(24, 86, 105);
   --color-venue-mmsys-text: var(--color-venue-mmsys);
   /* Blue sampled from the official ISMAR 2026 rooster; darker for light-paper text. */
@@ -2370,13 +2369,14 @@ html:has(dialog.entry-viewer[open]) { overflow: hidden; scrollbar-gutter: stable
   .profile-intro-layout {
     display: grid;
     grid-template-columns: minmax(min-content, 1fr) minmax(0, 144px) max-content;
-    align-items: center;
+    align-items: stretch;
     column-gap: var(--profile-photo-contact-gap);
     row-gap: var(--space-24);
   }
 
   .profile-main,
-  .profile-aside {
+  .profile-aside,
+  .profile-contact-links {
     display: contents;
   }
 
@@ -2385,7 +2385,6 @@ html:has(dialog.entry-viewer[open]) { overflow: hidden; scrollbar-gutter: stable
     grid-row: 1;
     display: grid;
     grid-template-rows: repeat(3, minmax(var(--profile-name-row-min), auto));
-    align-items: center;
     justify-content: start;
     gap: var(--space-12);
     text-align: left;
@@ -2415,12 +2414,12 @@ html:has(dialog.entry-viewer[open]) { overflow: hidden; scrollbar-gutter: stable
   .profile-contact-panel {
     grid-column: 3;
     grid-row: 1;
-    align-self: center;
     padding-inline: 0;
   }
 
   .profile-contact-list {
     display: grid;
+    flex: 1;
     grid-auto-rows: minmax(var(--profile-contact-row-size), auto);
     width: 100%;
     justify-items: start;
@@ -2430,7 +2429,6 @@ html:has(dialog.entry-viewer[open]) { overflow: hidden; scrollbar-gutter: stable
   }
 
   .profile-location {
-    min-height: var(--profile-contact-row-size);
     white-space: nowrap;
   }
 
@@ -2438,16 +2436,9 @@ html:has(dialog.entry-viewer[open]) { overflow: hidden; scrollbar-gutter: stable
     display: none;
   }
 
-  .profile-contact-links {
-    display: contents;
-  }
-
   .profile-contact-compact-link {
     width: 100%;
     min-height: var(--profile-contact-row-size);
-    flex-direction: row;
-    justify-content: flex-start;
-    gap: var(--space-8);
   }
 
   .profile-bio {
@@ -2478,15 +2469,20 @@ html:has(dialog.entry-viewer[open]) { overflow: hidden; scrollbar-gutter: stable
     max-width: 680px;
     margin-inline: auto;
   }
-
-  .profile-name-row {
-    gap: var(--space-12);
-  }
 }
 
 @media (pointer: coarse) and (width < 56.25em) {
-  .profile-intro {
-    --profile-contact-row-size: 44px;
+  /* Only the links need 44px targets. Space their labels evenly after the shorter location row. */
+  .profile-location {
+    align-self: end;
+  }
+
+  .profile-contact-link-item:first-child .profile-contact-compact-link {
+    padding-block-start: var(--space-16);
+  }
+
+  .profile-contact-link-item:nth-child(2) .profile-contact-compact-link {
+    padding-block-start: var(--space-8);
   }
 }
 
@@ -2871,15 +2867,19 @@ html:has(dialog.entry-viewer[open]) { overflow: hidden; scrollbar-gutter: stable
   font-weight: 700;
 }
 
-:is(.editorial-news-content, .project-labels) .news-venue-link {
-  --news-venue-hover-color: var(--color-news-venue-accent);
+:is(.editorial-news-content, .project-labels) :is(.news-venue-link, .news-project-link) {
+  --news-venue-hover-color: var(--color-venue-ieee-vr-text);
   --link-text-rest: var(--color-ink);
   --link-text-emphasis: var(--news-venue-hover-color);
   --link-underline-accent: var(--news-venue-hover-color);
 }
 
-:is(.editorial-news-content, .project-labels) .news-venue-token.venue-ieee-vr {
-  --news-venue-hover-color: var(--color-venue-ieee-vr-text);
+:is(.editorial-news-content, .project-labels) .inline-link.venue-ismar {
+  --news-venue-hover-color: var(--color-venue-ismar-text);
+}
+
+:is(.editorial-news-content, .project-labels) .inline-link.venue-mmsys {
+  --news-venue-hover-color: var(--color-venue-mmsys-text);
 }
 
 /* Handwritten personal context in the preview or expanded photograph. */

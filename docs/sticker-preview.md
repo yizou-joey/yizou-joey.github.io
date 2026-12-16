@@ -6,7 +6,7 @@
 
 ## 正式网站素材
 
-`npm run optimize:images` 复用 `tools/sticker/js/core.js` 的默认配方（ink、4px 白边、80px 原图画布、4×），生成四张无损 WebP 到 `public/files/generated/logos/`。VR 水獭和字标使用工具内的透明原图，ISMAR 使用公鸡标志；MMSys 使用现有透明原图，并保留中性灰 `recolor: 90`。不再压缩历史烘焙贴纸作为正式素材，也不在网页运行生成算法。
+`npm run optimize:images` 复用 `tools/sticker/js/core.js` 的默认配方（ink、4px 白边、80px 原图画布、4×），生成无损 WebP 到 `public/files/generated/logos/`。IEEE VR 2026 水獭和字标使用工具内的透明原图，2027 字标使用透明 SVG，ISMAR 使用公鸡标志；MMSys 使用现有透明原图，并保留中性灰 `recolor: 90`。不再压缩历史烘焙贴纸作为正式素材，也不在网页运行生成算法。
 
 ## Sources and credits
 
@@ -14,6 +14,7 @@ News 与 Services 的悬浮小图和原页查看交互受 [Danny Williams 的 Ab
 
 - ISMAR 2026 的公鸡取自[官方静态图](https://www.ieeeismar.net/assets/2026/img/static.png)。[视觉识别说明](https://www.ieeeismar.net/2026/visual-identity/)将其描述为源自 Puglia 陶瓷的传统图案，象征好运与新生。悬浮和完整查看都使用静态贴纸，无需加载官网动画。
 - [IEEE VR 2026 的说明](https://ieeevr.org/2026/attend/On-siteServices/)介绍了水獭吉祥物与当地生态恢复的联系。图注先写会议、年份和素材类型，再补充名字或图案，个人手记另列。
+- IEEE VR 2027 字标取自[官方赞助手册](https://ieeevr.org/2027/assets/documents/ieee-vr-2027-sponsorship-exhibition-prospectus.pdf)封面右上角的矢量文字。为便于在 48px 缩略图中辨认，`assets/original-images/files/logos/ieee-vr-2027-wordmark.svg` 保留原字形和配色，将年份移到第二行居中。
 
 ## Entry previews
 

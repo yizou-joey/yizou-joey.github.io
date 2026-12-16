@@ -5,6 +5,17 @@ export default [
 //     note: "New chapter ~",
 //   },
   {
+    date: "2026-12-01",
+    venueKey: "ieee-vr",
+    venueText: "IEEE VR 2027",
+    venueUrl: "https://ieeevr.org/2027/",
+    text: "Our paper **CoRe** was conditionally accepted to **IEEE VR 2027**!",
+    note: "See you in Melbourne!",
+    mascot: "files/generated/logos/ieee-vr-27-logo-sticker.webp",
+    mascotAlt: "IEEE VR 2027 wordmark",
+    mascotCaption: "IEEE VR 2027 Logo",
+  },
+  {
     date: "2026-03-25",
     venueKey: "ieee-vr",
     venueText: "IEEE VR 2026",

@@ -117,6 +117,14 @@ const tasks = [
     ],
   },
   {
+    name: "IEEE VR 2027 logo sticker",
+    input: source("logos", "ieee-vr-2027-wordmark.svg"),
+    sticker: {},
+    outputs: [
+      { path: output("logos/ieee-vr-27-logo-sticker.webp"), format: "webp", options: { lossless: true } },
+    ],
+  },
+  {
     name: "ISMAR logo sticker",
     // Official source: https://www.ieeeismar.net/assets/2026/img/static.png
     input: source("logos", "ismar-2026-rooster.png"),

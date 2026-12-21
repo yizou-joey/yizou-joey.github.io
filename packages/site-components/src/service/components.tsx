@@ -4,7 +4,7 @@ import { hasInlineLink, InlineMarkdown, InlineTokens, parseInlineTokens } from "
 import { getVenueConfig } from "../shared/venue.js";
 import { normalizeInlineText } from "../shared/text.js";
 import { initializeServiceTooltip } from "./behavior.js";
-import { EntryMedia } from "../shared/entry-media";
+import { EntryMedia, type EntryPhoto } from "../shared/entry-media";
 
 export interface ServiceEntry {
   [key: string]: unknown;
@@ -17,7 +17,9 @@ export interface ServiceEntry {
   detail?: string;
   location?: string;
   role?: string;
+  certificate?: EntryPhoto;
   logo?: string;
+  wideLogo?: boolean;
   logoAlt?: string;
   logoCaption?: string;
 }
@@ -28,7 +30,8 @@ export function ServiceRow({ entry = {}, index = 0, instanceId }: { entry: Servi
   const fullName = normalizeInlineText(entry.eventFullName);
   const descriptionId = fullName && hasInlineLink(event) ? `${instanceId}-description-${index}` : undefined;
   const description = [normalizeInlineText(entry.eventEdition), fullName].filter(Boolean).join(" ");
-  return <div className={`editorial-media-row editorial-service-row${venue ? ` ${venue.className}` : ""}`}>
+  return <div className={`editorial-media-row editorial-service-row${venue ? ` ${venue.className}` : ""}`}
+    data-logo-shape={entry.wideLogo ? "wide" : undefined}>
     <div className="editorial-date-column"><div className="editorial-date-start">{date}</div></div>
     <div className="editorial-detail-column">
       <div className="service-heading">
@@ -42,7 +45,7 @@ export function ServiceRow({ entry = {}, index = 0, instanceId }: { entry: Servi
       {entry.location && <div className="editorial-inst-sub"><InlineMarkdown value={entry.location} /></div>}
     </div>
     <EntryMedia label={`${date} ${entry.role || fullName}`} sticker={entry.logo} alt={entry.logoAlt}
-      caption={entry.logoCaption} deferSticker />
+      caption={entry.logoCaption} certificate={entry.certificate} deferSticker />
   </div>;
 }
 /** Rows-only export for legacy callers that already provide the service-list rail. */

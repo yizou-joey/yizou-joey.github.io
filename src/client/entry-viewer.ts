@@ -11,15 +11,18 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-function copyImg(src: HTMLImageElement, cls = ""): HTMLImageElement {
+function copyImg(src: HTMLImageElement, focused = false): HTMLImageElement {
   const img = src.cloneNode(false) as HTMLImageElement;
   img.hidden = false;
   img.removeAttribute("width");
   img.removeAttribute("height");
   img.loading = "eager";
   if (!img.src && src.dataset.previewSrc) img.src = src.dataset.previewSrc;
+  if (focused) img.classList.add("entry-focus-media");
+  // Gallery tiles use thumbnails, including when keyboard activation precedes decoding.
   const full = src.dataset.fullSrc;
-  if (full && src.naturalWidth) {
+  if (!full || !focused) return img;
+  if (src.naturalWidth) {
     // Keep the thumbnail in the flight until the original is ready. Failed
     // upgrades leave the usable image intact, and detached views stay inert.
     const original = new Image();
@@ -29,47 +32,65 @@ function copyImg(src: HTMLImageElement, cls = ""): HTMLImageElement {
       img.src = original.src;
       delete img.dataset.fullSrc;
     }, () => {});
-  } else if (full) {
+  } else {
     img.src = full;
     delete img.dataset.fullSrc;
   }
-  img.className = cls;
-  if (src.classList.contains("entry-sticker")) img.classList.add("entry-sticker");
   return img;
 }
 
 const reduced = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-function delta(base: DOMRect, other: DOMRect, width = other.width, height = other.height) {
-  const x = other.left - base.left + (other.width - base.width) / 2;
-  const y = other.top - base.top + (other.height - base.height) / 2;
-  return `translate(${x}px, ${y}px) scale(${Math.min(width / base.width, height / base.height)})`;
+function centerOffset(base: DOMRect, target: DOMRect): [number, number] {
+  return [(target.left + target.right - base.left - base.right) / 2,
+    (target.top + target.bottom - base.top - base.bottom) / 2];
 }
 
-function stickerLanding(image: HTMLImageElement, sticker: HTMLImageElement): string {
-  // Rotation enlarges the bounding box. Use its center but the unrotated CSS size.
-  const pose = getComputedStyle(sticker);
-  const move = delta(image.getBoundingClientRect(), sticker.getBoundingClientRect(),
-    parseFloat(pose.width), parseFloat(pose.height));
-  return pose.transform === "none" ? move : `${move} ${pose.transform}`;
+// Bounding boxes already include translations. Keep only rotation and scale.
+function orientation(style: CSSStyleDeclaration) {
+  const pose = new DOMMatrix(style.transform === "none" ? undefined : style.transform);
+  pose.e = pose.f = 0;
+  return pose;
 }
 
-// Read every resting pose before starting any animation in the grid.
-function flip(targets: HTMLElement[], origin: DOMRect | null, flight: KeyframeAnimationOptions, reverse = false) {
-  if (!origin?.width || !origin.height || reduced()) return [];
-  const poses = targets.map((target) => ({
-    target, rect: target.getBoundingClientRect(), rest: getComputedStyle(target).transform,
-  }));
-  const animations: Animation[] = [];
-  for (const { target, rect, rest } of poses) {
-    if (!rect.width || !rect.height) continue;
-    const move = delta(rect, origin);
-    animations.push(target.animate(
-      reverse ? [{ transform: rest }, { transform: move }] : [{ transform: move }, { transform: rest }],
-      { ...flight, fill: reverse ? "forwards" : "backwards" },
-    ));
+async function landImage(image: HTMLImageElement, target: HTMLElement, flight: KeyframeAnimationOptions) {
+  // Capture an interrupted opening before measuring the untransformed image.
+  const start = getComputedStyle(image).transform;
+  cancelAnims(image);
+  const pose = getComputedStyle(target);
+  const base = image.getBoundingClientRect();
+  const scale = Math.min(parseFloat(pose.width) / base.width, parseFloat(pose.height) / base.height);
+  if (!Number.isFinite(scale) || scale <= 0) return;
+  const end: Keyframe = {
+    transform: new DOMMatrix().translate(...centerOffset(base, target.getBoundingClientRect()))
+      .rotate(parseFloat(pose.rotate) || 0).multiply(orientation(pose)).scale(scale).toString(),
+  };
+  if (target.classList.contains("memory-print")) {
+    // Shadows and corners scale with the image. Match their on-screen lengths at handoff.
+    const unscale = (value: string) => value.replace(/(-?[\d.]+)px/g, (_, px) => `${Number(px) / scale}px`);
+    if (pose.filter !== "none") end.filter = unscale(pose.filter);
+    if (pose.boxShadow !== "none") {
+      end.boxShadow = unscale(pose.boxShadow);
+      end.borderRadius = unscale(pose.borderRadius);
+    }
   }
-  return animations;
+  await finished(image.animate([{ transform: start }, end], { ...flight, fill: "forwards" }));
+}
+
+type GalleryItem = { print: HTMLButtonElement; thumbnail: HTMLImageElement };
+
+// Express the thumbnail's pose in the tilted print's local axes.
+function thumbnailTransform({ print, thumbnail }: GalleryItem) {
+  if (!thumbnail.isConnected || thumbnail.hidden) return null;
+  const dest = thumbnail.getBoundingClientRect();
+  if (!dest.width || !dest.height) return null;
+  const base = print.getBoundingClientRect();
+  const style = getComputedStyle(thumbnail);
+  const tile = getComputedStyle(print);
+  const width = parseFloat(style.width) / parseFloat(tile.width);
+  const height = parseFloat(style.height) / parseFloat(tile.height);
+  return new DOMMatrix().rotate(-parseFloat(tile.rotate) || 0)
+    .translate(...centerOffset(base, dest)).multiply(orientation(style)).scale(width, height).toString();
 }
 
 function finished(animation: Animation) {
@@ -114,8 +135,38 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
   let note = "";
   const flight = { duration: 0, easing: "cubic-bezier(0.22, 1, 0.36, 1)" };
 
+  let items: GalleryItem[] = [];
+  let singleSource: HTMLImageElement | undefined;
+
+  const flyGallery = (pairs: GalleryItem[], returning = false) => {
+    // Preserve an interrupted opening. Batch reads before starting any animation.
+    const poses = pairs.map(({ print, thumbnail }) => {
+      const style = returning && getComputedStyle(print);
+      const large = style ? { transform: style.transform, scale: style.scale } : { transform: "none" };
+      return { print, thumbnail, large };
+    });
+    if (returning) for (const { print } of pairs) cancelAnims(print);
+    const frames = poses.map(item => {
+      const transform = thumbnailTransform(item);
+      // Neutralize hover scale at the thumbnail. Extra prints without a preview fade in place.
+      const keys = transform ? [{ transform, scale: "1" }, item.large] : [{ opacity: 0 }, { opacity: 1 }];
+      return { print: item.print, keys: returning ? keys.reverse() : keys };
+    });
+    const options = { ...flight, fill: returning ? "forwards" : "backwards" } as const;
+    return frames.map(({ print, keys }) => print.animate(keys, options));
+  };
+
+  const openImage = (image: HTMLImageElement, origin?: DOMRect) => {
+    if (!origin?.width || !origin.height || reduced()) return;
+    const base = image.getBoundingClientRect();
+    if (!base.width || !base.height) return;
+    const scale = Math.min(origin.width / base.width, origin.height / base.height);
+    const transform = new DOMMatrix().translate(...centerOffset(base, origin)).scale(scale).toString();
+    image.animate([{ transform }, { transform: "none" }], { ...flight, fill: "backwards" });
+  };
+
   const renderFocus = (src?: HTMLImageElement): HTMLImageElement | null => {
-    const media = src && copyImg(src, "entry-focus-media");
+    const media = src && copyImg(src, true);
     const cap = src?.dataset.caption?.trim() || (src?.classList.contains("entry-sticker") ? src.alt.trim() : "");
     const nodes: Node[] = [];
     if (media) {
@@ -148,6 +199,8 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
     grid.replaceChildren();
     focus.replaceChildren();
     activePrint = null;
+    items = [];
+    singleSource = undefined;
     originRow = null;
     closing = false;
     const target = trigger;
@@ -160,6 +213,11 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
   dialog.addEventListener("error", (event) => {
     const img = event.target;
     if (!(img instanceof HTMLImageElement) || !dialog.open || closing) return;
+    if (img.dataset.fullSrc) {
+      img.src = img.dataset.fullSrc;
+      delete img.dataset.fullSrc;
+      return;
+    }
     const print = img.closest(".memory-print");
     if (print) {
       if (print === activePrint) {
@@ -170,8 +228,11 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
         dialog.dataset.view = "gallery";
       }
       print.remove();
-      if (activePrint || grid.childElementCount > 1) return;
-      const remaining = grid.querySelector("img");
+      items = items.filter(item => item.print !== print);
+      if (activePrint || items.length > 1) return;
+      const survivor = items.pop();
+      singleSource = survivor?.thumbnail;
+      const remaining = survivor?.print.querySelector("img");
       grid.replaceChildren();
       dialog.dataset.view = "focus";
       closeBtn.focus({ preventScroll: true });
@@ -187,9 +248,9 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
   const returnToGallery = async (print: HTMLButtonElement) => {
     const image = focus.querySelector("img");
     if (image && !reduced()) {
-      cancelAnims(image);
-      const target = print.querySelector("img") ?? print;
-      await Promise.all(flip([image], target.getBoundingClientRect(), flight, true).map(finished));
+      // Restore the gallery during the flight, keeping the destination hidden until landing.
+      dialog.dataset.view = "returning";
+      await landImage(image, print, flight);
     }
     if (signal.aborted || !dialog.open) return;
     gallery.inert = false;
@@ -202,48 +263,24 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
     print.focus({ preventScroll: true });
   };
 
-  const animateStickerReturn = async (peek: HTMLElement, hero: HTMLImageElement, sticker: HTMLImageElement) => {
-    // Keep a single opaque layer until the thumbnail replaces it in the same frame.
-    dialog.classList.add("is-landing");
-    peek.classList.add("is-instant", "is-landing");
-    const start = getComputedStyle(hero).transform;
-    cancelAnims(hero);
-    await finished(hero.animate([{ transform: start }, { transform: stickerLanding(hero, sticker) }],
-      { ...flight, fill: "forwards" }));
-    peek.classList.remove("is-landing");
-    if (!signal.aborted) peek.classList.add("is-visible");
-  };
-
-  const animatePhotoReturn = async (peek?: HTMLElement | null) => {
-    peek?.classList.add("is-instant", "is-visible");
-    const targets = dialog.dataset.view === "focus"
-      ? Array.from(focus.querySelectorAll("img"))
-      : Array.from(grid.querySelectorAll<HTMLElement>(".memory-print"));
-    targets.forEach(cancelAnims);
-    const origin = peek?.querySelector("img:not([hidden])")?.getBoundingClientRect() ?? null;
-    const exits = flip(targets, origin, flight, true);
-    if (peek) exits.push(peek.animate(
-      [{ opacity: 0 }, { opacity: 0, offset: 0.60 }, { opacity: 1, offset: 0.72 }, { opacity: 1 }],
-      { duration: flight.duration },
-    ));
-    // Only the closing paper and flights own dismissal, not animations inside captions.
-    exits.push(...dialog.getAnimations().filter((a) => a instanceof CSSAnimation && a.animationName === "memory-viewer-out"));
-    await Promise.all(exits.map(finished));
-  };
-
   const returnToEntry = async () => {
     dialog.classList.add("is-closing");
-    let row = originRow;
-    if (row && layoutChanged) {
-      const preview = row.querySelector<HTMLElement>(".entry-preview");
-      if (!preview || !placePreview(measureEntry(row), preview, originBias, true)) row = null;
-    }
-    const peek = row?.querySelector<HTMLElement>(".entry-preview");
+    const row = originRow;
+    let peek = row?.querySelector<HTMLElement>(".entry-preview");
+    if (row && peek && layoutChanged && !placePreview(measureEntry(row), peek, originBias, true)) peek = null;
     if (!reduced()) {
-      const sticker = peek?.querySelector<HTMLImageElement>("img.entry-sticker:not([hidden])");
-      const hero = focus.querySelector<HTMLImageElement>("img.entry-sticker");
-      if (peek && sticker && hero) await animateStickerReturn(peek, hero, sticker);
-      else await animatePhotoReturn(peek);
+      const hero = focus.querySelector("img");
+      const source = singleSource;
+      if (peek && (items.length || (hero && source && peek.contains(source) && !source.hidden))) {
+        dialog.classList.add("is-landing");
+        peek.classList.add("is-instant", "is-visible", "is-landing");
+        if (hero && source) await landImage(hero, source, flight);
+        else await Promise.all(flyGallery(items, true).map(finished));
+        peek.classList.remove("is-landing");
+      } else {
+        await Promise.all(dialog.getAnimations().map(finished));
+        peek?.classList.add("is-instant", "is-visible");
+      }
     }
     if (signal.aborted) {
       peek?.classList.remove("is-visible");
@@ -287,7 +324,7 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
     dialog.dataset.view = "focus";
     closeBtn.setAttribute("aria-label", "Back to gallery");
     closeBtn.focus({ preventScroll: true });
-    if (media) flip([media], fromRect, flight);
+    if (media) openImage(media, fromRect);
   }, { signal });
   signal.addEventListener("abort", () => {
     if (dialog.open) dialog.close();
@@ -306,8 +343,7 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
     note = row.querySelector(".news-note")?.textContent?.trim() || "";
     if (!imgs.length && !note) return;
 
-    const originRect = row.querySelector<HTMLImageElement>(".entry-preview.is-visible img:not([hidden])")?.getBoundingClientRect() ?? null;
-    originRow = originRect ? row : null;
+    originRow = row.querySelector(".entry-preview.is-visible img:not([hidden])") ? row : null;
     originBias = bias;
     layoutChanged = false;
     trigger = row.querySelector<HTMLElement>(".entry-trigger");
@@ -316,26 +352,25 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
     closeBtn.setAttribute("aria-label", "Close viewer");
 
     if (imgs.length <= 1) {
-      grid.replaceChildren();
-      const media = renderFocus(imgs[0]);
+      singleSource = imgs[0];
+      const origin = originRow && singleSource?.isConnected ? singleSource.getBoundingClientRect() : undefined;
+      const media = renderFocus(singleSource);
       dialog.dataset.view = "focus";
       dialog.showModal();
-      if (media) flip([media], originRect, flight);
+      if (media) openImage(media, origin);
       return;
     }
 
-    focus.replaceChildren();
-    gallery.inert = false;
-    const prints = imgs.map((src, i) => {
-      const btn = el("button", "memory-print", copyImg(src));
-      btn.type = "button";
-      btn.setAttribute("aria-label", src.dataset.caption?.trim() || src.alt.trim() || `View image ${i + 1}`);
-      return btn;
+    items = imgs.map((thumbnail, i) => {
+      const print = el("button", "memory-print", copyImg(thumbnail));
+      print.type = "button";
+      print.setAttribute("aria-label", thumbnail.dataset.caption?.trim() || thumbnail.alt.trim() || `View image ${i + 1}`);
+      return { print, thumbnail };
     });
-    grid.replaceChildren(...prints);
+    grid.replaceChildren(...items.map(item => item.print));
     dialog.dataset.view = "gallery";
     dialog.showModal();
-    flip(prints, originRect, flight);
+    if (originRow && !reduced()) flyGallery(items);
   };
 
   return { open, isOpen: () => dialog.open };

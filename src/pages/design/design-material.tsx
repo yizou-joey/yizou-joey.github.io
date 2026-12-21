@@ -24,7 +24,7 @@ export default function DesignMaterialPage() {
             <figure className="design-demo"><img src="/files/generated/projects/dodgeui.webp" width="960" height="540" alt="Illustration of the DodgeUI research project" /><figcaption><strong>Research Image</strong><br />Imagery supports the research narrative</figcaption></figure>
             <div className="design-demo"><span className="design-award">Best Poster Award</span><p>Semantic emphasis, not a decorative accent.</p></div>
           </div>
-          <p className="design-rule">Photos take priority over a sticker. Open one print directly or pick a print from the <a className="inline-link" href="/design-components.html#gallery-preview">gallery</a>. The translucent backdrop keeps the original page in view. <a className="inline-link" href="/design-components.html#photo-preview">Try the single photo preview</a>.</p>
+          <p className="design-rule">News photos take priority over a sticker. A <a className="inline-link" href="/design-links.html#service-annotation">service certificate and sticker</a> appear together in one gallery. Open one print directly or pick a print from the <a className="inline-link" href="/design-components.html#gallery-preview">gallery</a>. The translucent backdrop keeps the original page in view. <a className="inline-link" href="/design-components.html#photo-preview">Try the single photo preview</a>.</p>
         </section>
       </div>
     </main>

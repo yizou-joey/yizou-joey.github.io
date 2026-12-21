@@ -1895,11 +1895,9 @@ html[data-entry-previews] .entry-trigger:focus-visible:not([data-pointer-return]
   height: var(--peek-gap);
 }
 
-/* Measure the resting pose without painting a second sticker under the flight. */
-.entry-preview.is-landing {
-  transform: none;
-}
-.entry-preview.is-landing img.entry-sticker,
+/* Measure the final fan before revealing it in the same frame as dialog close. */
+.entry-preview.is-landing { visibility: hidden; }
+.entry-preview.is-landing img,
 .news-entry:has(:focus-visible) .entry-preview--photo.is-instant.is-visible img { transition: none; }
 
 .entry-preview.is-instant {
@@ -1907,10 +1905,11 @@ html[data-entry-previews] .entry-trigger:focus-visible:not([data-pointer-return]
 }
 
 .entry-preview:not(.entry-preview--photo, .entry-preview--note) {
-  --sticker-size: 68px;
+  --peek-height: 68px;
+  --peek-width: var(--peek-height);
   --compact-sticker: 60px;
-  width: var(--sticker-size);
-  height: var(--sticker-size);
+  width: var(--peek-width);
+  height: var(--peek-height);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1923,7 +1922,11 @@ html[data-entry-previews] .entry-trigger:focus-visible:not([data-pointer-return]
 
 /* A single-line role and venue share the space above the connector. */
 .editorial-service-row .entry-preview:not(.entry-preview--photo, .entry-preview--note) {
-  --sticker-size: var(--space-48);
+  --peek-height: var(--space-48);
+}
+
+.editorial-service-row[data-logo-shape="wide"] .entry-preview:not(.entry-preview--photo, .entry-preview--note) {
+  --peek-width: 68px;
 }
 
 .entry-preview:not(.entry-preview--photo) img {
@@ -1957,7 +1960,7 @@ html[data-entry-previews] .entry-trigger:focus-visible:not([data-pointer-return]
   height: var(--peek-height);
 }
 
-.entry-preview--photo:has(> img:nth-child(2)) {
+.entry-preview--photo:where(:has(> img:nth-child(2))) {
   --peek-width: 92px;
   --peek-height: 88px;
   --compact-width: 78px;
@@ -2026,6 +2029,40 @@ html[data-entry-previews] .entry-trigger:focus-visible:not([data-pointer-return]
   transform: translate(16px, 3px) rotate(14deg);
 }
 
+/* The service underline leaves a 48px-high strip for the landscape print and sticker. */
+.entry-preview--certificate {
+  --peek-width: 112px;
+  --peek-height: 48px;
+  --compact-width: 80px;
+  --compact-height: 48px;
+}
+.entry-preview--certificate:not(.is-local) img.entry-certificate {
+  width: min(56%, 56px);
+  height: auto;
+  object-fit: contain;
+  box-shadow: 0 2px 5px rgb(0 0 0 / 0.14), 0 1px 2px rgb(0 0 0 / 0.08);
+  transform: translate(30%, -1px) rotate(5deg);
+}
+.entry-preview--certificate:not(.is-local) img.entry-sticker {
+  /* The square artwork includes transparent padding around the rooster. */
+  width: min(54%, 60px);
+  height: auto;
+  top: 50%;
+  bottom: auto;
+  object-fit: contain;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  filter: var(--sticker-shadow-base);
+  transform: translate(-36%, -50%) rotate(-5deg);
+}
+.entry-preview--certificate.is-visible:not(.is-local):hover img.entry-certificate {
+  transform: translate(47%, -1px) rotate(3deg) scale(1.04);
+}
+.entry-preview--certificate.is-visible:not(.is-local):hover img.entry-sticker {
+  transform: translate(-49%, -50%) rotate(-8deg) scale(1.06);
+}
+
 /* Last-resort target in the date rail, without moving the copy on reveal. */
 .entry-trigger .entry-preview.is-local {
   width: 48px;
@@ -2068,9 +2105,9 @@ html:has(dialog.entry-viewer[open]) { overflow: hidden; scrollbar-gutter: stable
   margin: auto; display: grid; grid-template-columns: repeat(3, auto);
   gap: clamp(20px, 3.2vw, 44px) clamp(20px, 4vw, 56px); align-items: center; justify-items: center;
 }
-.entry-gallery-grid:has(> .memory-print:nth-child(2):last-child),
-.entry-gallery-grid:has(> .memory-print:nth-child(3):last-child),
-.entry-gallery-grid:has(> .memory-print:nth-child(4):last-child) { grid-template-columns: repeat(2, auto); }
+.entry-gallery-grid:where(:has(> .memory-print:last-child:nth-child(n+2):nth-child(-n+4))) {
+  grid-template-columns: repeat(2, auto);
+}
 .entry-gallery-grid:has(> .memory-print:nth-child(3):last-child) > .memory-print:first-child { grid-column: 1 / -1; translate: -10% 4px; }
 .entry-gallery-grid:has(> .memory-print:nth-child(3):last-child) > .memory-print:nth-child(2) { translate: -6% -8px; }
 .entry-gallery-grid:has(> .memory-print:nth-child(3):last-child) > .memory-print:nth-child(3) { translate: 8% 12px; }
@@ -2091,6 +2128,29 @@ html:has(dialog.entry-viewer[open]) { overflow: hidden; scrollbar-gutter: stable
 .memory-print:focus-visible,
 .memory-close:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 4px; }
 .entry-viewer[data-pointer] :is(.memory-close, .memory-print):focus-visible { outline: none; }
+/* Size both tracks before image decoding; intrinsic artwork widths must not widen the dialog. */
+.entry-gallery-grid:has(.entry-certificate) {
+  --pair-height: min(30vw, 30dvh, 300px);
+  --pair-gap: clamp(14px, 4vw, 56px);
+  width: calc(2.414 * var(--pair-height) + var(--pair-gap));
+  max-width: 100%;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.414fr);
+  column-gap: var(--pair-gap);
+}
+.entry-gallery-grid:has(.entry-certificate) .memory-print {
+  width: 100%;
+  min-width: 0;
+  height: var(--pair-height);
+  aspect-ratio: auto;
+}
+.entry-gallery-grid:has(.entry-certificate) img { object-fit: contain; }
+.entry-gallery-grid .memory-print:has(.entry-sticker) {
+  z-index: 1;
+  overflow: visible;
+  box-shadow: none;
+  filter: var(--sticker-shadow-base);
+}
 .memory-print.is-source-hidden { visibility: hidden; pointer-events: none; }
 .entry-focus:empty { display: none; }
 .entry-focus:not(:empty) {
@@ -2104,6 +2164,7 @@ html:has(dialog.entry-viewer[open]) { overflow: hidden; scrollbar-gutter: stable
   display: block; width: auto; height: auto; max-width: min(90vw, 860px); max-height: 64dvh;
   object-fit: contain; border-radius: clamp(12px, 4vmin, 32px);
 }
+.entry-focus-media.entry-certificate { width: min(90vw, 860px, 90dvh); }
 .entry-focus-media.entry-sticker {
   width: min(46vmin, 320px); background: transparent; border-radius: 0;
   box-shadow: none; filter: var(--sticker-shadow-base);
@@ -2116,6 +2177,11 @@ html:has(dialog.entry-viewer[open]) { overflow: hidden; scrollbar-gutter: stable
 .entry-focus .news-note { margin: 0; max-width: 42ch; text-align: center; color: var(--color-ink); max-height: 24dvh; overflow-y: auto; }
 .entry-focus > .news-note:only-child { font-size: 1.125rem; max-height: 72dvh; }
 .entry-focus > :is(figcaption, .news-note) { animation: memory-paper-in 240ms 80ms backwards; }
+.entry-viewer[data-view="returning"] .entry-focus > :is(figcaption, .news-note) {
+  animation: none;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
 .memory-close {
   position: fixed;
   inset-inline: 0;
@@ -2165,6 +2231,9 @@ html:has(dialog.entry-viewer[open]) { overflow: hidden; scrollbar-gutter: stable
 @media (max-width: 680px) {
   .entry-gallery-grid { grid-template-columns: repeat(2, auto); gap: 16px 14px; }
   .memory-print { height: min(49vw, 26dvh, 210px); }
+}
+@media (max-width: 680px), (pointer: coarse) {
+  .entry-gallery-grid:has(.entry-certificate) .memory-print { translate: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .entry-viewer, .entry-viewer::backdrop, .entry-viewer * { animation: none !important; transition: none !important; }

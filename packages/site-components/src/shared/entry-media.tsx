@@ -8,77 +8,77 @@ export interface EntryPhoto {
   caption?: string;
 }
 
+function normalizePhoto(item: EntryPhoto): EntryPhoto[] {
+  const src = publicAssetPath(item?.src?.trim());
+  const alt = item?.alt?.trim();
+  if (!src || !alt) return [];
+  return [{ src, alt, thumbnail: publicAssetPath(item.thumbnail?.trim()) || undefined, caption: item.caption?.trim() }];
+}
+
 /** Static supplement. The focus target is a sibling, never a wrapper around links. */
-export function EntryMedia({ label, sticker, alt, caption, note, photos, deferSticker }: {
+export function EntryMedia({ label, sticker, alt, caption, note, certificate, photos, deferSticker }: {
   label: string;
   sticker?: string;
   alt?: string;
   caption?: string;
   note?: string;
+  certificate?: EntryPhoto;
   photos?: EntryPhoto[];
   deferSticker?: boolean;
 }) {
-  const validPhotos: EntryPhoto[] = (Array.isArray(photos) ? photos : [])
-    .map((item) => ({
-      src: publicAssetPath(item?.src?.trim()),
-      thumbnail: publicAssetPath(item?.thumbnail?.trim()) || undefined,
-      alt: item?.alt?.trim() || "",
-      caption: item?.caption?.trim() || undefined,
-    }))
-    .filter((item) => Boolean(item.src && item.alt));
-
-  const hasPhotos = validPhotos.length > 0;
-  const stickerSrc = !hasPhotos ? publicAssetPath(sticker?.trim()) : "";
-  const stickerAlt = alt?.trim() || "Conference sticker";
+  const images = (Array.isArray(photos) ? photos : []).flatMap(normalizePhoto);
+  const hasPhotos = images.length > 0;
   const cleanNote = note?.trim() || "";
-
-  const images: EntryPhoto[] = hasPhotos
-    ? validPhotos
-    : stickerSrc
-      ? [{ src: stickerSrc, alt: stickerAlt, caption: caption?.trim() || undefined }]
-      : [];
-
+  if (!hasPhotos && sticker?.trim()) {
+    images.push({ src: publicAssetPath(sticker.trim()), alt: alt?.trim() || "Conference sticker", caption: caption?.trim() });
+    if (certificate) images.push(...normalizePhoto(certificate));
+  }
   if (!images.length && !cleanNote) return null;
 
   const firstImage = images[0];
-  const previewImages = images.slice(0, 3);
-  const triggerLabel = hasPhotos
-    ? validPhotos.length > 1
-      ? `View ${validPhotos.length} photos: ${firstImage.alt}`
-      : `View photo: ${firstImage.alt}`
-    : `View image: ${stickerAlt}`;
+  const paired = !hasPhotos && images.length === 2;
+  const deferred = deferSticker && !hasPhotos;
+  const previewClass = paired ? "entry-preview--photo entry-preview--certificate" : hasPhotos ? "entry-preview--photo" : "";
+  const photoLabel = images.length > 1 ? `${images.length} photos` : "photo";
+  const triggerLabel = !firstImage ? `Show note: ${label}` : paired
+    ? `View images: ${firstImage.alt} and ${images[1].alt}`
+    : `View ${hasPhotos ? photoLabel : "image"}: ${firstImage.alt}`;
 
   return <>
     <button
       type="button"
       className="entry-trigger"
       aria-haspopup="dialog"
-      aria-label={firstImage ? triggerLabel : `Show note: ${label}`}
+      aria-label={triggerLabel}
     >
       {firstImage ? (
-        <span className={`entry-preview${hasPhotos ? " entry-preview--photo" : ""}`} aria-hidden="true">
-          {previewImages.map((item, index) => (
-            <img
+        <span className={`entry-preview ${previewClass}`.trim()} aria-hidden="true">
+          {images.slice(0, 3).map((item, index) => {
+            const preview = item.thumbnail || item.src;
+            const isSticker = !hasPhotos && index === 0;
+            return <img
               key={index}
-              src={deferSticker && !hasPhotos ? undefined : item.thumbnail || item.src}
-              data-preview-src={deferSticker && !hasPhotos ? item.src : undefined}
+              src={deferred ? undefined : preview}
+              data-preview-src={deferred ? preview : undefined}
               data-full-src={item.thumbnail ? item.src : undefined}
               alt={item.alt}
-              className={hasPhotos ? undefined : "entry-sticker"}
+              className={hasPhotos ? undefined : isSticker ? "entry-sticker" : "entry-certificate"}
               data-caption={item.caption}
               loading="lazy"
               decoding="async"
               draggable={false}
-              width={hasPhotos ? 60 : 80}
+              width={hasPhotos ? 60 : isSticker ? 80 : 113}
               height={80}
-            />
-          ))}
+            />;
+          })}
         </span>
       ) : (
         <span className="entry-preview entry-preview--note" aria-hidden="true">Note</span>
       )}
     </button>
-    {firstImage && <a className="entry-fallback" href={firstImage.src}>{triggerLabel}</a>}
+    {images.slice(0, paired ? 2 : 1).map((item) => (
+      <a key={item.src} className="entry-fallback" href={item.src}>{paired ? `View image: ${item.alt}` : triggerLabel}</a>
+    ))}
     {cleanNote && <div className="news-note" hidden>{cleanNote}</div>}
     {images.length > 3 && (
       <template className="entry-media">

@@ -237,6 +237,31 @@ async function checkEntryPreviews(page, route, touch) {
   const focusRings = (row) => row.locator(".entry-trigger, .entry-preview").evaluateAll((nodes) =>
     nodes.filter((node) => getComputedStyle(node).outlineStyle !== "none").map((node) => node.tagName));
   const activate = (loc) => touch ? loc.tap() : loc.click();
+  const checkPairLayout = async (container, checkBounds = false) => {
+    const { logo, certificate, width, overflow } = await container.evaluate(async (el) => {
+      // Hover transitions can reverse as a moving tile crosses the pointer.
+      await Promise.allSettled(el.getAnimations({ subtree: true }).map(a => a.finished));
+      return {
+        logo: el.querySelector(".entry-sticker").getBoundingClientRect().toJSON(),
+        certificate: el.querySelector(".entry-certificate").getBoundingClientRect().toJSON(),
+        width: el.clientWidth, overflow: el.scrollWidth - el.clientWidth,
+      };
+    });
+    assert(logo.left + logo.right < certificate.left + certificate.right, "Logo stays left of certificate");
+    if (checkBounds) {
+      const right = width - certificate.right;
+      assert.equal(overflow, 0, "No horizontal gallery scrolling");
+      assert(logo.left >= 16 && right >= 16 && Math.abs(logo.left - right) < 4, "Pair is centered");
+      assert(Math.abs(logo.top + logo.bottom - certificate.top - certificate.bottom) < 2, "Centers align");
+    }
+  };
+  const checkPair = async () => {
+    await dialog.waitFor();
+    assert.equal(await dialog.getAttribute("data-view"), "gallery", "Both thumbnails open the gallery first");
+    assert.equal(await dialog.locator(".memory-print:visible").count(), 2);
+    assert.equal(await dialog.locator(".entry-focus img").count(), 0);
+    await checkPairLayout(dialog.locator(".entry-gallery"), touch);
+  };
   const openThumbnail = async (row) => {
     const date = row.locator(".editorial-date-start");
     // On narrow Services rows the date element spans the entire rail.
@@ -257,15 +282,58 @@ async function checkEntryPreviews(page, route, touch) {
     if (touch) await copy.tap(start);
     else await copy.click(start);
     assert.equal(await dialog.count(), 0, "Copy cannot open the viewer");
+    if (await peek.locator(".entry-certificate:visible").count()) await checkPairLayout(peek);
     await activate(peek.locator("img").first());
-    await dialog.waitFor();
+    if (await row.locator(".entry-certificate").count()) {
+      await checkPair();
+      const tile = dialog.locator(".memory-print .entry-certificate");
+      assert.equal(await tile.getAttribute("src"), await row.locator(".entry-certificate").getAttribute("data-preview-src"));
+      await activate(dialog.locator(".memory-print .entry-sticker"));
+    } else await dialog.waitFor();
     const sticker = row.locator(".entry-sticker");
     if (await sticker.count()) {
       const alt = await sticker.getAttribute("alt");
       const caption = await sticker.getAttribute("data-caption") || alt;
       assert.equal(await dialog.locator("figcaption > span").innerText(), caption);
-      assert.equal(await dialog.locator("img").getAttribute("alt"), caption === alt ? "" : alt);
+      assert.equal(await dialog.locator(".entry-focus img").getAttribute("alt"), caption === alt ? "" : alt);
     }
+  };
+  const closePair = async (backdrop = false) => {
+    if (backdrop) {
+      if (touch) await page.touchscreen.tap(12, 100);
+      else await page.mouse.click(12, 100);
+    } else await page.keyboard.press("Escape");
+    const gallery = dialog.locator(".entry-gallery:not([inert])");
+    await gallery.waitFor();
+    assert(await gallery.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return style.opacity === "1" && style.filter === "none" && !el.querySelector(".is-source-hidden");
+    }), "Returning prints land in a fully visible gallery");
+    if (!backdrop || await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches)) {
+      return close();
+    }
+    // Seek the actual close animations synchronously, before the dialog can be removed.
+    const samples = await dialog.evaluate((el) => {
+      const tiles = [...el.querySelectorAll(".memory-print")];
+      el.querySelector(".memory-close").click();
+      const preview = document.querySelector(".entry-preview.is-landing");
+      const animations = tiles.map(tile => tile.getAnimations().find(a => a.effect.getKeyframes().some(k => k.transform)));
+      const center = (node) => {
+        const { x, y, width, height } = node.getBoundingClientRect();
+        return [x + width / 2, y + height / 2];
+      };
+      const path = [0, 0.15, 0.5, 0.99].map(progress => {
+        for (const animation of animations) animation.currentTime = progress * animation.effect.getTiming().duration;
+        return tiles.map(center);
+      });
+      return { path, ends: [".entry-sticker", ".entry-certificate"].map(selector => center(preview.querySelector(selector))) };
+    });
+    for (const [logo, certificate] of samples.path) assert(logo[0] < certificate[0], "Gallery images never cross");
+    samples.path.at(-1).forEach(([x, y], i) => {
+      const [tx, ty] = samples.ends[i];
+      assert(Math.hypot(x - tx, y - ty) < 1, "Each print lands on its own thumbnail");
+    });
+    await dialog.waitFor({ state: "detached" });
   };
   const close = async () => {
     await page.keyboard.press("Escape");
@@ -396,6 +464,34 @@ async function checkEntryPreviews(page, route, touch) {
         assert.deepEqual(await row.boundingBox(), before, "Hover leaves text in place");
       }
       await openThumbnail(row);
+      if (await row.locator(".entry-certificate").count()) {
+        await closePair();
+        await center(row);
+        const date = row.locator(".editorial-date-start");
+        if (touch) await date.tap({ position: { x: 6, y: 8 } });
+        else await date.hover();
+        await activate(row.locator(".entry-preview.is-visible .entry-certificate"));
+        await checkPair();
+        await activate(dialog.locator(".memory-print .entry-certificate"));
+        const full = await row.locator(".entry-certificate").getAttribute("data-full-src");
+        await page.waitForFunction((src) => {
+          const image = document.querySelector(".entry-focus .entry-certificate");
+          return src && image?.naturalWidth && image.currentSrc === new URL(src, document.baseURI).href;
+        }, full);
+        await closePair(true);
+        if (!touch) {
+          await page.mouse.move(4, 4);
+          await preview.waitFor({ state: "hidden" });
+          await row.locator(".service-event a").focus();
+          await page.keyboard.press("Tab");
+          assert(await row.locator(".entry-trigger:focus").count());
+          await page.keyboard.press("Enter");
+          await checkPair();
+          await close();
+        }
+        await preview.waitFor({ state: "hidden" });
+        continue;
+      }
       if (await row.locator(".news-note").count()) {
         assert(await dialog.locator(".news-note").isVisible());
         if (await dialog.locator("figcaption").count()) {

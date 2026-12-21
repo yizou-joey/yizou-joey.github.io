@@ -38,8 +38,7 @@ function measureContext(area: EntryArea, peek: HTMLElement) {
   const gap = px("--peek-gap");
   const photo = peek.classList.contains("entry-preview--photo");
   const sticker = !photo && !peek.classList.contains("entry-preview--note");
-  const normal = photo ? { w: px("--peek-width"), h: px("--peek-height") }
-    : sticker ? { w: px("--sticker-size"), h: px("--sticker-size") }
+  const normal = photo || sticker ? { w: px("--peek-width"), h: px("--peek-height") }
     : { w: peek.offsetWidth, h: peek.offsetHeight };
   const compact = photo ? { w: px("--compact-width"), h: px("--compact-height") }
     : sticker && !service ? { w: px("--compact-sticker"), h: px("--compact-sticker") } : null;

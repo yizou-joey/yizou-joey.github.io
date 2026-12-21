@@ -71,7 +71,7 @@ export default function DesignComponentsPage() {
                 ],
               }} />
             </ul>
-            <p className="design-rule">Select a print to bring it into focus. The same 44px circle stays in place. Press it once to return to the gallery and again to return to the row.</p>
+            <p className="design-rule">Open the stack to see all images, then select a print to bring it into focus. Try the <a className="inline-link" href="/design-links.html#service-annotation">sticker and certificate pair</a> in Services. The same 44px circle stays in place. Press it once to return to the gallery and again to return to the row.</p>
           </div>
         </section>
         <section className="design-section" id="icon-buttons" aria-labelledby="icon-buttons-title">

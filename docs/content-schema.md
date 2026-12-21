@@ -39,7 +39,7 @@ Optional fields determine the preview automatically:
 
 - `note`: plain text in the full viewer only. When used alone, a small Note control takes the place of the thumbnail.
 - `mascot` and `mascotAlt`: transparent sticker path and description. Services
-  use `logo` and `logoAlt`. Preserve `eventFullName` and `eventEdition` for
+  use `logo` and `logoAlt`. Set `wideLogo: true` for a landscape sticker like MMSys (68 × 48px instead of 48 × 48px). Preserve `eventFullName` and `eventEdition` for
   the conference link’s expanding underline.
 - `mascotCaption` (News) and `logoCaption` (Services): optional plain-text
   sticker captions in the viewer, falling back to the image description.
@@ -47,6 +47,7 @@ Optional fields determine the preview automatically:
   no detail. For example, `ISMAR 2026 Logo · Rooster` or `MMSys 2026 Logo`.
   Leave locations in the entry and personal reflections in `note`. Keep
   `mascotAlt` and `logoAlt` descriptive; they also label the native link.
+- `certificate` (Services): `{ src, alt, caption?, thumbnail? }` pairs a landscape image with `logo`. Use a flattened public image with signatures and metadata removed. Keep the original PDF private.
 - `photos`: array of `{ src, alt, caption?, thumbnail? }` with public-relative sources.
   Entries with a blank source or alt are skipped. Valid photos replace the
   sticker. The first three form the small fan; all appear in the gallery.

@@ -1,6 +1,6 @@
 export default [
   {
-    date: "2026",
+    date: "2026-06",
     role: "Reviewer",
     event: "**[ISMAR 2026](https://www.ieeeismar.net/2026/)**",
     eventFullName: "IEEE International Symposium on Mixed and Augmented Reality",
@@ -8,6 +8,12 @@ export default [
     location: "Bari, Italy",
     venueKey: "ismar",
     logo: "files/generated/logos/ismar-2026-logo-sticker.webp",
+    certificate: {
+      src: "files/materials/ismar-2026-reviewer-certificate.webp",
+      thumbnail: "files/materials/ismar-2026-reviewer-certificate-thumb.webp",
+      alt: "ISMAR 2026 certificate of appreciation for Yi Zou’s reviewing service",
+      caption: "ISMAR 2026 · Reviewer Certificate",
+    },
     logoAlt: "ISMAR 2026 rooster logo",
     logoCaption: "ISMAR 2026 Logo · Rooster",
   },
@@ -20,6 +26,7 @@ export default [
     location: "Hong Kong SAR",
     logo: "files/generated/logos/mmsys-2026-logo-sticker.webp",
     logoAlt: "MMSys 2026 logo",
+    wideLogo: true,
     logoCaption: "MMSys 2026 Logo",
     logoLink: "https://2026.acmmmsys.org/",
   },

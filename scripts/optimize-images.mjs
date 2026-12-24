@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
+import publications from "../contents/publications.js";
+import { pencilImages } from "./publication-pencil.mjs";
 import { prepare, finish, recipe } from "../tools/sticker/scripts/core-adapter.mjs";
 
 const root = process.cwd();
@@ -20,8 +22,19 @@ const getSize = async (filePath) => {
   return stat.size;
 };
 
-const writeImage = async ({ input, outputPath, width, format, options = {}, sticker }) => {
+// Keep live preview URLs readable while a production check regenerates them.
+const writeAtomically = async (outputPath, write) => {
   await ensureParentDir(outputPath);
+  const temporaryPath = `${outputPath}.${randomUUID()}.tmp`;
+  try {
+    await write(temporaryPath);
+    await fs.rename(temporaryPath, outputPath);
+  } finally {
+    await fs.rm(temporaryPath, { force: true });
+  }
+};
+
+const writeImage = async ({ input, outputPath, width, format, options = {}, sticker }) => {
   let image = sharp(input, { animated: false, limitInputPixels: false }).rotate();
   if (sticker) {
     const decoded = await image.toColourspace("srgb").ensureAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -49,14 +62,7 @@ const writeImage = async ({ input, outputPath, width, format, options = {}, stic
     throw new Error(`Unsupported format: ${format}`);
   }
 
-  // Keep live preview URLs readable while a production check regenerates them.
-  const temporaryPath = `${outputPath}.${randomUUID()}.tmp`;
-  try {
-    await image.toFile(temporaryPath);
-    await fs.rename(temporaryPath, outputPath);
-  } finally {
-    await fs.rm(temporaryPath, { force: true });
-  }
+  await writeAtomically(outputPath, (file) => image.toFile(file));
   return {
     outputPath,
     bytes: await getSize(outputPath),
@@ -149,6 +155,18 @@ const tasks = [
     ],
   },
 ];
+
+for (const { authorPencil } of publications) {
+  if (!authorPencil) continue;
+  const images = await pencilImages(source("publication-pencil", `${authorPencil}.png`));
+  for (const [theme, png] of Object.entries(images)) {
+    const target = output("publication-pencil", `${authorPencil}-${theme}.png`);
+    const current = await fs.readFile(target).catch((error) => {
+      if (error.code !== "ENOENT") throw error;
+    });
+    if (!current?.equals(png)) await writeAtomically(target, (file) => fs.writeFile(file, png));
+  }
+}
 
 const rows = [];
 for (const task of tasks) {

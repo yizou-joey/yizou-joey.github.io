@@ -1040,8 +1040,40 @@ a {
 }
 
 .publication-authors-serif strong {
+  position: relative;
   font-weight: inherit;
+  font-style: italic;
+  font-synthesis: style;
   white-space: nowrap;
+}
+
+/* Begin publication pencils: npm run generate:pencils */
+.publication-authors-serif[data-pencil="dodgeui"] {
+  --pencil-light: url("/files/generated/publication-pencil/dodgeui-light.png");
+  --pencil-dark: url("/files/generated/publication-pencil/dodgeui-dark.png");
+}
+
+.publication-authors-serif[data-pencil="contextual-recovery"] {
+  --pencil-light: url("/files/generated/publication-pencil/contextual-recovery-light.png");
+  --pencil-dark: url("/files/generated/publication-pencil/contextual-recovery-dark.png");
+}
+/* End publication pencils */
+
+/* The 50 × 10 proof includes transparent margins. Scale them with the type. */
+.publication-authors-serif[data-pencil] strong::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  left: 0;
+  top: 1em;
+  width: 3.125em;
+  max-width: calc(100% + 0.0625em);
+  height: 0.625em;
+  background: var(--pencil-light) 0 0 / 100% 100% no-repeat;
+}
+
+:root[data-theme="dark"] .publication-authors-serif[data-pencil] strong::after {
+  background-image: var(--pencil-dark);
 }
 
 .publication-bracket-links {

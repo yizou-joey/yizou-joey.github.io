@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import sharp from "sharp";
@@ -91,52 +91,65 @@ async function saveStroke(png, { path, seed, tips }, file) {
     .png({ compressionLevel: 9 }).toFile(file);
 }
 
-const keys = new Set(publications.map((entry) => entry.authorPencil).filter(Boolean));
-const requested = process.argv.slice(2);
-const pending = requested.length ? [...new Set(requested)] : [...keys].filter((key) => !existsSync(source(key)));
-for (const key of pending) {
-  if (!keys.has(key) || !/^[a-z0-9-]+$/.test(key)) throw new Error(`Unknown publication pencil: ${key}`);
-}
-if (!pending.length) {
-  console.log("No missing publication pencils.");
-  process.exit(0);
+async function syncStyles(keys) {
+  const file = new URL("../../css/styles.css", import.meta.url);
+  const css = await readFile(file, "utf8");
+  const block = /(\/\* Begin publication pencils: npm run generate:pencils \*\/)[\s\S]*?(\/\* End publication pencils \*\/)/;
+  if (!block.test(css)) throw new Error("Missing publication pencil markers in css/styles.css");
+  const rules = [...keys].map((key) => `.publication-authors-serif[data-pencil="${key}"] {
+  --pencil-light: url("/files/generated/publication-pencil/${key}-light.png");
+  --pencil-dark: url("/files/generated/publication-pencil/${key}-dark.png");
+}`).join("\n\n");
+  const updated = css.replace(block, `$1\n${rules}\n$2`);
+  if (updated !== css) await writeFile(file, updated);
 }
 
-await mkdir(directory, { recursive: true });
-const bundle = await readFile(new URL(import.meta.resolve("p5.brush/standalone")), "base64");
-const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
-try {
-  const page = await browser.newPage();
-  const draw = await page.evaluateHandle(async ({ bundle, resolution }) => {
-    const brush = await import(`data:text/javascript;base64,${bundle}`);
-    const canvas = brush.createCanvas(50 * resolution, 10 * resolution, { pixelDensity: 1 });
-    const gl = canvas.getContext("webgl2");
-    brush.add("taper", {
-      type: "default", weight: .245, scatter: .756, sharpness: .884, grain: .9,
-      opacity: 34, spacing: .00515, noise: .12, pressure: { curve: [.15, .2], min_max: [1.061, .984] },
-    });
-    brush.scaleBrushes(6.1);
-    return ({ seed, points }) => {
-      brush.clear();
-      brush.seed(seed);
-      brush.noiseSeed(seed);
-      brush.noField();
-      brush.noFill();
-      brush.noHatch();
-      brush.set("taper", "#29251F", 1.86);
-      brush.spline(points, 0);
-      brush.render();
-      gl.finish();
-      if (gl.getError() !== gl.NO_ERROR) throw new Error("WebGL failed to render the pencil.");
-      return canvas.toDataURL().split(",")[1];
-    };
-  }, { bundle, resolution });
-  for (const key of pending) {
-    const stroke = recipe(key);
-    const image = await draw.evaluate((render, input) => render(input), { seed: stroke.seed, points: points(stroke) });
-    await saveStroke(Buffer.from(image, "base64"), stroke, source(key));
-    console.log(`Wrote ${key}.png (seed ${stroke.seed})`);
+async function drawPencils(pending) {
+  await mkdir(directory, { recursive: true });
+  const bundle = await readFile(new URL(import.meta.resolve("p5.brush/standalone")), "base64");
+  const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+  try {
+    const page = await browser.newPage();
+    const draw = await page.evaluateHandle(async ({ bundle, resolution }) => {
+      const brush = await import(`data:text/javascript;base64,${bundle}`);
+      const canvas = brush.createCanvas(50 * resolution, 10 * resolution, { pixelDensity: 1 });
+      const gl = canvas.getContext("webgl2");
+      brush.add("taper", {
+        type: "default", weight: .245, scatter: .756, sharpness: .884, grain: .9,
+        opacity: 34, spacing: .00515, noise: .12, pressure: { curve: [.15, .2], min_max: [1.061, .984] },
+      });
+      brush.scaleBrushes(6.1);
+      return ({ seed, points }) => {
+        brush.clear();
+        brush.seed(seed);
+        brush.noiseSeed(seed);
+        brush.noField();
+        brush.noFill();
+        brush.noHatch();
+        brush.set("taper", "#29251F", 1.86);
+        brush.spline(points, 0);
+        brush.render();
+        gl.finish();
+        if (gl.getError() !== gl.NO_ERROR) throw new Error("WebGL failed to render the pencil.");
+        return canvas.toDataURL().split(",")[1];
+      };
+    }, { bundle, resolution });
+    for (const key of pending) {
+      const stroke = recipe(key);
+      const image = await draw.evaluate((render, input) => render(input), { seed: stroke.seed, points: points(stroke) });
+      await saveStroke(Buffer.from(image, "base64"), stroke, source(key));
+      console.log(`Wrote ${key}.png (seed ${stroke.seed})`);
+    }
+  } finally {
+    await browser.close();
   }
-} finally {
-  await browser.close();
 }
+
+const keys = new Set(publications.map((entry) => entry.authorPencil).filter(Boolean));
+const requested = process.argv.slice(2);
+for (const key of [...keys, ...requested]) {
+  if (!keys.has(key) || !/^[a-z0-9-]+$/.test(key)) throw new Error(`Unknown publication pencil: ${key}`);
+}
+const pending = requested.length ? [...new Set(requested)] : [...keys].filter((key) => !existsSync(source(key)));
+if (pending.length) await drawPencils(pending);
+await syncStyles(keys);

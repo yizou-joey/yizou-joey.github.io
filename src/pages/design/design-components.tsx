@@ -28,7 +28,11 @@ export default function DesignComponentsPage() {
           <p className="design-lede type-body-bio">Try the homepage components with two selected projects, two recent news items, a single photo and a gallery. See <a className="inline-link" href="/design-links.html#service-annotation">Service Annotation</a> for the service row.</p>
         </header>
         <section className="design-section" id="components">
-          <div className="design-example"><p className="design-eyebrow">SELECTED PROJECTS</p><PublicationSection id="design-publications" items={selectedPublications} /></div>
+          <div className="design-example">
+            <p className="design-eyebrow">SELECTED PROJECTS</p>
+            <PublicationSection id="design-publications" items={selectedPublications} />
+            <p className="design-rule">Yi Zou’s name appears in italics at the same weight as the other authors. Each paper keeps its own pencil stroke here, on the homepage and on the project page.</p>
+          </div>
           <div className="design-example">
             <p className="design-eyebrow">RECENT NEWS</p>
             <ul id="design-news" className="news-list" data-content-rendered="static">

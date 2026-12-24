@@ -10,6 +10,7 @@ export interface PublicationEntry {
   [key: string]: unknown;
   title?: string;
   authors?: string;
+  authorPencil?: string;
   date?: string;
   type?: string;
   workshopLabel?: string;
@@ -69,7 +70,8 @@ function PublicationAuthors({ entry }: EntryProps) {
   const token = "__CORR_STAR__";
   const escaped = (entry.authors || "").replace(/\\\*/g, token)
     .replace(/\*+/g, (stars) => stars === "**" ? stars : token.repeat(stars.length));
-  return <p className="publication-authors-serif" dangerouslySetInnerHTML={{ __html: renderInlineMarkdown(escaped).replace(new RegExp(token, "g"), "<sup>*</sup>") }} />;
+  const html = renderInlineMarkdown(escaped).replace(new RegExp(token, "g"), "<sup>*</sup>");
+  return <p className="publication-authors-serif" data-pencil={entry.authorPencil} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 function supplementLinks(entry: PublicationEntry, excludeYoutube: boolean) {
   const seen = new Set<string>();

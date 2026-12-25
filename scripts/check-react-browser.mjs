@@ -71,14 +71,16 @@ async function checkStructure(page, javaScriptEnabled) {
   })
     .map((image) => image.getAttribute("src")));
   assert.deepEqual(badImages, [], "content images reserve dimensions");
-  const missingPencils = await page.locator(".publication-authors-serif strong").evaluateAll((names) => {
+  const invalidBylines = await page.locator(".publication-authors-serif strong").evaluateAll((names) => {
     const theme = document.documentElement.dataset.theme || "light";
     return names.filter((name) => {
       const key = name.closest("p").dataset.pencil;
-      return !getComputedStyle(name, "::after").backgroundImage.includes(`/publication-pencil/${key}-${theme}.png`);
+      const style = getComputedStyle(name);
+      return style.fontStyle !== "normal" || style.fontWeight !== "400" ||
+        !getComputedStyle(name, "::after").backgroundImage.includes(`/publication-pencil/${key}-${theme}.png`);
     }).map((name) => name.parentElement.textContent);
   });
-  assert.deepEqual(missingPencils, [], "Marked authors use their paper's pencil in the active theme");
+  assert.deepEqual(invalidBylines, [], "Marked authors use upright regular type and their paper's active-theme pencil");
   for (const island of await page.locator('[data-island="publications"]').all()) {
     const props = JSON.parse(await island.getAttribute("data-island-props"));
     const list = page.locator(`#${props.rootId}`);

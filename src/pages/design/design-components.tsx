@@ -31,7 +31,7 @@ export default function DesignComponentsPage() {
           <div className="design-example">
             <p className="design-eyebrow">SELECTED PROJECTS</p>
             <PublicationSection id="design-publications" items={selectedPublications} />
-            <p className="design-rule">Yi Zou’s name appears in italics at the same weight as the other authors. Each paper keeps its own pencil stroke here, on the homepage and on the project page.</p>
+            <p className="design-rule">Yi Zou’s name uses the same upright type and weight as the other authors. Each paper keeps its own pencil stroke here, on the homepage and on the project page.</p>
           </div>
           <div className="design-example">
             <p className="design-eyebrow">RECENT NEWS</p>

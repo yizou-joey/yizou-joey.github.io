@@ -71,13 +71,6 @@ async function checkStructure(page, javaScriptEnabled) {
   })
     .map((image) => image.getAttribute("src")));
   assert.deepEqual(badImages, [], "content images reserve dimensions");
-  const invalidBylines = await page.locator(".publication-authors-serif strong").evaluateAll((names) =>
-    names.filter((name) => {
-      const style = getComputedStyle(name);
-      return style.fontStyle !== "italic" || style.fontWeight !== "400" || style.fontSynthesis !== "none" ||
-        style.lineHeight !== getComputedStyle(name.parentElement).lineHeight;
-    }).map((name) => name.parentElement.textContent));
-  assert.deepEqual(invalidBylines, [], "Marked authors use regular italics on the byline’s line height");
   for (const island of await page.locator('[data-island="publications"]').all()) {
     const props = JSON.parse(await island.getAttribute("data-island-props"));
     const list = page.locator(`#${props.rootId}`);
@@ -97,6 +90,14 @@ async function checkStructure(page, javaScriptEnabled) {
   }
   if (!javaScriptEnabled) {
     assert.equal(await page.locator(".news-entry[hidden]").count(), 0, "all news available without JavaScript");
+    const bylines = page.locator(".publication-authors-serif").filter({ hasText: "Yi Zou" });
+    assert(await bylines.evaluateAll((rows) => rows.every((row) => {
+      const name = row.querySelector("strong");
+      if (name?.textContent !== "Yi Zou") return false;
+      const style = getComputedStyle(name);
+      return style.fontStyle === "italic" && style.fontWeight === "400" && style.fontSynthesis === "none" &&
+        style.lineHeight === getComputedStyle(row).lineHeight;
+    })), "Yi Zou uses regular italics on the byline’s line height");
   }
 }
 

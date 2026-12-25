@@ -189,7 +189,6 @@
   font-display: swap;
   ascent-override: 106.75942%;
   descent-override: 26.52754%;
-  line-gap-override: 0%;
 }
 
 @font-face {
@@ -1054,18 +1053,13 @@ a {
 .publication-authors-serif strong {
   font-family: "Folio Study 01", var(--font-serif-sc);
   font-size: 1.078125em;
+  /* Use EB Garamond's x-height even before the italic loads. */
+  font-size-adjust: 0.4;
   font-style: italic;
   font-weight: inherit;
   font-synthesis: none;
-  font-kerning: normal;
   line-height: 1.5rem;
   white-space: nowrap;
-}
-
-@supports (font-size-adjust: from-font) {
-  .publication-authors-serif strong {
-    font-size-adjust: from-font;
-  }
 }
 
 .publication-bracket-links {

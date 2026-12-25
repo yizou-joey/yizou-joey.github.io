@@ -35,8 +35,10 @@ the full instance before replacing the file.
 
 At 17.25px the italic shares a 24px line with 16px Noto Serif SC. The ascent
 and descent overrides scale Noto’s 115.1% and 28.6% by `16 / 17.25` to align
-the baseline. Synthesis is disabled so the local serif fallback stays upright
-when the italic is unavailable.
+the baseline. `font-size-adjust: 0.4` uses EB Garamond’s x-height (400 units
+per 1,000) to keep the fallback close in width while the italic loads.
+`from-font` would use the fallback’s own proportions during that wait.
+Disabling synthesis keeps the fallback upright if the italic is unavailable.
 
 ## Validation (2026-11-14)
 

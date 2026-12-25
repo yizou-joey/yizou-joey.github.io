@@ -63,6 +63,13 @@ Accent colors are semantic, not arbitrary decoration. Conferences use their corr
 - Primary verification viewports are 402 × 874, 820 × 1180, and 1280 × 832 CSS pixels; also test 320px reflow and both sides of breakpoints. A viewport is not a physical pixel count or actual first-screen height; a landscape tablet may still use touch.
 - Test at 100% page zoom with simulated DPR 3 for phones and DPR 2 for tablets where useful. Record browser and input method; do not infer desktop window width from DPR. For a real first screen, record both layout viewport and `visualViewport`, rather than guessing browser chrome height.
 
+## Articles
+
+- [Article](/design-article.html) documents the [reading specimen](/pointing.html). `.article-header` pairs `.article-title` (project title metrics), a narrative description and `.article-byline` with an optional `.article-outline`. Keep project-only transition selectors on project pages.
+- `.article-body` shares `.project-intro` tracks and `.type-body-bio` metrics. At 60em and above, reserve `clamp(200px, 25vw, 320px)` and `--space-32` for the side column and gap within the 1060px rail. Keep 16px between paragraphs and 48px before sections. Use `.type-title-section` and `.type-title-subsection` for headings.
+- `.article-figure` defaults to body width. `data-width="wide"` reaches halfway across the remaining space; `page` spans the whole rail. Use project caption metrics for captions and `.article-aside`. Place an aside immediately after its paragraph. Narrow layouts keep that order in a single column. Scroll wide code, equations and `.article-table` locally.
+- Superscript footnote links and bracketed source links use `.inline-link`. `.article-note-preview` offers a supplementary text preview on hover and keyboard focus; Escape dismisses it. Keep the complete `.footnotes` and `.article-references` lists and all return links in static HTML. Project BibTeX identifies the project itself.
+
 ## Images, Icons, And Stickers
 
 - Provide appropriate alternative text and dimensions; content images should support understanding, while decorative images use empty alt text. Use optimized resources in `public/files/generated/`; do not edit generated files directly.

@@ -1,5 +1,49 @@
 # Content Guide
 
+## Articles
+
+Copy `html/articles/pointing.html` to `html/articles/<slug>.html` and write
+`contents/articles/<slug>.mdx`. Use a unique lowercase kebab-case slug. Restart
+Vite when adding or removing entries. The public URL is `/<slug>.html`.
+MDX runs as code during the build. Only use trusted repository sources.
+
+```mdx
+---
+title: A Short Note
+description: A worked example.
+author: Yi Zou
+date: 2026-12-25
+toc: true
+references:
+  example:
+    title: How to Create a Distill Article
+    source: Distill
+    url: https://distill.pub/guide/
+---
+
+## A Section
+
+A paragraph with a footnote[^detail] and a source. <Cite id="example" />
+
+<Sidenote>Place this directly after its paragraph.</Sidenote>
+
+<Figure width="wide" src="files/generated/projects/dodgeui.webp" alt="A window avoids an obstacle." caption="DodgeUI in motion." />
+
+[^detail]: This note can be referenced more than once.
+```
+
+`toc` and `references` are optional. Use `##` and `###` for sections,
+GFM tables, fenced code, `$...$` inline and `$$` on separate lines for
+display math. Figures accept `body` (default), `wide` or `page` and can wrap
+custom React illustrations registered in `build/react-pages.tsx`. Write
+acknowledgments and appendices as sections. Footnotes and references follow.
+
+For a project, set `project.detailsMdx` to a filename such as `method.mdx`
+in `contents/articles/`, omitting the standalone HTML entry. Only references
+need front matter here. Choose either `detailsMdx` or `detailsHtml`.
+
+## Site Sections
+
 Content lives in `contents/*.js`. Each section is one ES module that exports its
 content as the default value. There is no general field whitelist: React components use the
 fields they recognize and ignore the rest.

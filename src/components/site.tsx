@@ -1,6 +1,6 @@
 import React, { type ReactNode } from "react";
 
-export type PageType = "home" | "project" | "document" | "notFound";
+export type PageType = "home" | "project" | "document" | "article" | "notFound";
 export interface SiteDocumentProps {
   pageType: PageType;
   title: string;
@@ -73,6 +73,7 @@ export function SiteDocument({ pageType, title, description, children, head, scr
         prerender: [{ where: { and: [{ href_matches: "/*" }, { not: { href_matches: "/files/*" } }, { not: { href_matches: "/DESIGN.md" } }] }, eagerness: "moderate" }],
       }) }} />
       {pageType === "document" && <link rel="expect" href="#design-content" blocking="render" />}
+      {pageType === "article" && <link rel="expect" href="#article-content" blocking="render" />}
     </head>
     <body className="text-ink">
       <div className="site-shell">

@@ -23,6 +23,10 @@ export const validateProjectEntry = (entry) => {
     fail(`${fileName}: project.detailsHtml must be an authored HTML string.`);
   }
   const { citation } = entry;
+  if (project.detailsMdx !== undefined && (project.detailsHtml?.trim() ||
+    typeof project.detailsMdx !== "string" || !/^[a-z0-9-]+\.mdx$/.test(project.detailsMdx))) {
+    fail(`${fileName}: use a single detailsMdx filename or detailsHtml.`);
+  }
   const doi = entry.doi.replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, "");
   const citationDoi = typeof citation?.bibtex === "string"
     ? citation.bibtex.match(/\bdoi\s*=\s*\{([^}]+)\}/i)?.[1] : undefined;

@@ -10,7 +10,8 @@ const distRoot = path.join(root, "dist");
 const errors = [];
 
 const projectEntries = publications.filter((entry) => entry.projectUrl);
-const EXPECTED_HTML_FILES = ["index.html", "404.html", ...Object.keys(designPages), ...projectEntries.map((entry) => entry.projectUrl)];
+import { articleFiles } from "../build/articles.js";
+const EXPECTED_HTML_FILES = ["index.html", "404.html", ...Object.keys(designPages), ...projectEntries.map((entry) => entry.projectUrl), ...articleFiles];
 
 const STATIC_CONTENT_TARGETS = Object.freeze({
   ...Object.fromEntries(projectEntries.map((entry) => [entry.projectUrl, ["project-heading"]])),

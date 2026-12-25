@@ -3,12 +3,23 @@ import { readFile } from "node:fs/promises";
 import { renderPage, pageFiles } from "../build/react-pages.tsx";
 import publications from "../contents/publications.js";
 import { htmlEntryPath } from "../build/html-entries.js";
+import { compileArticle } from "../build/articles.js";
 
 const projects = publications.filter((entry) => entry.projectUrl).map((entry) => entry.projectUrl);
 const interactive = ["index.html", "design-links.html", "design-components.html", ...projects];
 let sharedToggle;
 for (const file of pageFiles) {
   const html = await renderPage(file);
+  if (file === "pointing.html") {
+    assert.match(html, /<math [^>]*display="block"/);
+    assert.equal((html.match(/data-footnote-ref=/g) || []).length, 2);
+    assert.equal((html.match(/data-footnote-backref=/g) || []).length, 2);
+    assert.equal((html.match(/data-cite=/g) || []).length, 4);
+    assert.equal((html.match(/data-backlink=/g) || []).length, 4);
+    const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((match) => match[1]);
+    assert.equal(new Set(ids).size, ids.length);
+    for (const [, target] of html.matchAll(/href="#([^"]+)"/g)) assert(ids.includes(target), target);
+  }
   const head = html.match(/<head>([\s\S]*?)<\/head>/)?.[1];
   assert(head, `${file}: a complete document head`);
   assert(html.startsWith('<!DOCTYPE html><html lang="en">'));
@@ -51,6 +62,11 @@ for (const file of pageFiles) {
     && !html.includes('src="/js/publication-preview.js"') && !html.includes('src="/js/news-scroll.js"'),
   `${file}: no duplicate imperative initializers beside hydrated components`);
 }
+
+const embedded = await compileArticle("## Title\n\nText.\n\n## Title", true);
+assert.deepEqual(embedded.headings.map(({ id }) => id), ["section-title", "section-title-1"]);
+await assert.rejects(compileArticle('Source <Cite id="missing" />', true), /Invalid article reference/);
+await assert.rejects(compileArticle("No metadata"), /Missing article front matter/);
 
 // Module registration and full reloads replace template-slot mutation.
 const config = (await import("../vite.config.js")).default;

@@ -3,10 +3,12 @@ import { chromium } from "playwright";
 import { designPages } from "../contents/design-navigation.js";
 import news from "../contents/news.js";
 import publications from "../contents/publications.js";
+import { articleFiles } from "../build/articles.js";
 
 // Build/serve separately. Override BASE_URL to check a remote dev or preview origin.
 const baseUrl = new URL(process.env.BASE_URL || "http://127.0.0.1:5193");
 const routes = ["/", "/404.html", ...Object.keys(designPages).map((file) => `/${file}`),
+  ...articleFiles.map((file) => `/${file}`),
   ...publications.filter((entry) => entry.projectUrl).map((entry) => `/${entry.projectUrl}`)];
 const cases = [
   { name: "desktop-light", viewport: { width: 1280, height: 832 }, colorScheme: "light", reducedMotion: "no-preference" },
@@ -623,6 +625,40 @@ async function checkEntryPreviews(page, route, touch) {
 }
 
 
+async function checkArticle(page, enabled, touch) {
+  const widths = await page.locator(".article-body").evaluate((body) =>
+    [":scope > p", "[data-width=wide]", "[data-width=page]"].map((selector) =>
+      body.querySelector(selector).getBoundingClientRect().width));
+  if (page.viewportSize().width >= 960) assert.deepEqual(widths, [708, 884, 1060]);
+  else assert.equal(new Set(widths).size, 1);
+  assert.equal(await page.locator("math[display=block]").count(), 1);
+  for (const selector of ["[data-footnote-ref]", "[data-cite]"]) {
+    const link = page.locator(selector).first();
+    const target = await link.getAttribute("href");
+    const id = await link.getAttribute("id");
+    if (enabled && !touch) {
+      const preview = page.locator(".article-note-preview");
+      await link.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await settle(page, true);
+      await link.hover();
+      await preview.waitFor();
+      await page.keyboard.press("Escape");
+      await preview.waitFor({ state: "hidden" });
+      await page.mouse.move(0, 0);
+      await link.focus();
+      await page.keyboard.press("Shift+Tab");
+      await page.keyboard.press("Tab");
+      await preview.waitFor();
+    }
+    if (touch) await link.tap();
+    else await link.click();
+    assert.equal(new URL(page.url()).hash, target);
+    const back = page.locator(`${target} a[href="#${id}"]`);
+    await back.click();
+    assert.equal(new URL(page.url()).hash, `#${id}`);
+  }
+}
+
 async function checkNews(page) {
   const rows = page.locator("#recent-news .news-entry");
   const count = news.length;
@@ -688,6 +724,7 @@ try {
             }
           }
           if (route === "/") await checkNews(page);
+          if (route === "/pointing.html") await checkArticle(page, javaScriptEnabled, options.hasTouch);
           await settle(page, javaScriptEnabled);
           await checkStructure(page, javaScriptEnabled);
           assert.deepEqual(failures, [], "browser errors / failed first-party resources");

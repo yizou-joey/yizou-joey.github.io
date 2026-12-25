@@ -181,6 +181,17 @@
 }
 
 @font-face {
+  /* EB Garamond Italic subset. Match Noto Serif SC's line box at 17.25/16. */
+  font-family: "Folio Study 01";
+  src: url("/files/fonts/site/folio-study-01-italic.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  ascent-override: 106.75942%;
+  descent-override: 26.52754%;
+}
+
+@font-face {
   font-family: "Local Shantell Sans";
   src: url("/files/fonts/site/shantell-sans.woff2") format("woff2");
   font-style: normal;
@@ -1040,7 +1051,14 @@ a {
 }
 
 .publication-authors-serif strong {
+  font-family: "Folio Study 01", var(--font-serif-sc);
+  font-size: 1.078125em;
+  /* Use EB Garamond's x-height even before the italic loads. */
+  font-size-adjust: 0.4;
+  font-style: italic;
   font-weight: inherit;
+  font-synthesis: none;
+  line-height: 1.5rem;
   white-space: nowrap;
 }
 

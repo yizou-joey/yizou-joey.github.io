@@ -28,7 +28,13 @@ export default function DesignComponentsPage() {
           <p className="design-lede type-body-bio">Try the homepage components with two selected projects, two recent news items, a single photo and a gallery. See <a className="inline-link" href="/design-links.html#service-annotation">Service Annotation</a> for the service row.</p>
         </header>
         <section className="design-section" id="components">
-          <div className="design-example"><p className="design-eyebrow">SELECTED PROJECTS</p><PublicationSection id="design-publications" items={selectedPublications} /></div>
+          <div className="design-example">
+            <p className="design-eyebrow">SELECTED PROJECTS</p>
+            <PublicationSection id="design-publications" items={selectedPublications} />
+            <p className="design-rule">
+              For the <a className="inline-link" href="https://fontsinuse.com/uses/27239/politische-texte-series" target="_blank" rel="noopener noreferrer">Politische Texte series on Fonts In Use</a>, August Bachmeier set Paul Levi’s name in italics above the upright title, both in Stempel Garamond at the same size. Here, EB Garamond Italic sets Yi Zou apart. Its letters appear smaller, so we use 17.25px to balance the coauthors’ upright 16px Noto Serif SC. All names share the same weight.
+            </p>
+          </div>
           <div className="design-example">
             <p className="design-eyebrow">RECENT NEWS</p>
             <ul id="design-news" className="news-list" data-content-rendered="static">

@@ -1,13 +1,12 @@
 # Local site fonts
 
 The published shared-shell pages use local Google Fonts subsets: Noto Serif SC
-(variable weights 400–600) and Shantell Sans (400). Inter remains unchanged.
-Both are distributed under the accompanying SIL Open Font License files. The
-serif is used above the fold on every published page and is the only preload;
-the handwritten font is fetched only when used. Legacy entries retain their
+(variable weights 400–600), Shantell Sans (400) and EB Garamond Italic (400).
+Each ships with its SIL Open Font License. Only Noto Serif SC is preloaded;
+the handwritten and byline fonts load on use. Inter remains unchanged. Legacy entries retain their
 own font links and are not part of the published shell.
 
-To regenerate after copy or generated UI text changes, run
+To regenerate Noto Serif SC and Shantell Sans after copy or generated UI text changes, run
 `node scripts/prepare-site-fonts.mjs` with network access. This adapts the
 separate Chinese typography worktree's Google Fonts `text`-subset approach;
 it reads this checkout only and requests ASCII, extended Latin, and characters
@@ -16,6 +15,30 @@ update its source versions, so regeneration is repeatable but not guaranteed
 byte-identical over time. Review the resulting WOFF2 files and licenses, and
 run `npm run check`. New characters require regeneration; unsupported glyphs
 fall back to the next font rather than triggering a remote font request.
+
+## Publication bylines
+
+`public/files/fonts/site/folio-study-01-italic.woff2` is a 1,584-byte subset of
+[EB Garamond Italic 1.003](https://github.com/google/fonts/blob/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/ebgaramond/EBGaramond-Italic%5Bwght%5D.ttf).
+Keep the renamed family **Folio Study 01** and its [copyright and OFL 1.1](../public/files/fonts/site/folio-study-01-OFL.txt)
+together. It covers only `Yi Zou` (U+0020, U+0059, U+005A, U+0069, U+006F,
+U+0075). Adding papers needs no font processing.
+
+If the marked name changes, prepare a new subset offline. With FontTools 4.69.1
+and Brotli 1.2.1, instantiate the italic source at `wght=400`, save and reopen
+the static TTF, then subset the exact name including its space. Keep layout
+features `kern,liga,clig,calt,ccmp,locl,rlig`, remove hints and `STAT,DSIG,meta`,
+and retain the copyright, version and license records. Use `Italic` as the
+style and `FolioStudy01-Italic` as the PostScript name. Save as WOFF2 with
+timestamp recalculation disabled. Compare glyph advances and offsets with
+the full instance before replacing the file.
+
+At 17.25px the italic shares a 24px line with 16px Noto Serif SC. The ascent
+and descent overrides scale Noto’s 115.1% and 28.6% by `16 / 17.25` to align
+the baseline. `font-size-adjust: 0.4` uses EB Garamond’s x-height (400 units
+per 1,000) to keep the fallback close in width while the italic loads.
+`from-font` would use the fallback’s own proportions during that wait.
+Disabling synthesis keeps the fallback upright if the italic is unavailable.
 
 ## Validation (2026-11-14)
 

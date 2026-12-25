@@ -90,6 +90,14 @@ async function checkStructure(page, javaScriptEnabled) {
   }
   if (!javaScriptEnabled) {
     assert.equal(await page.locator(".news-entry[hidden]").count(), 0, "all news available without JavaScript");
+    const bylines = page.locator(".publication-authors-serif").filter({ hasText: "Yi Zou" });
+    assert(await bylines.evaluateAll((rows) => rows.every((row) => {
+      const name = row.querySelector("strong");
+      if (name?.textContent !== "Yi Zou") return false;
+      const style = getComputedStyle(name);
+      return style.fontStyle === "italic" && style.fontWeight === "400" && style.fontSynthesis === "none" &&
+        style.lineHeight === getComputedStyle(row).lineHeight;
+    })), "Yi Zou uses regular italics on the byline’s line height");
   }
 }
 

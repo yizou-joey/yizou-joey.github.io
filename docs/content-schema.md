@@ -100,6 +100,11 @@ viewports below 64em and detail columns below 32rem hide the visual description,
 changing the conference link. Without JavaScript, the short link and location
 remain available and no visual note opens.
 
+In publication `authors`, reserve `**Yi Zou**` for the site author at any
+position. Keep commas and correspondence marks outside the emphasis, e.g.
+`authors: "A. Author, **Yi Zou**\\*, B. Author"`. The shared byline keeps
+the marked name together in [EB Garamond Italic](local-fonts.md#publication-bylines).
+
 Publications can optionally include `preview: { src, alt }`. Use a public-relative
 image path and a short description of the research scene. Previews appear on
 paper hover or keyboard focus on an existing resource link, without adding images

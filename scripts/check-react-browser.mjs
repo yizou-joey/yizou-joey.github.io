@@ -71,16 +71,13 @@ async function checkStructure(page, javaScriptEnabled) {
   })
     .map((image) => image.getAttribute("src")));
   assert.deepEqual(badImages, [], "content images reserve dimensions");
-  const invalidBylines = await page.locator(".publication-authors-serif strong").evaluateAll((names) => {
-    const theme = document.documentElement.dataset.theme || "light";
-    return names.filter((name) => {
-      const key = name.closest("p").dataset.pencil;
+  const invalidBylines = await page.locator(".publication-authors-serif strong").evaluateAll((names) =>
+    names.filter((name) => {
       const style = getComputedStyle(name);
-      return style.fontStyle !== "normal" || style.fontWeight !== "400" ||
-        !getComputedStyle(name, "::after").backgroundImage.includes(`/publication-pencil/${key}-${theme}.png`);
-    }).map((name) => name.parentElement.textContent);
-  });
-  assert.deepEqual(invalidBylines, [], "Marked authors use upright regular type and their paper's active-theme pencil");
+      return style.fontStyle !== "italic" || style.fontWeight !== "400" || style.fontSynthesis !== "none" ||
+        style.lineHeight !== getComputedStyle(name.parentElement).lineHeight;
+    }).map((name) => name.parentElement.textContent));
+  assert.deepEqual(invalidBylines, [], "Marked authors use regular italics on the byline’s line height");
   for (const island of await page.locator('[data-island="publications"]').all()) {
     const props = JSON.parse(await island.getAttribute("data-island-props"));
     const list = page.locator(`#${props.rootId}`);

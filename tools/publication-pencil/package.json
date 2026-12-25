@@ -1,8 +1,0 @@
-{
-  "name": "publication-pencil",
-  "private": true,
-  "type": "module",
-  "dependencies": {
-    "p5.brush": "3.3.2"
-  }
-}

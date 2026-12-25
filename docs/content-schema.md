@@ -102,20 +102,8 @@ remain available and no visual note opens.
 
 In publication `authors`, reserve `**Yi Zou**` for the site author at any
 position. Keep commas and correspondence marks outside the emphasis, e.g.
-`authors: "A. Author, **Yi Zou**\\*, B. Author"`. Give each paper an immutable
-`authorPencil` key, such as its project filename without `.html` (lowercase
-letters, digits and hyphens). The key seeds the path and grain for new work.
-
-To add artwork, run `npm ci --prefix tools/publication-pencil` once after the
-root install. The tool uses the root Playwright and Sharp packages; install
-Chromium with `npx playwright install chromium` if needed. After adding or removing
-a paper, run `npm run generate:pencils`. It draws only missing originals and
-synchronizes the `data-pencil` URLs in the marked block of `css/styles.css`.
-Pass a key, e.g. `npm run generate:pencils -- dodgeui`, to deliberately redraw
-that paper. Review and commit the updated stylesheet and the transparent PNG
-under `assets/original-images/files/publication-pencil/` with the entry.
-`npm run optimize:images` builds both palettes from the same alpha channel.
-The regular build needs only the committed originals and root dependencies.
+`authors: "A. Author, **Yi Zou**\\*, B. Author"`. The shared byline keeps
+the marked name together in [EB Garamond Italic](local-fonts.md#publication-bylines).
 
 Publications can optionally include `preview: { src, alt }`. Use a public-relative
 image path and a short description of the research scene. Previews appear on

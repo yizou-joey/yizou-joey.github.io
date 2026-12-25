@@ -20,7 +20,6 @@
     "check:browser": "node scripts/check-react-browser.mjs",
     "check:theme": "node scripts/check-theme.mjs",
     "check:dist": "node --import tsx scripts/check-dist.mjs",
-    "generate:pencils": "node tools/publication-pencil/generate.mjs",
     "optimize:images": "node scripts/optimize-images.mjs",
     "prepreview": "npm run build",
     "preview": "node --import tsx node_modules/vite/bin/vite.js preview --configLoader runner",

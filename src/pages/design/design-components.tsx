@@ -31,7 +31,9 @@ export default function DesignComponentsPage() {
           <div className="design-example">
             <p className="design-eyebrow">SELECTED PROJECTS</p>
             <PublicationSection id="design-publications" items={selectedPublications} />
-            <p className="design-rule">Yi Zou’s name uses the same upright type and weight as the other authors. Each paper keeps its own pencil stroke here, on the homepage and on the project page.</p>
+            <p className="design-rule">
+              On August Bachmeier’s cover for Paul Levi in the <a className="inline-link" href="https://fontsinuse.com/uses/27239/politische-texte-series" target="_blank" rel="noopener noreferrer">Politische Texte series on Fonts In Use</a>, the author’s name sits in italics above the upright title. Both use Stempel Garamond at the same size. That contrast inspired these bylines: Yi Zou appears in EB Garamond Italic alongside coauthors in upright Noto Serif SC.
+            </p>
           </div>
           <div className="design-example">
             <p className="design-eyebrow">RECENT NEWS</p>

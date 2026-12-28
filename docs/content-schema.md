@@ -52,6 +52,15 @@ Reuse the same footnote label or citation ID for repeated mentions. Each
 entry has one return number that links to the most recently followed mention
 or, without JavaScript, to the first mention.
 
+The return number highlights the sentence containing its marker. A marker
+after closing punctuation belongs to the preceding sentence. Inline links,
+emphasis and math stay intact. For a phrase, several sentences, or an ambiguous
+abbreviation, wrap the exact passage and its marker together within a paragraph:
+
+```mdx
+<Passage>The distance stayed fixed. Only the width changed.[^detail]</Passage>
+```
+
 For a project, set `project.detailsMdx` to a filename such as `method.mdx`
 in `contents/articles/`, omitting the standalone HTML entry. Only references
 need front matter here. Choose either `detailsMdx` or `detailsHtml`.

@@ -27,7 +27,8 @@ export default function ArticleGuide() {
       </section>
       <section className="design-section">
         <div className="section-heading-row"><h2 className="type-title-section">Notes And References</h2></div>
-        <p className="design-intro">Set both markers in the same serif face as the text. Raise the numbers and include brackets around sources. Follow a marker to highlight its entry. Select the entry’s number to return to the line you were reading. Links inside the entry keep their own destinations.</p>
+        <p className="design-intro">Set both markers in the same serif face as the text. Raise the numbers and include brackets around sources. Follow a marker to highlight its entry. Select the entry’s number to return to the sentence it explains. Links inside the entry keep their own destinations.</p>
+        <p className="design-intro">The highlight uses the site’s text selection colors and follows the words across lines. The whole passage settles just above the middle of the screen. If it’s already there, the page stays still.</p>
         <p className="design-caption">Try the <a className="inline-link" href="/pointing.html#reference-1">first reference</a> in the specimen. The project BibTeX block serves readers citing the project itself.</p>
       </section>
     </div>

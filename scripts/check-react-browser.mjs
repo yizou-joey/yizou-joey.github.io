@@ -625,6 +625,72 @@ async function checkEntryPreviews(page, route, touch) {
 }
 
 
+async function checkNoteLanding(page, kind) {
+  const active = page.locator(`${kind}[data-note-highlight="settled"]`);
+  await active.waitFor();
+  assert(await active.evaluate(async (el) => {
+    await Promise.allSettled(el.getAnimations().map((animation) => animation.finished));
+    const style = getComputedStyle(el);
+    const selection = getComputedStyle(el, "::selection");
+    const rect = el.getBoundingClientRect();
+    const center = (rect.top + rect.bottom) / 2;
+    const atEdge = scrollY < 1 || scrollY + innerHeight >= document.documentElement.scrollHeight - 1;
+    return document.querySelectorAll("[data-note-highlight]").length === 1 &&
+      el.contains(document.querySelector(":target")) &&
+      (atEdge || Math.abs(center / innerHeight - 0.38) <= 0.121) &&
+      style.backgroundColor === selection.backgroundColor && style.color === selection.color &&
+      style.boxShadow !== "none" && getSelection().isCollapsed &&
+      style.transitionDuration === (matchMedia("(prefers-reduced-motion: reduce)").matches ? "0s" : "0.14s");
+  }), "Only the destination uses the selection colors, centered in the reading area");
+}
+
+async function checkNoteMotion(page, touch) {
+  const reduced = await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const sample = await page.evaluate(async (touch) => {
+    const back = document.querySelector("#reference-2 > a");
+    const marker = document.querySelector("#cite-2-1");
+    const passage = marker.closest(".article-passage");
+    const tick = () => new Promise(requestAnimationFrame);
+    marker.click();
+    await tick();
+    scrollTo(0, document.documentElement.scrollHeight);
+    const start = scrollY;
+    const rect = passage.getBoundingClientRect();
+    const end = start + (rect.top + rect.bottom) / 2 - innerHeight * 0.38;
+    back.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+    await tick();
+    await tick();
+    const moving = scrollY;
+    window.dispatchEvent(new Event(touch ? "touchmove" : "wheel"));
+    await tick();
+    await tick();
+    return { start, end, moving, stopped: scrollY };
+  }, touch);
+  if (reduced) assert(Math.abs(sample.moving - sample.end) < 1, "Reduced motion lands immediately");
+  else assert(sample.start > sample.moving && sample.moving > sample.end, "A long jump traverses intermediate positions");
+  assert.equal(sample.stopped, sample.moving, "Manual scrolling takes over immediately");
+
+  const back = page.locator("#reference-2 > a");
+  await back.evaluate((el) => {
+    el.focus({ preventScroll: true });
+    scrollTo(0, document.documentElement.scrollHeight);
+  });
+  await page.keyboard.press("Enter");
+  await checkNoteLanding(page, ".article-passage");
+  assert(await page.evaluate(() => {
+    const marker = document.querySelector("#cite-2-1");
+    const passage = marker.closest(".article-passage");
+    const box = passage.getBoundingClientRect();
+    return document.activeElement === marker && getComputedStyle(marker).color === getComputedStyle(passage).color &&
+      passage.getClientRects().length > 1 && Math.abs((box.top + box.bottom) / 2 - innerHeight * 0.38) < 1;
+  }), "Keyboard navigation focuses the marker and centers the complete multi-line passage");
+  if (!reduced) {
+    await page.waitForSelector('[data-note-highlight="fading"]');
+    assert.equal(await page.locator("[data-note-highlight]").evaluate((el) => getComputedStyle(el).transitionDuration), "0.6s");
+  }
+  await page.waitForSelector("[data-note-highlight]", { state: "detached" });
+}
+
 async function checkArticle(page, enabled, touch) {
   const layout = await page.locator(".article-page > article").evaluate((article) => {
     const box = (selector) => article.querySelector(selector).getBoundingClientRect();
@@ -709,34 +775,17 @@ async function checkArticle(page, enabled, touch) {
       if (touch) await occurrence.tap();
       else await occurrence.click();
       assert.equal(new URL(page.url()).hash, target);
+      if (enabled) await checkNoteLanding(page, ".article-note");
       const origin = enabled ? await occurrence.getAttribute("id")
         : await page.locator(`${selector}[href="${target}"]`).first().getAttribute("id");
       assert.equal(await back.getAttribute("href"), `#${origin}`);
       if (touch) await back.tap();
       else await back.click();
       assert.equal(new URL(page.url()).hash, `#${origin}`);
-      if (enabled) {
-        await settle(page, true);
-        assert(await page.evaluate(() => {
-          const marker = document.querySelector(":target").getBoundingClientRect();
-          const body = document.querySelector(".article-body");
-          const flash = getComputedStyle(body, "::after");
-          const top = body.getBoundingClientRect().top + parseFloat(flash.top);
-          const atEdge = scrollY < 1 || scrollY + innerHeight >= document.documentElement.scrollHeight - 1;
-          return (atEdge || Math.abs(marker.top / innerHeight - 0.38) <= 0.121) &&
-            flash.opacity === "1" && parseFloat(flash.width) > marker.width &&
-            top <= marker.top + 1 && top + parseFloat(flash.height) >= marker.bottom - 1;
-        }), "Return to the marker's line in the reading area and highlight it");
-      }
+      if (enabled) await checkNoteLanding(page, ".article-passage");
     }
   }
-  if (enabled) {
-    await page.waitForFunction(() => getComputedStyle(document.querySelector(".article-body"), "::after").opacity === "0");
-    assert(await page.evaluate(() => {
-      const flash = getComputedStyle(document.querySelector(".article-body"), "::after");
-      return flash.transitionDuration === (matchMedia("(prefers-reduced-motion: reduce)").matches ? "0s" : "0.2s");
-    }), "The highlight clears and respects reduced motion");
-  }
+  if (enabled) await checkNoteMotion(page, touch);
 }
 
 async function checkNews(page) {

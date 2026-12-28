@@ -43,6 +43,7 @@ function NoteEntry({ id, number, href, footnote, children }: {
 
 const components: MDXComponents = {
   Figure,
+  Passage: ({ children }: { children: ReactNode }) => <span className="article-passage">{children}</span>,
   h3: (props) => <h3 {...props} className="type-title-subsection" />,
   a: (props) => {
     const link = <a {...props} className="inline-link" />;

@@ -23,6 +23,10 @@ for (const file of pageFiles) {
     assert.equal((html.match(/data-backlink[^>]*><sup>\[\d+\]<\/sup>/g) || []).length, 2);
     assert.equal((html.match(/data-backlink=/g) || []).length, 4);
     assert.equal((html.match(/class="article-notes"/g) || []).length, 1);
+    assert.equal((html.match(/class="article-passage"/g) || []).length, 7);
+    assert.match(html, /wider bar\. <span class="article-passage">Your hand travels the same distance<sup>.*?<\/sup> both times, but the second movement gives you more room to stop\.<\/span>/);
+    assert.match(html, /with a stylus\. <span class="article-passage">He varied both the gap and the width of the strips\.<sup>.*?<\/sup><\/span> <span class="article-passage">The thinner/);
+    assert.match(html, /<span class="article-passage">Fitts used a different formula.*?id="cite-1-2".*?<\/sup><\/span> The layout follows/);
     assert.match(html, /Notes and References<\/h2><ol role="list">/);
     assert.match(html, /data-backlink[^>]+href="#user-content-fnref-distance"[^>]*><sup>1<\/sup>/);
     assert.match(html, /data-backlink[^>]+href="#user-content-fnref-width"[^>]*><sup>2<\/sup>/);
@@ -110,12 +114,20 @@ references:
 ---
 First. <Cite id="source" /> Then a note.[^detail] Again. <Cite id="source" />
 
+Before. A *link* to [a page](https://example.org/)[^detail] and
+an inline $W$ in one sentence. <Cite id="source" /> After.
+
+Before. <Passage>One sentence. Another sentence.[^detail]</Passage> After.
+
 [^detail]: A note.`, true);
 const mixedHtml = renderToStaticMarkup(createElement(ArticlePage, {
   article: { ...mixed, meta: longArticle.meta },
 }));
 assert.deepEqual([...mixedHtml.matchAll(/data-backlink[^>]*><sup>(.*?)<\/sup>/g)].map((m) => m[1]), ["[1]", "1"],
   "The static list follows first mention, including citations before footnotes");
+assert.equal((mixedHtml.match(/class="article-passage"/g) || []).length, 5, "One range per marked sentence or explicit passage");
+assert.match(mixedHtml, /Before\. <span class="article-passage">A <em>link<\/em> to <a [^>]+>a page<\/a><sup>.*?<\/sup> and\s+an inline <span class="katex">.*?in one sentence\.<sup>.*?<\/sup><\/span> After\./s);
+assert.match(mixedHtml, /Before\. <span class="article-passage">One sentence\. Another sentence\.<sup>.*?<\/sup><\/span> After\./);
 
 // Module registration and full reloads replace template-slot mutation.
 const config = (await import("../vite.config.js")).default;

@@ -18,6 +18,73 @@ export async function readArticle(file, embedded = false) {
   return compileArticle(await readFile(source, "utf8"), embedded);
 }
 
+const sentences = new Intl.Segmenter("en", { granularity: "sentence" });
+
+// Segment before GFM adds numbers and KaTeX expands math. Keep the original
+// inline nodes intact; only plain text can be split at a sentence boundary.
+function markPassages(block) {
+  let text = "";
+  const markers = [];
+  function read(node) {
+    if (node.type === "footnoteReference" || node.data?.hProperties?.["data-cite"] !== undefined) {
+      markers.push(text.length);
+      text += " ";
+    } else if (node.type === "text") {
+      text += node.value.replace(/\s/g, " ");
+    } else if (node.name === "Passage") {
+      text += "\n"; // An explicit passage has its own boundaries.
+    } else if (node.children) {
+      node.children.forEach(read);
+    } else {
+      text += "\uFFFC"; // Inline code, math and images each occupy one position.
+    }
+  }
+  const parts = block.children.map((node) => {
+    const start = text.length;
+    read(node);
+    return { node, start, end: text.length };
+  });
+  if (!markers.length) return;
+
+  const segments = sentences.segment(text);
+  const ranges = new Map();
+  for (const offset of markers) {
+    // A number just after the full stop still belongs to the preceding sentence.
+    const { index, segment } = segments.containing(offset);
+    const start = Math.min(offset, index + segment.length - segment.trimStart().length);
+    const end = Math.max(offset + 1, index + segment.trimEnd().length);
+    ranges.set(index, { start: ranges.get(index)?.start ?? start, end });
+  }
+
+  const output = [];
+  const spans = [...ranges.values()];
+  function append(node, start, end) {
+    const span = spans.find((s) => s.start < end && s.end > start);
+    if (!span) {
+      output.push(node);
+      return;
+    }
+    if (!span.wrapper) {
+      span.wrapper = { type: "passage", data: { hName: "span", hProperties: { className: ["article-passage"] } }, children: [] };
+      output.push(span.wrapper);
+    }
+    span.wrapper.children.push(node);
+  }
+  const cuts = spans.flatMap(({ start, end }) => [start, end]);
+  for (const { node, start, end } of parts) {
+    if (node.type !== "text") {
+      append(node, start, end);
+      continue;
+    }
+    let cursor = start;
+    for (const cut of [...cuts.filter((i) => start < i && i < end), end]) {
+      append({ type: "text", value: node.value.slice(cursor - start, cut - start) }, cursor, cut);
+      cursor = cut;
+    }
+  }
+  block.children = output;
+}
+
 // Keep one static list in first-mention order, including when scripts are disabled.
 function collectNotes(references) {
   return (tree) => {
@@ -110,6 +177,7 @@ export async function compileArticle(source, embedded = false) {
           children: [{ type: "text", value: `[${ref.number}]` }],
         };
       });
+      visit(tree, ["paragraph", "heading", "tableCell"], markPassages);
     };
   }
   const { default: Body } = await evaluate(source.slice(header?.[0].length ?? 0), {

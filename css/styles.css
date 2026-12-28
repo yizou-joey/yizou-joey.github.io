@@ -3609,22 +3609,36 @@ html.navigation-progress::before {
   scroll-margin-top: 38vh;
   scroll-margin-top: 38dvh;
 }
-.article-body::after {
-  content: "";
-  position: absolute;
-  pointer-events: none;
-  left: var(--note-x, 0);
-  top: var(--note-y, 0);
-  width: var(--note-width, 0);
-  height: var(--note-height, 0);
+.article-passage {
+  --note-bleed: 2px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+/* Extend the selection around each fragment without padding or rewrapping it. */
+.article-body [data-note-highlight] {
   border-radius: 2px;
-  background: color-mix(in srgb, var(--color-ink) 6%, transparent);
-  opacity: 0;
+  --link-text-emphasis: currentColor;
+  --link-underline-accent: currentColor;
+}
+.article-body [data-note-highlight]:not([data-note-highlight="fading"]) {
+  background-color: var(--color-selection-highlight);
+  color: var(--color-selection-ink);
+  box-shadow: 0 0 0 var(--note-bleed, 2px) var(--color-selection-highlight);
+}
+.article-body [data-note-highlight] .inline-link {
+  transition-property: text-decoration-color, text-underline-offset;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .article-body::after { transition: opacity var(--preview-duration) var(--preview-ease); }
+  .article-body [data-note-highlight] {
+    transition-property: background-color, box-shadow, color;
+    transition-duration: var(--link-feedback-duration);
+    transition-timing-function: var(--link-feedback-ease);
+  }
+  .article-body [data-note-highlight="fading"] {
+    transition-duration: 600ms;
+    transition-timing-function: ease;
+  }
 }
-.article-body[data-note-highlight]::after { opacity: 1; transition: none; }
 .article-body :is(ul, ol) { padding-inline-start: var(--space-24); }
 .article-body ul { list-style: disc; }
 .article-body .article-outline ul { list-style: none; padding: 0; }
@@ -3654,6 +3668,7 @@ html.navigation-progress::before {
   list-style: none;
 }
 .article-note {
+  --note-bleed: var(--space-4);
   display: grid;
   grid-template-columns: minmax(1.75rem, max-content) minmax(0, 1fr);
   column-gap: var(--space-8);

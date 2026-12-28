@@ -72,40 +72,87 @@ function setupMargins(body: HTMLElement, section: HTMLElement) {
   void document.fonts.ready.then(layout);
 }
 
-// The superscript's line can include links, emphasis and math. Measure its
-// rendered fragments without wrapping or splitting the author's text.
-function destinationBox(target: HTMLElement) {
-  const box = target.getBoundingClientRect();
-  if (target.matches(".article-note")) return box;
-  const paragraph = target.closest("p, li, td, th, h2, h3");
-  if (!paragraph) return box;
-  const range = document.createRange();
-  range.selectNodeContents(paragraph);
-  const y = box.top + box.height / 2;
-  const line = [box, ...Array.from(range.getClientRects()).filter((r) => r.top <= y && r.bottom >= y)];
-  const left = Math.min(...line.map((r) => r.left));
-  const top = Math.min(...line.map((r) => r.top));
-  return new DOMRect(left, top, Math.max(...line.map((r) => r.right)) - left, Math.max(...line.map((r) => r.bottom)) - top);
+const markerSelector = "[data-footnote-ref], [data-cite]";
+const jumpSelector = `${markerSelector}, [data-backlink]`;
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+function landingPosition(destination: HTMLElement) {
+  // An inline span's bounds cover all of its lines, even after reflow.
+  const box = destination.getBoundingClientRect();
+  const height = visualViewport?.height ?? innerHeight;
+  const top = visualViewport?.offsetTop ?? 0;
+  const header = document.querySelector(".site-header")?.getBoundingClientRect().bottom ?? 0;
+  const firstVisible = Math.max(header, top) + 4;
+  const center = top + height * 0.38;
+  const tolerance = height * 0.12;
+  const visible = box.top >= firstVisible && box.bottom <= top + height;
+  if (visible && Math.abs(box.top + box.height / 2 - center) <= tolerance) {
+    return { end: scrollY, tolerance };
+  }
+  // Keep the beginning of a very tall passage below the sticky header.
+  const targetTop = Math.max(firstVisible, center - box.height / 2);
+  const max = document.documentElement.scrollHeight - innerHeight;
+  return { end: Math.max(0, Math.min(max, scrollY + box.top - targetTop)), tolerance };
 }
 
 function setupJumps(body: HTMLElement) {
-  let timer: number | undefined;
-  function highlight() {
+  let frame = 0;
+  let velocity = 0;
+  let timer = 0;
+  let current: HTMLElement | undefined;
+  let destination: HTMLElement | undefined;
+
+  function clear() {
+    cancelAnimationFrame(frame);
+    frame = velocity = 0;
     clearTimeout(timer);
-    body.removeAttribute("data-note-highlight");
-    const target = document.getElementById(location.hash.slice(1));
-    if (!target || !body.contains(target) || !target.matches(".article-note, [data-footnote-ref], [data-cite]")) return;
-    const box = destinationBox(target);
-    const origin = body.getBoundingClientRect();
-    body.style.setProperty("--note-x", `${box.left - origin.left}px`);
-    body.style.setProperty("--note-y", `${box.top - origin.top}px`);
-    body.style.setProperty("--note-width", `${box.width}px`);
-    body.style.setProperty("--note-height", `${box.height}px`);
-    body.setAttribute("data-note-highlight", "");
-    timer = window.setTimeout(() => body.removeAttribute("data-note-highlight"), 900);
+    destination?.removeAttribute("data-note-highlight");
+    current = destination = undefined;
   }
 
-  for (const link of body.querySelectorAll<HTMLAnchorElement>("[data-footnote-ref], [data-cite], [data-backlink]")) {
+  function follow(target: HTMLElement, animate: boolean) {
+    const initialVelocity = velocity;
+    clear();
+    current = target;
+    const passage = target.closest<HTMLElement>(".article-passage, .article-note") ?? target;
+    destination = passage;
+    const { end, tolerance } = landingPosition(passage);
+    const offset = scrollY - end;
+    const start = performance.now();
+    // Exact critically damped spring, response 0.4s. Limit incoming velocity
+    // when retargeting so even a much closer destination cannot be overshot.
+    const omega = 2 * Math.PI / 0.4;
+    const limit = omega * Math.abs(offset);
+    const slope = omega * offset + Math.max(-limit, Math.min(limit, initialVelocity));
+
+    function step(now: number) {
+      const t = Math.max(0, now - start) / 1000;
+      const decay = Math.exp(-omega * t);
+      const distance = (offset + slope * t) * decay;
+      const settled = !animate || reducedMotion.matches || Math.abs(distance) < 0.5;
+      if (offset) window.scrollTo({ top: settled ? end : end + distance, behavior: "instant" });
+      if (!settled) {
+        if (!passage.dataset.noteHighlight && Math.abs(distance) <= tolerance) {
+          passage.dataset.noteHighlight = "approaching";
+        }
+        velocity = slope * decay - omega * distance;
+        frame = requestAnimationFrame(step);
+        return;
+      }
+      frame = velocity = 0;
+      passage.dataset.noteHighlight = "settled";
+      timer = window.setTimeout(() => {
+        passage.dataset.noteHighlight = "fading";
+        const fades = passage.getAnimations().map((animation) => animation.finished);
+        void Promise.allSettled(fades).then(() => {
+          if (passage.dataset.noteHighlight === "fading") clear();
+        });
+      }, 1500);
+    }
+    frame = requestAnimationFrame(step);
+  }
+
+  for (const link of body.querySelectorAll<HTMLAnchorElement>(jumpSelector)) {
     link.addEventListener("click", (event) => {
       if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.defaultPrevented) return;
       const target = document.getElementById(link.hash.slice(1));
@@ -113,24 +160,36 @@ function setupJumps(body: HTMLElement) {
       if (!link.hasAttribute("data-backlink")) {
         target.querySelector("[data-backlink]")?.setAttribute("href", `#${link.id}`);
       }
-      // Keep native fragment navigation, focus and history. If the destination
-      // is already near the reading position, preserve the current scroll.
-      const { top } = target.getBoundingClientRect();
-      const landing = parseFloat(getComputedStyle(target).scrollMarginTop);
-      if (Math.abs(top - landing) <= innerHeight * 0.12) {
-        target.style.scrollMarginTop = `${top}px`;
-        requestAnimationFrame(() => target.style.removeProperty("scroll-margin-top"));
-      }
-      if (location.hash === link.hash) requestAnimationFrame(highlight);
+      // Let native navigation update :target, focus and history without
+      // scrolling to the number before the spring can move the whole passage.
+      target.style.scrollMarginTop = `${target.getBoundingClientRect().top}px`;
+      requestAnimationFrame(() => target.style.removeProperty("scroll-margin-top"));
+      follow(target, event.detail !== 0);
     });
   }
-  window.addEventListener("hashchange", highlight);
-  window.addEventListener("resize", () => {
-    body.removeAttribute("data-note-highlight");
-    // Even a transparent box at the old coordinates can enlarge the scroll area.
-    for (const key of ["x", "y", "width", "height"]) body.style.removeProperty(`--note-${key}`);
+
+  function interrupt() {
+    if (frame) clear();
+  }
+  window.addEventListener("wheel", interrupt, { passive: true });
+  window.addEventListener("touchmove", interrupt, { passive: true });
+  window.addEventListener("pointerdown", (event) => {
+    if (!(event.target instanceof Element && event.target.closest(jumpSelector))) interrupt();
   });
-  if (location.hash) void document.fonts.ready.then(highlight);
+  window.addEventListener("keydown", (event) => {
+    if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " ", "Tab", "Escape"].includes(event.key)) interrupt();
+  });
+  window.addEventListener("resize", interrupt);
+  window.addEventListener("pagehide", clear);
+
+  function followFragment() {
+    const target = document.getElementById(location.hash.slice(1));
+    if (target === current) return;
+    if (target && body.contains(target) && target.matches(`.article-note, ${markerSelector}`)) follow(target, false);
+    else clear();
+  }
+  window.addEventListener("hashchange", followFragment);
+  if (location.hash) void document.fonts.ready.then(followFragment);
 }
 
 const body = document.querySelector<HTMLElement>(".article-body");

@@ -637,7 +637,6 @@ async function checkArticle(page, enabled, touch) {
       widths: elements.map((selector) => box(selector).width),
       offsets: elements.map((selector) => box(selector).left + box(selector).width / 2 - center),
       leftGap: box(".article-body > p").left - box(".article-header .article-outline").right,
-      rightGap: box(".article-aside").left - box(".article-body > p").right,
     };
   });
   assert(layout.offsets.every((offset) => Math.abs(offset) < 1), "Text and figures share the page center");
@@ -645,7 +644,7 @@ async function checkArticle(page, enabled, touch) {
   assert.equal(await page.locator("math[display=block]").count(), 1);
   const outline = page.locator(".article-header .article-outline");
   const wide = layout.available >= 1124;
-  if (wide) assert(layout.leftGap >= 31 && layout.rightGap >= 31, "Margins must clear the reading column");
+  if (wide) assert(layout.leftGap >= 31, "The outline must clear the reading column");
   assert.equal(await outline.isVisible(), wide);
   assert.equal(await outline.locator("a:visible").count(), wide ? 3 : 0);
   assert.equal(await page.locator(".article-outline details").count(), 0);
@@ -659,27 +658,50 @@ async function checkArticle(page, enabled, touch) {
       assert(await region.evaluate((el) => (el.tabIndex === 0) === (el.scrollWidth > el.clientWidth)));
     }
   }
-  assert.deepEqual(await page.locator(".article-note > [data-backlink]").allTextContents(), ["1", "[1]", "[2]"]);
+  assert.deepEqual(await page.locator(".article-note > [data-backlink]").allTextContents(), ["1", "2", "[1]", "[2]"]);
   assert.equal(await page.locator('.article-references a[href^="https://doi.org/"]').count(), 2);
   const inMargin = enabled && wide;
-  assert.equal(await page.locator(".article-margin-notes .article-note").count(), Number(inMargin));
+  assert.equal(await page.locator(".article-aside").count(), inMargin ? 2 : 0);
+  assert.equal(await page.locator(".article-margin-notes .article-note").count(), inMargin ? 2 : 0);
+  assert.equal(await page.locator(".footnotes .article-note").count(), inMargin ? 0 : 2);
   assert.equal(await page.locator(".footnotes").isVisible(), !inMargin);
-  assert.equal(await page.locator(".article-body sup > a:is([data-footnote-ref], [data-cite])").count(), 6);
-  assert.equal(await page.locator(".article-note > [data-backlink] > sup").count(), 3);
+  assert.equal(await page.locator(".article-body sup > a:is([data-footnote-ref], [data-cite])").count(), 7);
+  assert.equal(await page.locator(".article-note > [data-backlink] > sup").count(), 4);
+  assert(await page.locator(".article-body").evaluate((body) => {
+    const font = getComputedStyle(body.querySelector("p")).fontFamily;
+    return [...body.querySelectorAll("[data-footnote-ref], [data-cite], [data-backlink]")].every((el) =>
+      getComputedStyle(el).fontFamily === font);
+  }), "Markers and return links use the prose typeface");
+  for (const entry of await page.locator(".article-note[id^='user-content-fn-']").all()) {
+    assert(await entry.evaluate((note, inMargin) => {
+      const back = note.querySelector("[data-backlink]");
+      const marker = document.getElementById(back.hash.slice(1));
+      const number = back.getBoundingClientRect();
+      const text = note.querySelector("div").getBoundingClientRect();
+      if (marker.hash !== `#${note.id}` || marker.textContent !== back.textContent || number.width > 24) return false;
+      if (!inMargin) return number.right < text.left;
+      const paragraph = marker.closest("p").getBoundingClientRect();
+      const bounds = note.getBoundingClientRect();
+      return bounds.left - paragraph.right >= 31 && Math.abs(bounds.top - marker.getBoundingClientRect().top) < 1 &&
+        number.bottom <= text.top && Math.abs(number.left - text.left) < 1;
+    }, inMargin), "Only the matching number links back, on its own line in the margin");
+  }
   if (!inMargin) {
     assert(await page.locator(".article-references").evaluate((el) => {
       const gap = el.getBoundingClientRect().top - el.previousElementSibling.getBoundingClientRect().bottom;
       return getComputedStyle(el).borderTopWidth === "0px" && Math.round(gap) === 24;
     }));
   }
+  const noteLink = page.locator("#user-content-fn-distance > div a");
+  if (touch) await noteLink.tap();
+  else await noteLink.click();
+  assert.equal(new URL(page.url()).hash, "#section-three-possible-layouts", "Footnote content links keep their own destinations");
   for (const selector of ["[data-footnote-ref]", "[data-cite]"]) {
     const link = page.locator(selector).first();
-    const target = await link.getAttribute("href");
-    const id = await link.getAttribute("id");
-    if (inMargin && selector === "[data-footnote-ref]") {
+    if (enabled && !touch && selector === "[data-footnote-ref]") {
       await link.evaluate((el) => el.scrollIntoView({ block: "center" }));
       await link.hover();
-      assert(!await page.locator(".article-note-preview").isVisible(), "A visible margin note needs no duplicate popup");
+      assert(!await page.locator(".article-note-preview").isVisible(), "Footnotes have a single reading location");
     } else if (enabled && !touch) {
       const preview = page.locator(".article-note-preview");
       await link.evaluate((el) => el.scrollIntoView({ block: "center" }));
@@ -695,12 +717,14 @@ async function checkArticle(page, enabled, touch) {
       await page.keyboard.press("Tab");
       await preview.waitFor();
     }
-    const back = page.locator(`${target} > [data-backlink]`);
-    for (const occurrence of await page.locator(`${selector}[href="${target}"]`).all()) {
+    for (const occurrence of await page.locator(selector).all()) {
+      const target = await occurrence.getAttribute("href");
+      const back = page.locator(`${target} > [data-backlink]`);
       if (touch) await occurrence.tap();
       else await occurrence.click();
       assert.equal(new URL(page.url()).hash, target);
-      const origin = enabled ? await occurrence.getAttribute("id") : id;
+      const origin = enabled ? await occurrence.getAttribute("id")
+        : await page.locator(`${selector}[href="${target}"]`).first().getAttribute("id");
       assert.equal(await back.getAttribute("href"), `#${origin}`);
       if (touch) await back.tap();
       else await back.click();

@@ -26,8 +26,6 @@ references:
 
 A paragraph with a footnote[^detail] and a source. <Cite id="example" />
 
-<Sidenote>Place this directly after its paragraph.</Sidenote>
-
 <Figure width="wide" src="files/generated/projects/dodgeui.webp" alt="A window avoids an obstacle." caption="DodgeUI in motion." />
 
 [^detail]: This note can be referenced more than once.
@@ -43,9 +41,10 @@ GFM tables, fenced code, `$...$` inline and `$$` on separate lines for
 display math. Figures accept `body` (default), `wide` or `page` and can wrap
 custom React illustrations registered in `build/react-pages.tsx`. Write
 acknowledgments and appendices as sections. References follow the main text.
-Numbered footnotes move beside their first paragraph on wide screens and
-stay at the end on narrow screens or without JavaScript. Use `<Sidenote>`
-for an unnumbered note immediately after the paragraph it explains.
+Use `[^detail]` at the exact phrase a note explains. Define it once with
+`[^detail]: ...`. Wide articles place the note beside its first marker;
+narrow screens and pages without JavaScript show it in Footnotes at the end.
+Only the number links back. Markdown links inside a note work as usual.
 Reuse the same footnote label or citation ID for repeated mentions. Each
 entry has one return number that links to the most recently followed mention
 or, without JavaScript, to the first mention.

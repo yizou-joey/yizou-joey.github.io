@@ -15,14 +15,15 @@ for (const file of pageFiles) {
   const html = await renderPage(file);
   if (file === "pointing.html") {
     assert.match(html, /<math [^>]*display="block"/);
-    assert.equal((html.match(/data-footnote-ref=/g) || []).length, 2);
+    assert.equal((html.match(/<sup><a [^>]*data-footnote-ref=/g) || []).length, 3);
     assert.doesNotMatch(html, /data-footnote-backref|↩/);
     assert.equal((html.match(/data-cite=/g) || []).length, 4);
     assert.equal((html.match(/<sup><a [^>]*data-cite=/g) || []).length, 4);
     assert.doesNotMatch(html, /\s<sup><a [^>]*data-cite=/);
     assert.equal((html.match(/data-backlink[^>]*><sup>\[\d+\]<\/sup>/g) || []).length, 2);
-    assert.equal((html.match(/data-backlink=/g) || []).length, 3);
+    assert.equal((html.match(/data-backlink=/g) || []).length, 4);
     assert.match(html, /data-backlink[^>]+href="#user-content-fnref-distance"[^>]*><sup>1<\/sup>/);
+    assert.match(html, /data-backlink[^>]+href="#user-content-fnref-width"[^>]*><sup>2<\/sup>/);
     for (const number of [1, 2]) {
       assert(html.includes(`href="#cite-${number}-1"`));
       assert(!html.includes(`href="#cite-${number}-2"`));

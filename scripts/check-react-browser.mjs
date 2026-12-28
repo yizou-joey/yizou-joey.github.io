@@ -625,6 +625,37 @@ async function checkEntryPreviews(page, route, touch) {
 }
 
 
+async function checkSelectionGuide(page, enabled) {
+  await page.goto(new URL("#selection", page.url()).href);
+  const section = page.locator("#selection");
+  assert.equal(await section.locator("a").getAttribute("href"), "/pointing.html#reference-1");
+  assert(await section.evaluate((el) => el.getBoundingClientRect().top >=
+    document.querySelector(".site-header").getBoundingClientRect().bottom), "Linked heading clears the header");
+  const intro = section.locator(".design-intro");
+  await intro.selectText();
+  assert.equal(await page.evaluate(() => getSelection().toString()), await intro.textContent());
+
+  const toggle = page.locator("[data-theme-toggle]");
+  for (let i = 0; i < (enabled ? 2 : 1); i++) {
+    assert(await section.evaluate((el, enabled) => {
+      const selection = getComputedStyle(el.querySelector(".design-intro"), "::selection");
+      const swatches = el.querySelectorAll(".design-swatch");
+      return ["--color-selection-highlight", "--color-selection-ink"].every((token, index) => {
+        const swatch = swatches[index];
+        const color = getComputedStyle(swatch.querySelector(".design-fill")).backgroundColor;
+        return color === (index ? selection.color : selection.backgroundColor) &&
+          swatch.querySelector("code").textContent === token &&
+          (!enabled || swatch.querySelector(".design-color-value").textContent === getComputedStyle(el).getPropertyValue(token).trim());
+      });
+    }, enabled), "Swatches and live hex values match the native selection in the current theme");
+    if (enabled) {
+      const before = await page.locator("html").getAttribute("data-theme");
+      await toggle.press("Enter");
+      assert.equal(await page.locator("html").getAttribute("data-theme"), before === "dark" ? "light" : "dark");
+    }
+  }
+}
+
 async function checkNoteLanding(page, kind) {
   const active = page.locator(`${kind}[data-note-highlight="settled"]`);
   await active.waitFor();
@@ -853,6 +884,7 @@ try {
             }
           }
           if (route === "/") await checkNews(page);
+          if (route === "/design-color.html") await checkSelectionGuide(page, javaScriptEnabled);
           if (route === "/pointing.html") await checkArticle(page, javaScriptEnabled, options.hasTouch);
           await settle(page, javaScriptEnabled);
           await checkStructure(page, javaScriptEnabled);

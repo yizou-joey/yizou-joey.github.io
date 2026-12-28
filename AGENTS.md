@@ -36,6 +36,12 @@ All site and design-guide content must follow `DESIGN.md`. Before adding or chan
 
 Before changing a style, inventory its semantic behavior family across source entries, renderers, shared styles and overrides, and final build pages. Promote an accepted experiment back to its shared primitive and remove temporary scopes; document exceptions by responsibility rather than copying states into each page. See `DESIGN.md` for the link family map.
 
+## Design Decisions And Communication
+
+- Distinguish explicit user requirements and confirmations, choices made by the assistant, and inferred preferences. State which aspects of an external reference apply. Keep inferred preferences provisional and promote only confirmed general principles to shared guidance. Approval of one implementation leaves its parameters local to that context.
+- Record material trade-offs as they arise: the reader's task, the choice and its scope, why it fits, and the alternatives actually considered. Distinguish experiments, discussion, user rejections and later suggestions. Keep the reasons for rejected options and revisit them only when the constraints change.
+- Keep progress updates to meaningful changes. At delivery, briefly list each unprompted design decision with its alternatives and rationale. Separate the intended outcome from current parameters and exceptions, and distinguish automated browser checks from physical-device verification.
+
 ## Testing Guidelines
 
 There is no unit-test framework or coverage threshold. Run `npm run check` before merging; it includes `npm run build`, so a separate build is unnecessary unless subsequent changes require another validation. For visual or interaction changes, inspect all published pages at desktop and mobile widths, test light/dark favicon behavior when relevant, and verify `prefers-reduced-motion: reduce` states. Confirm generated `dist/*.html` contains the expected static content.

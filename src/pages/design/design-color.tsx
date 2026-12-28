@@ -2,7 +2,7 @@ import DesignNavigation from "./navigation";
 
 export const metadata = {
   title: "Color | Design Guide | Yi Zou",
-  description: "Color palette and venue colors of the academic website of Yi Zou.",
+  description: "Site palette, text selection and venue colors on Yi Zou’s academic website.",
 };
 
 export default function DesignColorPage() {
@@ -29,6 +29,15 @@ export default function DesignColorPage() {
             <div className="design-swatch"><div className="design-fill design-fill-award"></div><div><strong className="type-title-section">Award</strong><code>--color-award-text</code><small className="type-body-sm">Award text</small></div></div>
             <div className="design-swatch"><div className="design-fill design-fill-resource"></div><div><strong className="type-title-section">Resource</strong><code>--color-resource-link</code><small className="type-body-sm">Research resources</small></div></div>
           </div>
+        </section>
+        <section className="design-section" id="selection">
+          <div className="section-heading-row"><h2 className="type-title-section">Text Selection</h2></div>
+          <p className="design-intro">Select a few words to see both colors together: “The thinner the strip, the more precisely each tap had to land.”</p>
+          <div className="design-palette">
+            <div className="design-swatch"><div className="design-fill design-fill-selection-highlight"></div><div><strong className="type-title-section">Selection Background</strong><code>--color-selection-highlight</code><small className="type-body-sm">Fill behind selected text</small></div></div>
+            <div className="design-swatch"><div className="design-fill design-fill-selection-ink"></div><div><strong className="type-title-section">Selected Text</strong><code>--color-selection-ink</code><small className="type-body-sm">Ink over the selection</small></div></div>
+          </div>
+          <p className="design-caption">Open the <a className="inline-link" href="/pointing.html#reference-1">first reference</a> and follow its number back to this sentence. The same colors briefly mark the passage without selecting it.</p>
         </section>
         <section className="design-section" id="venues">
           <div className="section-heading-row"><h2 className="type-title-section">Venue Colors</h2></div>

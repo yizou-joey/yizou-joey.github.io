@@ -22,7 +22,7 @@ export default function DesignPage() {
           <ul className="design-characteristics">
             <li><strong>Paper and ink</strong><span>Warm paper and near-black ink in both themes, with muted text for supporting information.</span></li>
             <li><strong>Editorial hierarchy</strong><span>Serif titles and narrative text, with quieter sans-serif for interface labels and subsections.</span></li>
-            <li><strong>Meaningful accent</strong><span>Accent color marks venues and awards only. State changes use visible focus and restrained motion.</span></li>
+            <li><strong>Meaningful accent</strong><span>Color identifies venues and awards, marks selected text and helps readers find a passage after a jump.</span></li>
             <li><strong>Reflow over breakpoints</strong><span>Content adapts to available width rather than device names, and never clips to keep a composition.</span></li>
           </ul>
           <p className="design-intro">Best suited to a research archive, publication list, and long-form personal writing. For the rules behind each idea, see <a className="inline-link" href="/design-principles.html">Design Principles in Practice</a>.</p>

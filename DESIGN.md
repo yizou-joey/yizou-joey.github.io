@@ -9,9 +9,12 @@ The visual reference is itself an example of this design system, not just a desc
 ## Visual Direction And Boundaries
 
 - Content comes before decoration. Establish reading order with type, alignment, whitespace, and fine dividers, not default cards, heavy shadows, glows, or animation.
-- Reuse visual and interaction rules for the same semantics. Scope an exception only when its distinct responsibility cannot be met by the shared rule.
+- Reuse rules when the content role, reader's task and context match. Limit exceptions to the responsibility that differs. A project abstract and a standalone article share narrative type, while the key image gives the project a different layout.
+- Specify what an external reference contributes. A reference for academic typesetting or reading interactions leaves the site's color palette in place.
 - Treat a page as a continuous reading space. On narrow screens, allow wrapping, growth, and reflow rather than clipping essential content to preserve a composition.
-- Reserve decorative emphasis for meaningful roles such as venue and award. `--color-link-hover` is interaction feedback for links, not decoration. Communicate actions and state changes clearly, with visible focus and motion that supports understanding.
+- Match feedback to the reader's attention. A subtle tint can reinforce a title already under the pointer. After a jump, the destination must be easy to find without the pointer. Keep keyboard focus visible in both cases.
+- Identify the content a marker refers to before measuring its position. Use the full passage after wrapping to place the highlight and guide the reader back to it.
+- Choose an existing semantic color first. For stronger emphasis, review the area covered, spacing, hierarchy and duration. Explain the need for a color change and check every affected use in both themes.
 
 ## Color And Themes
 
@@ -23,13 +26,17 @@ The [Color page](/design-color.html) shows these tokens live, with copyable name
 | Text | `--color-ink` | `#15120f` | `#e7e5e2` |
 | Link hover and keyboard focus text and underline | `--color-link-hover` | `#0066cc` | `#2997ff` |
 | Focus ring | `--color-apple-blue` | `#0071e3` | `#0071e3` |
+| Selection background | `--color-selection-highlight` | `#fef08a` | `#665126` |
+| Selected text | `--color-selection-ink` | `#15120f` | `#fff4da` |
 | Supporting information | `--color-muted` | `#73716c` | `#a6a39e` |
 | Subtle divider | `--color-line` | `#f2f1ee` | `#2f2e2b` |
 | Warm divider | `--color-border-warm` | `#dfdcd4` | `#3b3a37` |
 | Award text | `--color-award-text` | `#b85a00` | `#f2cb00` |
 | Resource links | `--color-resource-link` | `#92400e` | `#bd8c6e` |
 
-Accent colors are semantic, not arbitrary decoration. Conferences use their corresponding `--color-venue-*-text` everywhere they appear, including news links and project labels, so the same conference has one text color per theme; dark mode raises text brightness while preserving the source hue. Stickers use the same image in both themes, with only the shadow adjusted. The footer illustration uses multiply in light mode and normal blending in dark mode. The theme button names its destination; content remains readable without JavaScript.
+Use the [selection colors](/design-color.html#selection) together for native `::selection` and temporary highlights after article jumps. The guide shows the pair with `.design-fill-selection-highlight` and `.design-fill-selection-ink`. Readers can select the example text themselves. Article highlights use CSS and leave selection and copying to the browser.
+
+Reserve decorative emphasis for meaningful roles such as venue and award. `--color-link-hover` provides interaction feedback for links. Conferences use their corresponding `--color-venue-*-text` everywhere they appear, including news links and project labels, so the same conference has one text color per theme; dark mode raises text brightness while preserving the source hue. Stickers use the same image in both themes, with only the shadow adjusted. The footer illustration uses multiply in light mode and normal blending in dark mode. The theme button names its destination; content remains readable without JavaScript.
 
 | Venue | Source token / color | Text token | Light | Dark |
 | --- | --- | --- | --- | --- |
@@ -55,7 +62,7 @@ Accent colors are semantic, not arbitrary decoration. Conferences use their corr
 - Use `.page-gutter` and `.section-rail-l1` / `.section-rail-l2`. Their rail maximums are 1100px and 1060px respectively; the header maximum is 1280px. Choose `--space-*` tokens: common section spacing is 48px, heading-to-content 32px, and list-item spacing 24px; fluid gutters range from 16–32px.
 - Adapt to available width, not device names. The homepage changes to two columns at `56.25em`; `37.5em` adjusts identity details. Service tooltip CSS and JavaScript share `64em`. Check both sides and synchronize scripts when changing breakpoints.
 - The design guide uses one shared page navigation. At `56.25em` wide it sits beside the content and aligns with the top of the page introduction. It stays expanded and sticks while scrolling only when the viewport is also at least `36em` tall; at narrower widths it sits above the content.
-- The guide navigation's sticky offset matches its initial position: the shared header row and divider heights (`--site-header-row-height`, `--site-header-rule-height`) plus the page's `--space-48` top padding. This keeps the outline stationary between guide pages when navigating from a scrolled document; the document's bottom boundary still limits sticky positioning.
+- The guide navigation's sticky offset and `.design-section` scroll margin share `--design-content-start`: the header row and divider heights (`--site-header-row-height`, `--site-header-rule-height`) plus the page's `--space-48` top padding. This keeps the outline stationary and linked section headings clear of the header. The document's bottom boundary still limits positioning.
 - Guide navigation links use `.type-nav` (0.8125rem, regular weight). Group titles such as Start, Foundations, and Guide are navigation labels rather than section headings: they are `<p>` elements using `.type-label` in `--color-muted` (0.75rem, weight 600). Do not style them with `.type-title-section` or `.type-title-subsection`.
 - The guide content column applies `--space-section-between` once between its introduction and sections. Section headings keep `--space-section-heading-content`; the introduction and sections do not add padding to the shared gap.
 - [Flexible Layout](/design-principles.html#responsive) summarizes the reflow principle. On desktop the names lead, followed by the biography and the portrait group in a shared row. Center `.profile-aside` against the biography, with a square portrait up to 248px, 20px of space, then the location and contact links. Let the text set the height naturally. Recent News is a separate full-width section before Selected Projects. Below `56.25em`, the name stack, portrait frame and contact panel stretch to the same grid row height. Center the square photo within its frame. On touch screens, reserve 44px targets for the links only; the location is plain text. The biography spans the full width below. Below `37.5em`, identity type and spacing get more compact without changing that order. At a profile content width of `calc(21.25rem - 40px)` or less, the names span their own row above a smaller portrait and contacts.
@@ -73,9 +80,9 @@ Accent colors are semantic, not arbitrary decoration. Conferences use their corr
 - Set all markers and return numbers in the prose family `--font-serif-sc`. Superscript the footnote number and the entire bracketed source number in prose and end lists. Keep markers with the preceding word, using prose color, a transparent resting underline and shared `.inline-link` feedback.
 - `.article-notes` is one ordered list in first-mention order. Keep each entry once, with no hover preview. At narrow widths and without JavaScript, show a single end section titled “Notes and References” when both types occur. Use “Footnotes” or “References” for a single type. Project BibTeX remains separate.
 - On wide standalone articles, `[data-margin-notes]` places this list in the right margin. Align entries with their first markers, stacking closely spaced entries with a 16px gap. Reserve extra space only to clear wide figures and the footer. Use `--color-muted` and 0.8125rem serif type at 1.4 line height, inset 12px from a warm vertical rule. Put the underlined return number on its own line, flush with the text below it.
-- Only the number returns to the last marker followed (the first without JavaScript). Keep links within notes and source titles independent. Preserve native fragments, history and focus. At build time, `.article-passage` groups the sentence a marker explains, including inline links, math and the marker. Authors can specify an exact range with `<Passage>`.
-- Align the vertical center of the whole passage or `.article-note` at 38% of the visible viewport height. Keep the current position if the whole target is visible and its center is within 12% of the viewport height on either side of this point. Keep the start of a tall target below the header and respect page boundaries. Native links retain a 38dvh scroll margin without scripting.
-- Use a critically damped spring (0.4s response) for pointer-initiated jumps. Retarget from the current position and velocity without overshoot. Wheel, touch and keyboard scrolling interrupt it. Keyboard navigation and reduced motion land directly.
+- Only the number returns to the last marker followed (the first without JavaScript). Keep links within notes and source titles independent. Preserve native fragments, history and focus. At build time, `.article-passage` groups the sentence a marker explains, including inline links, math and the marker. For ambiguous sentence boundaries or a reference spanning multiple sentences, authors can specify the exact range with `<Passage>`.
+- Align the vertical center of the whole passage or `.article-note` at 38% of the visible viewport height. Keep the current position if the whole target is visible and its center falls between 26% and 50% of that height. Keep the start of a tall target below the header and respect page boundaries. Native links retain a 38dvh scroll margin without scripting.
+- Use a critically damped spring for pointer-initiated jumps. The 0.4s response controls the spring; settling time varies with distance and incoming velocity. Retarget from the current position and velocity without overshoot. Wheel, touch and keyboard scrolling interrupt it. Keyboard navigation and reduced motion land directly.
 - Readers need to locate the destination without a pointer over it. Use the existing `::selection` pair (`--color-selection-highlight` and `--color-selection-ink`) for `[data-note-highlight]`. Extend the fill by 2px around each line fragment and 4px around a complete entry without shifting text, changing the selection, or hiding focus. Keep the lighter Selected Projects hover treatment independent.
 - Fade in near the destination over `--link-feedback-duration` (140ms). Hold for 1.5s after landing, then fade out over 600ms. Replace the previous highlight on a new jump. Reduced motion retains the static hold.
 
@@ -88,7 +95,7 @@ Accent colors are semantic, not arbitrary decoration. Conferences use their corr
 
 - Corners follow responsibility, not a universal card scale. Reading areas remain open and square by default; a 2px radius softens fine link focus outlines, while compact navigation and theme controls use 4px.
 - Project media and citation frames and the visual guide's swatches use 8px. Badges use `--radius-badge` (999px). Swatch framing is for the guide and does not turn ordinary site content into cards.
-- Both swatch groups share the same grid and color sample geometry. A single-column palette places the color sample beside the token and description instead of stretching it above the text.
+- All swatch groups share the same grid and color sample geometry. A single-column palette places the color sample beside the token and description instead of stretching it above the text.
 
 ## Components And Interaction States
 

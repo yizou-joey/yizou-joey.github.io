@@ -45,15 +45,17 @@ acknowledgments and appendices as sections.
 Use `[^detail]` at the phrase a note explains. Define it once with
 `[^detail]: ...`. Cite sources with `<Cite id="example" />`. Footnotes and
 references have separate numbering and share one list in first-mention order.
-Wide standalone articles show the list in the right margin. Narrow screens
-and pages without JavaScript show it at the end under “Notes and References”.
+Wide standalone articles with JavaScript show the list in the right margin.
+On narrow screens, in project pages and without JavaScript, the list follows
+the article text. A mixed list uses “Notes and References”. A single type
+uses its own heading, “Footnotes” or “References”.
 Only the number links back. Markdown links and source titles keep their own destinations.
 Reuse the same footnote label or citation ID for repeated mentions. Each
 entry has one return number that links to the most recently followed mention
 or, without JavaScript, to the first mention.
 
-The return number highlights the sentence containing its marker. A marker
-after closing punctuation belongs to the preceding sentence. Inline links,
+With JavaScript, the return number highlights the sentence containing its
+marker. A marker after closing punctuation belongs to the preceding sentence. Inline links,
 emphasis and math stay intact. For a phrase, several sentences, or an ambiguous
 abbreviation, wrap the exact passage and its marker together within a paragraph:
 

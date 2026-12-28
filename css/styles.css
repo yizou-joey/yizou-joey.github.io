@@ -16,7 +16,7 @@
 .design-nav { display: flex; flex-wrap: wrap; gap: var(--space-12) var(--space-24); border-block: 1px solid var(--color-border-warm); padding: var(--space-16) 0; font-size: .875rem; }
 .design-nav a { color: var(--color-muted); text-decoration: none; }
 .design-nav a:hover, .design-nav a:focus-visible { color: var(--color-ink); text-decoration: underline; }
-.design-section { scroll-margin-top: 2rem; }
+.design-section { scroll-margin-block-start: var(--design-content-start); }
 .design-section > .section-heading-row { margin-bottom: var(--space-section-heading-content); }
 .design-intro { max-width: 45rem; color: var(--color-muted); margin: 0 0 var(--space-32); }
 .design-page :not(pre) > code { font-family: ui-monospace, monospace; font-size: .75rem; overflow-wrap: anywhere; }
@@ -63,6 +63,8 @@
 .design-prose-link-demo { color: var(--color-ink); }
 .design-fill-link-hover { background: var(--color-link-hover); }
 .design-fill-focus { background: var(--color-apple-blue); }
+.design-fill-selection-highlight { background: var(--color-selection-highlight); }
+.design-fill-selection-ink { background: var(--color-selection-ink); }
 .design-interaction { padding-top: var(--space-32); border-top: 1px solid var(--color-border-warm); }
 .design-interaction:not(:first-child) { margin-block-start: var(--space-32); }
 .design-interaction > h3 { margin-bottom: var(--space-12); }
@@ -123,7 +125,10 @@
 .design-award { color: var(--color-award-text); font-weight: 600; }
 @media (max-width: 40em) { .design-hero { padding-block-start: var(--space-24); } .design-type-row { grid-template-columns: minmax(0, 1fr); grid-template-areas: "name" "sample" "metrics"; gap: var(--space-8); } .design-timings > div { grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-4) var(--space-12); } .design-timings i { grid-column: 1 / -1; grid-row: 2; } .design-timings b { grid-column: 2; grid-row: 1; } }
 /* === Component: design guide document shell and navigation === */
-.design-doc { display: block; }
+.design-doc {
+  --design-content-start: calc(var(--site-header-row-height) + var(--site-header-rule-height) + var(--space-48));
+  display: block;
+}
 .design-doc-main { display: flex; flex-direction: column; gap: var(--space-section-between); min-width: 0; }
 .design-doc-nav {
   display: flex;
@@ -169,7 +174,7 @@
 /* Stick the grid item, not the nav inside its same-height injection wrapper. */
 @media (min-width: 56.25em) and (min-height: 36em) {
   /* Match the introduction's initial position, including the header divider. */
-  .design-doc > #design-doc-nav { position: sticky; inset-block-start: calc(var(--site-header-row-height) + var(--site-header-rule-height) + var(--space-48)); }
+  .design-doc > #design-doc-nav { position: sticky; inset-block-start: var(--design-content-start); }
 }
 
 @font-face {

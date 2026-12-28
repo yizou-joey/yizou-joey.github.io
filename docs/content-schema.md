@@ -33,8 +33,8 @@ A paragraph with a footnote[^detail] and a source. <Cite id="example" />
 [^detail]: This note can be referenced more than once.
 ```
 
-`toc: true` shows a static sidebar at 60em and above. For long articles,
-set `mobileToc: true` to add a collapsed Contents list below 60em, after
+`toc: true` shows a static outline in the left margin when both margins fit.
+For long articles, set `mobileToc: true` to add a collapsed Contents list on narrower screens, after
 the introduction and before the first `##` heading. These independent options
 default to false. Both lists use the same `##` anchors. References are optional.
 
@@ -42,7 +42,10 @@ Use `##` and `###` for sections,
 GFM tables, fenced code, `$...$` inline and `$$` on separate lines for
 display math. Figures accept `body` (default), `wide` or `page` and can wrap
 custom React illustrations registered in `build/react-pages.tsx`. Write
-acknowledgments and appendices as sections. Footnotes and references follow.
+acknowledgments and appendices as sections. References follow the main text.
+Numbered footnotes move beside their first paragraph on wide screens and
+stay at the end on narrow screens or without JavaScript. Use `<Sidenote>`
+for an unnumbered note immediately after the paragraph it explains.
 Reuse the same footnote label or citation ID for repeated mentions. Each
 entry has one return number that links to the most recently followed mention
 or, without JavaScript, to the first mention.

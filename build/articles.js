@@ -74,6 +74,8 @@ export async function compileArticle(source, embedded = false) {
         if (!references.has(key)) references.set(key, { ...entry, number: references.size + 1, occurrences: 0 });
         const ref = references.get(key);
         const id = `cite-${ref.number}-${++ref.occurrences}`;
+        const previous = parent.children[index - 1];
+        if (previous?.type === "text") previous.value = previous.value.trimEnd();
         parent.children[index] = {
           type: "link", url: `#reference-${ref.number}`,
           data: { hProperties: { id, "data-cite": "", "aria-label": `Reference ${ref.number}` } },

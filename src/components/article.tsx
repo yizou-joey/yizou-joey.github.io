@@ -35,7 +35,7 @@ function NoteEntry({ id, number, href, footnote, children }: {
   return <li id={id} className="article-note">
     <a data-backlink="" className="inline-link" href={href}
       aria-label={`Return to ${footnote ? "footnote" : "citation"} ${number} in the text`}>
-      {footnote ? <sup>{number}</sup> : `[${number}]`}
+      <sup>{footnote ? number : `[${number}]`}</sup>
     </a>
     <div>{children}</div>
   </li>;
@@ -45,7 +45,10 @@ const components: MDXComponents = {
   Figure,
   Sidenote: ({ children }: { children: ReactNode }) => <aside className="article-aside">{children}</aside>,
   h3: (props) => <h3 {...props} className="type-title-subsection" />,
-  a: (props) => <a {...props} className="inline-link" />,
+  a: (props) => {
+    const link = <a {...props} className="inline-link" />;
+    return "data-cite" in props ? <sup>{link}</sup> : link;
+  },
   li: (props: ComponentProps<"li"> & { "data-note-number"?: string; "data-note-return"?: string }) =>
     props["data-note-number"] && props["data-note-return"]
       ? <NoteEntry id={props.id} number={props["data-note-number"]} href={props["data-note-return"]} footnote>

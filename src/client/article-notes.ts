@@ -9,6 +9,63 @@ const resize = new ResizeObserver(syncTabStops);
 scrollRegions.forEach((region) => resize.observe(region));
 void document.fonts.ready.then(syncTabStops);
 
+// Move each original footnote once, next to the block with its first mention.
+// Retaining the same node keeps its fragment, rich content and return link intact.
+function setupMarginNotes(body: HTMLElement, section: HTMLElement, list: HTMLOListElement) {
+  const entries = Array.from(list.children);
+  const groups = new Map<Element, Element[]>();
+  for (const entry of entries) {
+    const back = entry.querySelector<HTMLAnchorElement>("[data-backlink]");
+    const ref = back && document.getElementById(back.hash.slice(1));
+    const block = ref?.closest(".article-body > *");
+    if (!block || block.parentElement !== body || block.matches("section, aside, figure")) continue;
+    const notes = groups.get(block) ?? [];
+    notes.push(entry);
+    groups.set(block, notes);
+  }
+  const additions: Element[] = [];
+  let inMargin = false;
+  function update() {
+    const wide = getComputedStyle(body).getPropertyValue("--article-margins").trim() === "1";
+    if (wide === inMargin) return;
+    inMargin = wide;
+    if (wide) {
+      for (const [block, notes] of groups) {
+        const margin = document.createElement("ol");
+        margin.className = "article-margin-notes";
+        margin.setAttribute("role", "list");
+        margin.setAttribute("aria-label", "Footnotes");
+        margin.append(...notes);
+        const aside = block.nextElementSibling;
+        if (aside?.matches(".article-aside")) {
+          aside.append(margin);
+          additions.push(margin);
+        } else {
+          const wrapper = document.createElement("aside");
+          wrapper.className = "article-aside";
+          wrapper.append(margin);
+          block.after(wrapper);
+          additions.push(wrapper);
+        }
+      }
+      section.hidden = list.childElementCount === 0;
+    } else {
+      section.hidden = false;
+      list.append(...entries);
+      for (const element of additions.splice(0)) element.remove();
+    }
+  }
+  update();
+  // Moving notes changes the body's height. Finish the resize delivery before
+  // writing the new layout so that it cannot trigger a resize feedback loop.
+  new ResizeObserver(() => requestAnimationFrame(update)).observe(body);
+}
+
+const body = document.querySelector<HTMLElement>(".article-page .article-body");
+const footnotes = body?.querySelector<HTMLElement>(":scope > .footnotes");
+const list = footnotes?.querySelector(":scope > ol");
+if (body && footnotes && list instanceof HTMLOListElement) setupMarginNotes(body, footnotes, list);
+
 // Keep the original anchor and its destination available for touch and no-JS reading.
 const preview = document.createElement("div");
 preview.className = "article-note-preview type-body-sm";
@@ -33,6 +90,10 @@ function showPreview(link: HTMLAnchorElement) {
   const target = document.getElementById(link.hash.slice(1));
   if (!target) return;
   closePreview();
+  if (target.closest(".article-margin-notes")) {
+    const box = target.getBoundingClientRect();
+    if (box.top >= 0 && box.bottom <= innerHeight) return;
+  }
   const copy = target.cloneNode(true) as HTMLElement;
   copy.querySelectorAll("[data-backlink], annotation").forEach((el) => el.remove());
   preview.textContent = copy.textContent?.trim() ?? "";

@@ -626,14 +626,26 @@ async function checkEntryPreviews(page, route, touch) {
 
 
 async function checkArticle(page, enabled, touch) {
-  const widths = await page.locator(".article-body").evaluate((body) =>
-    [":scope > p", "[data-width=wide]", "[data-width=page]"].map((selector) =>
-      body.querySelector(selector).getBoundingClientRect().width));
-  if (page.viewportSize().width >= 960) assert.deepEqual(widths, [708, 884, 1060]);
-  else assert.equal(new Set(widths).size, 1);
+  const layout = await page.locator(".article-page > article").evaluate((article) => {
+    const box = (selector) => article.querySelector(selector).getBoundingClientRect();
+    const bounds = article.getBoundingClientRect();
+    const center = bounds.left + bounds.width / 2;
+    const elements = [".article-header > div", ".article-body > p", ".article-table", "pre",
+      ".article-body > .katex", ".article-references", "[data-width=wide]", "[data-width=page]"];
+    return {
+      available: bounds.width,
+      widths: elements.map((selector) => box(selector).width),
+      offsets: elements.map((selector) => box(selector).left + box(selector).width / 2 - center),
+      leftGap: box(".article-body > p").left - box(".article-header .article-outline").right,
+      rightGap: box(".article-aside").left - box(".article-body > p").right,
+    };
+  });
+  assert(layout.offsets.every((offset) => Math.abs(offset) < 1), "Text and figures share the page center");
+  assert.deepEqual(layout.widths, [708, 708, 708, 708, 708, 708, 884, 1060].map((w) => Math.min(w, layout.available)));
   assert.equal(await page.locator("math[display=block]").count(), 1);
   const outline = page.locator(".article-header .article-outline");
-  const wide = page.viewportSize().width >= 960;
+  const wide = layout.available >= 1124;
+  if (wide) assert(layout.leftGap >= 31 && layout.rightGap >= 31, "Margins must clear the reading column");
   assert.equal(await outline.isVisible(), wide);
   assert.equal(await outline.locator("a:visible").count(), wide ? 3 : 0);
   assert.equal(await page.locator(".article-outline details").count(), 0);
@@ -649,15 +661,26 @@ async function checkArticle(page, enabled, touch) {
   }
   assert.deepEqual(await page.locator(".article-note > [data-backlink]").allTextContents(), ["1", "[1]", "[2]"]);
   assert.equal(await page.locator('.article-references a[href^="https://doi.org/"]').count(), 2);
-  assert.equal(await page.locator(".article-references").evaluate((el) => {
-    const gap = el.getBoundingClientRect().top - el.previousElementSibling.getBoundingClientRect().bottom;
-    return getComputedStyle(el).borderTopWidth === "0px" && Math.round(gap) === 24;
-  }), true);
+  const inMargin = enabled && wide;
+  assert.equal(await page.locator(".article-margin-notes .article-note").count(), Number(inMargin));
+  assert.equal(await page.locator(".footnotes").isVisible(), !inMargin);
+  assert.equal(await page.locator(".article-body sup > a:is([data-footnote-ref], [data-cite])").count(), 6);
+  assert.equal(await page.locator(".article-note > [data-backlink] > sup").count(), 3);
+  if (!inMargin) {
+    assert(await page.locator(".article-references").evaluate((el) => {
+      const gap = el.getBoundingClientRect().top - el.previousElementSibling.getBoundingClientRect().bottom;
+      return getComputedStyle(el).borderTopWidth === "0px" && Math.round(gap) === 24;
+    }));
+  }
   for (const selector of ["[data-footnote-ref]", "[data-cite]"]) {
     const link = page.locator(selector).first();
     const target = await link.getAttribute("href");
     const id = await link.getAttribute("id");
-    if (enabled && !touch) {
+    if (inMargin && selector === "[data-footnote-ref]") {
+      await link.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await link.hover();
+      assert(!await page.locator(".article-note-preview").isVisible(), "A visible margin note needs no duplicate popup");
+    } else if (enabled && !touch) {
       const preview = page.locator(".article-note-preview");
       await link.evaluate((el) => el.scrollIntoView({ block: "center" }));
       await settle(page, true);

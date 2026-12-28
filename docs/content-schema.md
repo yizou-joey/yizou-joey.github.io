@@ -40,11 +40,14 @@ Use `##` and `###` for sections,
 GFM tables, fenced code, `$...$` inline and `$$` on separate lines for
 display math. Figures accept `body` (default), `wide` or `page` and can wrap
 custom React illustrations registered in `build/react-pages.tsx`. Write
-acknowledgments and appendices as sections. References follow the main text.
-Use `[^detail]` at the exact phrase a note explains. Define it once with
-`[^detail]: ...`. Wide articles place the note beside its first marker;
-narrow screens and pages without JavaScript show it in Footnotes at the end.
-Only the number links back. Markdown links inside a note work as usual.
+acknowledgments and appendices as sections.
+
+Use `[^detail]` at the phrase a note explains. Define it once with
+`[^detail]: ...`. Cite sources with `<Cite id="example" />`. Footnotes and
+references have separate numbering and share one list in first-mention order.
+Wide standalone articles show the list in the right margin. Narrow screens
+and pages without JavaScript show it at the end under “Notes and References”.
+Only the number links back. Markdown links and source titles keep their own destinations.
 Reuse the same footnote label or citation ID for repeated mentions. Each
 entry has one return number that links to the most recently followed mention
 or, without JavaScript, to the first mention.

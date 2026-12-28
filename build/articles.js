@@ -18,24 +18,52 @@ export async function readArticle(file, embedded = false) {
   return compileArticle(await readFile(source, "utf8"), embedded);
 }
 
-// GFM appends one arrow per occurrence to the final paragraph (or the li).
-// Keep the first destination for the static number, including multi-block notes.
-function numberFootnotes() {
+// Keep one static list in first-mention order, including when scripts are disabled.
+function collectNotes(references) {
   return (tree) => {
     const section = tree.children.find((node) => node.properties?.dataFootnotes);
     const list = section?.children.find((node) => node.tagName === "ol");
-    if (!list) return;
-    list.properties.role = "list";
-    let number = 0;
-    for (const item of list.children.filter((node) => node.tagName === "li")) {
+    const notes = list?.children.filter((node) => node.tagName === "li") ?? [];
+    if (!notes.length && !references.size) return;
+    const entries = new Map();
+    for (const [index, item] of notes.entries()) {
+      // Replace GFM's row of return arrows with a single linked number.
       visit(item, "element", (node, index, parent) => {
         if (node.properties.dataFootnoteBackref === undefined) return;
-        item.properties["data-note-number"] = String(++number);
         item.properties["data-note-return"] = node.properties.href;
         parent.children.splice(index);
         return EXIT;
       });
+      item.properties["data-note-number"] = String(index + 1);
+      entries.set(`#${item.properties.id}`, item);
     }
+    for (const { number, title, url, source } of references.values()) {
+      const id = `reference-${number}`;
+      entries.set(`#${id}`, {
+        type: "element", tagName: "li",
+        properties: { id, "data-note-number": String(number), "data-note-return": `#cite-${number}-1`, "data-source": true },
+        children: [
+          { type: "element", tagName: "a", properties: { href: url }, children: [{ type: "text", value: title }] },
+          { type: "text", value: `. ${source}` },
+        ],
+      });
+    }
+    const ordered = [];
+    visit(tree, "element", ({ properties }) => {
+      const entry = entries.get(properties.href);
+      if (entry && entry.properties["data-note-return"] === `#${properties.id}`) ordered.push(entry);
+    });
+    if (ordered.length !== entries.size) throw new Error("Each article note needs a matching marker");
+    if (section) tree.children.splice(tree.children.indexOf(section), 1);
+    const title = notes.length && references.size ? "Notes and References" : notes.length ? "Footnotes" : "References";
+    tree.children.push({
+      type: "element", tagName: "section",
+      properties: { className: ["article-notes"], id: "references", "aria-labelledby": "footnote-label" },
+      children: [
+        { type: "element", tagName: "h2", properties: { id: "footnote-label" }, children: [{ type: "text", value: title }] },
+        { type: "element", tagName: "ol", properties: { role: "list" }, children: ordered },
+      ],
+    });
   };
 }
 
@@ -87,7 +115,7 @@ export async function compileArticle(source, embedded = false) {
   const { default: Body } = await evaluate(source.slice(header?.[0].length ?? 0), {
     ...runtime,
     remarkPlugins: [remarkGfm, remarkMath, indexArticle],
-    rehypePlugins: [numberFootnotes, [rehypeKatex, { output: "mathml", strict: "error" }]],
+    rehypePlugins: [[collectNotes, references], [rehypeKatex, { output: "mathml", strict: "error" }]],
   });
   return { meta, headings, references: [...references.values()], Body };
 }

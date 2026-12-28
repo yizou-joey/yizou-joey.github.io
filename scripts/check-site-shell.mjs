@@ -22,6 +22,8 @@ for (const file of pageFiles) {
     assert.doesNotMatch(html, /\s<sup><a [^>]*data-cite=/);
     assert.equal((html.match(/data-backlink[^>]*><sup>\[\d+\]<\/sup>/g) || []).length, 2);
     assert.equal((html.match(/data-backlink=/g) || []).length, 4);
+    assert.equal((html.match(/class="article-notes"/g) || []).length, 1);
+    assert.match(html, /Notes and References<\/h2><ol role="list">/);
     assert.match(html, /data-backlink[^>]+href="#user-content-fnref-distance"[^>]*><sup>1<\/sup>/);
     assert.match(html, /data-backlink[^>]+href="#user-content-fnref-width"[^>]*><sup>2<\/sup>/);
     for (const number of [1, 2]) {
@@ -98,6 +100,22 @@ for (const id of ["first", "second"]) {
 }
 await assert.rejects(compileArticle('Source <Cite id="missing" />', true), /Invalid article reference/);
 await assert.rejects(compileArticle("No metadata"), /Missing article front matter/);
+
+const mixed = await compileArticle(`---
+references:
+  source:
+    title: A source
+    source: Journal
+    url: https://example.org/
+---
+First. <Cite id="source" /> Then a note.[^detail] Again. <Cite id="source" />
+
+[^detail]: A note.`, true);
+const mixedHtml = renderToStaticMarkup(createElement(ArticlePage, {
+  article: { ...mixed, meta: longArticle.meta },
+}));
+assert.deepEqual([...mixedHtml.matchAll(/data-backlink[^>]*><sup>(.*?)<\/sup>/g)].map((m) => m[1]), ["[1]", "1"],
+  "The static list follows first mention, including citations before footnotes");
 
 // Module registration and full reloads replace template-slot mutation.
 const config = (await import("../vite.config.js")).default;

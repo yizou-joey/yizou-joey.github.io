@@ -631,7 +631,7 @@ async function checkArticle(page, enabled, touch) {
     const bounds = article.getBoundingClientRect();
     const center = bounds.left + bounds.width / 2;
     const elements = [".article-header > div", ".article-body > p", ".article-table", "pre",
-      ".article-body > .katex", ".article-references", "[data-width=wide]", "[data-width=page]"];
+      ".article-body > .katex", "[data-width=wide]", "[data-width=page]"];
     return {
       available: bounds.width,
       widths: elements.map((selector) => box(selector).width),
@@ -640,7 +640,7 @@ async function checkArticle(page, enabled, touch) {
     };
   });
   assert(layout.offsets.every((offset) => Math.abs(offset) < 1), "Text and figures share the page center");
-  assert.deepEqual(layout.widths, [708, 708, 708, 708, 708, 708, 884, 1060].map((w) => Math.min(w, layout.available)));
+  assert.deepEqual(layout.widths, [708, 708, 708, 708, 708, 884, 1060].map((w) => Math.min(w, layout.available)));
   assert.equal(await page.locator("math[display=block]").count(), 1);
   const outline = page.locator(".article-header .article-outline");
   const wide = layout.available >= 1124;
@@ -659,12 +659,14 @@ async function checkArticle(page, enabled, touch) {
     }
   }
   assert.deepEqual(await page.locator(".article-note > [data-backlink]").allTextContents(), ["1", "2", "[1]", "[2]"]);
-  assert.equal(await page.locator('.article-references a[href^="https://doi.org/"]').count(), 2);
+  assert.equal(await page.locator('.article-notes a[href^="https://doi.org/"]').count(), 2);
   const inMargin = enabled && wide;
-  assert.equal(await page.locator(".article-aside").count(), inMargin ? 2 : 0);
-  assert.equal(await page.locator(".article-margin-notes .article-note").count(), inMargin ? 2 : 0);
-  assert.equal(await page.locator(".footnotes .article-note").count(), inMargin ? 0 : 2);
-  assert.equal(await page.locator(".footnotes").isVisible(), !inMargin);
+  const notes = page.locator(".article-notes");
+  assert.equal(await notes.count(), 1);
+  assert.equal(await notes.locator("h2").textContent(), "Notes and References");
+  assert.equal(await notes.locator("h2").isVisible(), !inMargin);
+  assert.equal(await notes.locator("ol > .article-note").count(), 4);
+  assert.equal(await page.locator(".article-note-preview").count(), 0);
   assert.equal(await page.locator(".article-body sup > a:is([data-footnote-ref], [data-cite])").count(), 7);
   assert.equal(await page.locator(".article-note > [data-backlink] > sup").count(), 4);
   assert(await page.locator(".article-body").evaluate((body) => {
@@ -672,7 +674,7 @@ async function checkArticle(page, enabled, touch) {
     return [...body.querySelectorAll("[data-footnote-ref], [data-cite], [data-backlink]")].every((el) =>
       getComputedStyle(el).fontFamily === font);
   }), "Markers and return links use the prose typeface");
-  for (const entry of await page.locator(".article-note[id^='user-content-fn-']").all()) {
+  for (const entry of await notes.locator(".article-note").all()) {
     assert(await entry.evaluate((note, inMargin) => {
       const back = note.querySelector("[data-backlink]");
       const marker = document.getElementById(back.hash.slice(1));
@@ -680,43 +682,27 @@ async function checkArticle(page, enabled, touch) {
       const text = note.querySelector("div").getBoundingClientRect();
       if (marker.hash !== `#${note.id}` || marker.textContent !== back.textContent || number.width > 24) return false;
       if (!inMargin) return number.right < text.left;
-      const paragraph = marker.closest("p").getBoundingClientRect();
       const bounds = note.getBoundingClientRect();
-      return bounds.left - paragraph.right >= 31 && Math.abs(bounds.top - marker.getBoundingClientRect().top) < 1 &&
+      const previous = note.previousElementSibling?.getBoundingClientRect();
+      const top = Math.max(marker.getBoundingClientRect().top, previous ? previous.bottom + 16 : -Infinity);
+      return bounds.left - marker.closest("p").getBoundingClientRect().right >= 31 && Math.abs(bounds.top - top) < 1 &&
         number.bottom <= text.top && Math.abs(number.left - text.left) < 1;
     }, inMargin), "Only the matching number links back, on its own line in the margin");
   }
-  if (!inMargin) {
-    assert(await page.locator(".article-references").evaluate((el) => {
-      const gap = el.getBoundingClientRect().top - el.previousElementSibling.getBoundingClientRect().bottom;
-      return getComputedStyle(el).borderTopWidth === "0px" && Math.round(gap) === 24;
-    }));
-  }
+  assert(await notes.evaluate((el, inMargin) => {
+    const prose = document.querySelector(".article-body > p").getBoundingClientRect();
+    if (!inMargin) return el.getBoundingClientRect().left === prose.left && el.getBoundingClientRect().width === prose.width;
+    const figures = [...document.querySelectorAll(".article-figure")].map((fig) => fig.getBoundingClientRect());
+    return [...el.querySelectorAll(".article-note")].every((entry) => {
+      const box = entry.getBoundingClientRect();
+      return figures.every((fig) => box.bottom <= fig.top || box.top >= fig.bottom);
+    });
+  }, inMargin), "Notes clear wide figures or share the prose measure at the end");
   const noteLink = page.locator("#user-content-fn-distance > div a");
   if (touch) await noteLink.tap();
   else await noteLink.click();
   assert.equal(new URL(page.url()).hash, "#section-three-possible-layouts", "Footnote content links keep their own destinations");
   for (const selector of ["[data-footnote-ref]", "[data-cite]"]) {
-    const link = page.locator(selector).first();
-    if (enabled && !touch && selector === "[data-footnote-ref]") {
-      await link.evaluate((el) => el.scrollIntoView({ block: "center" }));
-      await link.hover();
-      assert(!await page.locator(".article-note-preview").isVisible(), "Footnotes have a single reading location");
-    } else if (enabled && !touch) {
-      const preview = page.locator(".article-note-preview");
-      await link.evaluate((el) => el.scrollIntoView({ block: "center" }));
-      await settle(page, true);
-      await link.hover();
-      await preview.waitFor();
-      assert.doesNotMatch(await preview.innerText(), /↩|^\[?\d/);
-      await page.keyboard.press("Escape");
-      await preview.waitFor({ state: "hidden" });
-      await page.mouse.move(0, 0);
-      await link.focus();
-      await page.keyboard.press("Shift+Tab");
-      await page.keyboard.press("Tab");
-      await preview.waitFor();
-    }
     for (const occurrence of await page.locator(selector).all()) {
       const target = await occurrence.getAttribute("href");
       const back = page.locator(`${target} > [data-backlink]`);
@@ -729,7 +715,27 @@ async function checkArticle(page, enabled, touch) {
       if (touch) await back.tap();
       else await back.click();
       assert.equal(new URL(page.url()).hash, `#${origin}`);
+      if (enabled) {
+        await settle(page, true);
+        assert(await page.evaluate(() => {
+          const marker = document.querySelector(":target").getBoundingClientRect();
+          const body = document.querySelector(".article-body");
+          const flash = getComputedStyle(body, "::after");
+          const top = body.getBoundingClientRect().top + parseFloat(flash.top);
+          const atEdge = scrollY < 1 || scrollY + innerHeight >= document.documentElement.scrollHeight - 1;
+          return (atEdge || Math.abs(marker.top / innerHeight - 0.38) <= 0.121) &&
+            flash.opacity === "1" && parseFloat(flash.width) > marker.width &&
+            top <= marker.top + 1 && top + parseFloat(flash.height) >= marker.bottom - 1;
+        }), "Return to the marker's line in the reading area and highlight it");
+      }
     }
+  }
+  if (enabled) {
+    await page.waitForFunction(() => getComputedStyle(document.querySelector(".article-body"), "::after").opacity === "0");
+    assert(await page.evaluate(() => {
+      const flash = getComputedStyle(document.querySelector(".article-body"), "::after");
+      return flash.transitionDuration === (matchMedia("(prefers-reduced-motion: reduce)").matches ? "0s" : "0.2s");
+    }), "The highlight clears and respects reduced motion");
   }
 }
 

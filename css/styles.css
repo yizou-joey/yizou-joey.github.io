@@ -3598,14 +3598,33 @@ html.navigation-progress::before {
 .article-outline summary { cursor: pointer; min-height: var(--space-24); }
 .article-outline summary:focus-visible { outline: 2px solid var(--color-apple-blue); outline-offset: 2px; }
 .article-outline li { margin-top: var(--space-8); }
-.article-body { row-gap: var(--space-16); }
+.article-body { position: relative; row-gap: var(--space-16); }
 .project-page .article-body { margin-top: var(--space-48); }
 .project-page .article-body > * { grid-column: 1; }
 .article-body > h2:not(:first-child) { margin-top: var(--space-32); }
 .article-body > .article-outline + h2 { margin-top: 0; }
 .article-body > h3 { margin-top: var(--space-16); }
 .article-body [id] { scroll-margin-top: var(--space-48); }
-.article-body :target { background: var(--color-line); }
+.article-body :is(.article-note, [data-footnote-ref], [data-cite]) {
+  scroll-margin-top: 38vh;
+  scroll-margin-top: 38dvh;
+}
+.article-body::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  left: var(--note-x, 0);
+  top: var(--note-y, 0);
+  width: var(--note-width, 0);
+  height: var(--note-height, 0);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--color-ink) 6%, transparent);
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .article-body::after { transition: opacity var(--preview-duration) var(--preview-ease); }
+}
+.article-body[data-note-highlight]::after { opacity: 1; transition: none; }
 .article-body :is(ul, ol) { padding-inline-start: var(--space-24); }
 .article-body ul { list-style: disc; }
 .article-body .article-outline ul { list-style: none; padding: 0; }
@@ -3623,18 +3642,13 @@ html.navigation-progress::before {
 .article-figure { margin-block: var(--space-16); }
 .article-figure :is(img, svg, video) { width: 100%; }
 .article-figure > svg { background: var(--color-line); border-radius: 8px; }
-.article-body :is(.footnotes, .article-references) {
+.article-body > .article-notes {
   margin-top: var(--space-16);
   font-size: 0.875rem;
   border-top: 1px solid var(--color-border-warm);
   padding-top: var(--space-24);
 }
-.article-body .footnotes:not([hidden]) + .article-references {
-  margin-top: var(--space-8);
-  border: 0;
-  padding-top: 0;
-}
-.article-body :is(.footnotes, .article-references) > ol {
+.article-body .article-notes > ol {
   margin-top: var(--space-12);
   padding: 0;
   list-style: none;
@@ -3658,22 +3672,10 @@ html.navigation-progress::before {
   min-block-size: var(--space-24);
   min-inline-size: var(--space-24);
 }
-.article-body .article-margin-notes [data-backlink] {
-  --link-underline-rest-color: var(--color-link-decoration-muted);
-}
 .article-note [data-backlink] sup { font-size: inherit; }
 .article-body sup:has(> :is([data-cite], [data-footnote-ref])) { font-size: 0.875rem; }
-.article-note-preview {
-  position: fixed;
-  z-index: 10;
-  width: min(320px, calc(100vw - var(--space-32)));
-  padding: var(--space-12) var(--space-16);
-  border: 1px solid var(--color-border-warm);
-  border-radius: 8px;
-  background: var(--color-page-bg);
-  color: var(--color-ink);
-  overflow-wrap: anywhere;
-}
+/* Bind a marker to the preceding word without inserting text into copied prose. */
+.article-body sup:has(> :is([data-cite], [data-footnote-ref]))::before { content: "\2060"; }
 /* Keep two equal margins around the measure. Each needs 11rem plus a 32px gap. */
 @container article (min-width: calc(708px + 2 * (11rem + 32px))) {
   .article-header .article-outline {
@@ -3686,37 +3688,44 @@ html.navigation-progress::before {
   .article-body > .article-outline { display: none; }
   .article-body > .article-outline:not(:first-child) + h2 { margin-top: var(--space-32); }
   .article-page .article-body { --article-margins: 1; }
-  .article-page .article-body > .article-aside {
-    grid-column: 3;
-    width: min(14rem, 100% - var(--space-32));
-    margin-inline-start: var(--space-32);
+  .article-body[data-margin-notes] { padding-block-end: var(--note-clearance, 0px); }
+  .article-body[data-margin-notes] > .article-figure:is([data-width="wide"], [data-width="page"]) {
+    margin-block-start: calc(var(--space-16) + var(--note-clearance, 0px));
+  }
+  .article-body[data-margin-notes] > .article-notes {
+    position: absolute;
+    grid-column: 1 / -1;
+    inset-block-start: var(--notes-start, 0px);
+    inset-inline-start: calc((100% + var(--article-measure)) / 2 + var(--space-32));
+    width: min(14rem, (100% - var(--article-measure)) / 2 - var(--space-32));
+    margin: 0;
+    padding: 0;
+    border: 0;
     font-size: 0.8125rem;
     line-height: 1.4;
     color: var(--color-muted);
   }
-  /* Let the note continue beside the next paragraph if its margin is free. */
-  .article-aside:has(+ p):not(:has(+ p + .article-aside)) { grid-row: span 2; }
-  .article-aside .article-margin-notes {
-    display: grid;
-    row-gap: var(--space-16);
-    padding: 0;
-    list-style: none;
-  }
-  .article-margin-notes > .article-note {
+  [data-margin-notes] .article-notes > h2 { display: none; }
+  [data-margin-notes] .article-notes > ol { margin: 0; }
+  [data-margin-notes] .article-notes .article-note {
+    position: absolute;
+    inset-block-start: var(--note-offset, 0px);
+    width: 100%;
     grid-template-columns: minmax(0, 1fr);
-    margin-block-start: var(--note-offset, 0px);
+    margin: 0;
     border-inline-start: 1px solid var(--color-border-warm);
     padding-inline-start: var(--space-12);
   }
-  .article-margin-notes .article-note > [data-backlink] {
+  [data-margin-notes] .article-note > [data-backlink] {
+    --link-underline-rest-color: var(--color-link-decoration-muted);
     min-block-size: auto;
     padding: 0;
     font-size: inherit;
   }
   @media (any-pointer: coarse) {
-    .article-margin-notes .article-note > [data-backlink] { min-block-size: var(--space-24); }
+    [data-margin-notes] .article-note > [data-backlink] { min-block-size: var(--space-24); }
   }
-  .article-margin-notes [data-backlink] sup { position: static; line-height: inherit; }
+  [data-margin-notes] [data-backlink] sup { position: static; line-height: inherit; }
 }
 @media (min-width: 60em) {
   .project-title, .article-title {

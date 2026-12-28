@@ -48,9 +48,9 @@ const components: MDXComponents = {
     const link = <a {...props} className="inline-link" />;
     return "data-cite" in props ? <sup>{link}</sup> : link;
   },
-  li: (props: ComponentProps<"li"> & { "data-note-number"?: string; "data-note-return"?: string }) =>
+  li: (props: ComponentProps<"li"> & { "data-note-number"?: string; "data-note-return"?: string; "data-source"?: boolean }) =>
     props["data-note-number"] && props["data-note-return"]
-      ? <NoteEntry id={props.id} number={props["data-note-number"]} href={props["data-note-return"]} footnote>
+      ? <NoteEntry id={props.id} number={props["data-note-number"]} href={props["data-note-return"]} footnote={!props["data-source"]}>
         {props.children}
       </NoteEntry>
       : <li {...props} />,
@@ -60,15 +60,8 @@ const components: MDXComponents = {
   pre: (props: ComponentProps<"pre">) => <pre {...props} role="region" aria-label="Code sample" />,
 };
 
-interface Reference {
-  number: number;
-  title: string;
-  source: string;
-  url: string;
-}
-
 export function ArticleBody({ article, mobileToc = false }: { article: Article; mobileToc?: boolean }) {
-  const { Body, references, illustrations, headings } = article;
+  const { Body, illustrations, headings } = article;
   function SectionHeading(props: ComponentProps<"h2">) {
     return <>
       {mobileToc && props.id === headings[0]?.id && <ArticleOutline headings={headings} mobile />}
@@ -77,12 +70,5 @@ export function ArticleBody({ article, mobileToc = false }: { article: Article; 
   }
   return <div className="article-body type-body-bio">
     <Body components={{ ...components, h2: SectionHeading, ...illustrations }} />
-    {references.length > 0 && <section className="article-references">
-      <h2 className="type-title-section" id="references">References</h2>
-      <ol role="list">{references.map(({ number, title, source, url }: Reference) =>
-        <NoteEntry key={number} number={number} id={`reference-${number}`} href={`#cite-${number}-1`}>
-          <a className="inline-link" href={url}>{title}</a>. {source}
-        </NoteEntry>)}</ol>
-    </section>}
   </div>;
 }

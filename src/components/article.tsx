@@ -4,6 +4,21 @@ import type { readArticle } from "../../build/articles.js";
 
 export type Article = Awaited<ReturnType<typeof readArticle>> & { illustrations?: MDXComponents };
 
+export function ArticleOutline({ headings, mobile = false }: { headings: Article["headings"]; mobile?: boolean }) {
+  if (!headings.length) return null;
+  const links = <ul>{headings.map(({ title, id }) =>
+    <li key={id}><a className="inline-link" href={`#${id}`}>{title}</a></li>)}</ul>;
+  return <nav aria-label="On this page" className="article-outline type-nav">
+    {mobile ? <details>
+      <summary className="type-label text-muted">Contents</summary>
+      {links}
+    </details> : <>
+      <p className="type-label text-muted">On This Page</p>
+      {links}
+    </>}
+  </nav>;
+}
+
 function Figure({ children, src, alt, caption, width = "body" }: {
   children?: ReactNode; src?: string; alt?: string; caption: string; width?: "body" | "wide" | "page";
 }) {
@@ -29,7 +44,6 @@ function NoteEntry({ id, number, href, footnote, children }: {
 const components: MDXComponents = {
   Figure,
   Sidenote: ({ children }: { children: ReactNode }) => <aside className="article-aside">{children}</aside>,
-  h2: (props) => <h2 {...props} className="type-title-section" />,
   h3: (props) => <h3 {...props} className="type-title-subsection" />,
   a: (props) => <a {...props} className="inline-link" />,
   li: (props: ComponentProps<"li"> & { "data-note-number"?: string; "data-note-return"?: string }) =>
@@ -51,10 +65,16 @@ interface Reference {
   url: string;
 }
 
-export function ArticleBody({ article }: { article: Article }) {
-  const { Body, references, illustrations } = article;
+export function ArticleBody({ article, mobileToc = false }: { article: Article; mobileToc?: boolean }) {
+  const { Body, references, illustrations, headings } = article;
+  function SectionHeading(props: ComponentProps<"h2">) {
+    return <>
+      {mobileToc && props.id === headings[0]?.id && <ArticleOutline headings={headings} mobile />}
+      <h2 {...props} className="type-title-section" />
+    </>;
+  }
   return <div className="article-body type-body-bio">
-    <Body components={{ ...components, ...illustrations }} />
+    <Body components={{ ...components, h2: SectionHeading, ...illustrations }} />
     {references.length > 0 && <section className="article-references">
       <h2 className="type-title-section" id="references">References</h2>
       <ol role="list">{references.map(({ number, title, source, url }: Reference) =>

@@ -632,15 +632,15 @@ async function checkArticle(page, enabled, touch) {
   if (page.viewportSize().width >= 960) assert.deepEqual(widths, [708, 884, 1060]);
   else assert.equal(new Set(widths).size, 1);
   assert.equal(await page.locator("math[display=block]").count(), 1);
-  const outline = page.locator(".article-outline details");
+  const outline = page.locator(".article-header .article-outline");
   const wide = page.viewportSize().width >= 960;
-  assert.equal(await outline.evaluate((el) => el.open), enabled && wide);
-  if (!wide) {
-    const summary = outline.locator("summary");
-    await summary.click();
-    assert.equal(await outline.locator("a:visible").count(), 3);
-    await summary.click();
-    assert.equal(await outline.locator("a:visible").count(), 0);
+  assert.equal(await outline.isVisible(), wide);
+  assert.equal(await outline.locator("a:visible").count(), wide ? 3 : 0);
+  assert.equal(await page.locator(".article-outline details").count(), 0);
+  if (wide) {
+    const link = outline.locator("a").first();
+    await link.click();
+    assert.equal(new URL(page.url()).hash, await link.getAttribute("href"));
   }
   if (enabled) {
     for (const region of await page.locator(".article-table, .article-body pre").all()) {

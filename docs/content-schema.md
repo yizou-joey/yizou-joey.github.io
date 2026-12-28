@@ -14,6 +14,7 @@ description: A worked example.
 author: Yi Zou
 date: 2026-12-25
 toc: true
+mobileToc: false
 references:
   example:
     title: How to Create a Distill Article
@@ -32,15 +33,19 @@ A paragraph with a footnote[^detail] and a source. <Cite id="example" />
 [^detail]: This note can be referenced more than once.
 ```
 
-`toc` and `references` are optional. Use `##` and `###` for sections,
+`toc: true` shows a static sidebar at 60em and above. For long articles,
+set `mobileToc: true` to add a collapsed Contents list below 60em, after
+the introduction and before the first `##` heading. These independent options
+default to false. Both lists use the same `##` anchors. References are optional.
+
+Use `##` and `###` for sections,
 GFM tables, fenced code, `$...$` inline and `$$` on separate lines for
 display math. Figures accept `body` (default), `wide` or `page` and can wrap
 custom React illustrations registered in `build/react-pages.tsx`. Write
 acknowledgments and appendices as sections. Footnotes and references follow.
 Reuse the same footnote label or citation ID for repeated mentions. Each
 entry has one return number that links to the most recently followed mention
-or, without JavaScript, to the first mention. The optional outline starts
-collapsed on narrow screens.
+or, without JavaScript, to the first mention.
 
 For a project, set `project.detailsMdx` to a filename such as `method.mdx`
 in `contents/articles/`, omitting the standalone HTML entry. Only references

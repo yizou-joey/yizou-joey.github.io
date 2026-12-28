@@ -4,6 +4,9 @@ import { renderPage, pageFiles } from "../build/react-pages.tsx";
 import publications from "../contents/publications.js";
 import { htmlEntryPath } from "../build/html-entries.js";
 import { compileArticle } from "../build/articles.js";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import ArticlePage from "../src/pages/article.tsx";
 
 const projects = publications.filter((entry) => entry.projectUrl).map((entry) => entry.projectUrl);
 const interactive = ["index.html", "design-links.html", "design-components.html", ...projects];
@@ -70,6 +73,25 @@ for (const file of pageFiles) {
 
 const embedded = await compileArticle("## Title\n\nText.\n\n## Title", true);
 assert.deepEqual(embedded.headings.map(({ id }) => id), ["section-title", "section-title-1"]);
+const longArticle = await compileArticle(`---
+title: Outline
+description: Outline example
+author: Design Guide
+date: 2026-12-25
+toc: true
+mobileToc: true
+---
+Introduction.
+
+## First
+
+## Second`);
+const outlines = renderToStaticMarkup(createElement(ArticlePage, { article: longArticle }));
+assert.match(outlines, /<header[^>]*>.*On This Page.*<\/header>/);
+assert.match(outlines, /Introduction\.<\/p>\s*<nav[^>]*><details><summary[^>]*>Contents<\/summary>.*<\/details><\/nav><h2 id="section-first"/);
+for (const id of ["first", "second"]) {
+  assert.equal(outlines.split(`href="#section-${id}"`).length - 1, 2);
+}
 await assert.rejects(compileArticle('Source <Cite id="missing" />', true), /Invalid article reference/);
 await assert.rejects(compileArticle("No metadata"), /Missing article front matter/);
 

@@ -22,6 +22,7 @@ export default function ArticleGuide() {
           <li><strong>Wide</strong><span>Extend a diagram halfway from the body edge to the page edge.</span></li>
           <li><strong>Page</strong><span>Use the full 1060px rail for a sequence or a large comparison.</span></li>
           <li><strong>Aside</strong><span>Align a short note with the paragraph it follows. Below 60em, it returns to the reading order.</span></li>
+          <li><strong>Contents</strong><span>Keep the outline beside the title on wide screens. On narrow screens, reserve a collapsed list before the first section for longer articles.</span></li>
         </ul>
       </section>
       <section className="design-section">

@@ -1,4 +1,4 @@
-import { ArticleBody, type Article } from "../components/article";
+import { ArticleBody, ArticleOutline, type Article } from "../components/article";
 
 export default function ArticlePage({ article }: { article: Article }) {
   const { meta, headings } = article;
@@ -11,15 +11,9 @@ export default function ArticlePage({ article }: { article: Article }) {
           <p className="type-body-bio">{meta.description}</p>
           <p className="article-byline type-nav">{meta.author} · <time dateTime={meta.date}>{date}</time></p>
         </div>
-        {meta.toc && headings.length > 0 && <nav aria-label="On this page" className="article-outline type-nav">
-          <details>
-            <summary className="type-label text-muted">On This Page</summary>
-            <ul>{headings.map(({ title, id }) =>
-              <li key={id}><a className="inline-link" href={`#${id}`}>{title}</a></li>)}</ul>
-          </details>
-        </nav>}
+        {meta.toc === true && <ArticleOutline headings={headings} />}
       </header>
-      <ArticleBody article={article} />
+      <ArticleBody article={article} mobileToc={meta.mobileToc === true} />
     </article>
   </main>;
 }

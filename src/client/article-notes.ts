@@ -1,11 +1,3 @@
-const outline = document.querySelector<HTMLDetailsElement>(".article-outline details");
-if (outline) {
-  const wide = window.matchMedia("(min-width: 60em)");
-  const syncOutline = () => { outline.open = wide.matches; };
-  syncOutline();
-  wide.addEventListener("change", syncOutline);
-}
-
 const scrollRegions = document.querySelectorAll<HTMLElement>(".article-body :is(pre, .article-table)");
 function syncTabStops() {
   for (const region of scrollRegions) {

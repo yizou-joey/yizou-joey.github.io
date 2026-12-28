@@ -632,6 +632,27 @@ async function checkArticle(page, enabled, touch) {
   if (page.viewportSize().width >= 960) assert.deepEqual(widths, [708, 884, 1060]);
   else assert.equal(new Set(widths).size, 1);
   assert.equal(await page.locator("math[display=block]").count(), 1);
+  const outline = page.locator(".article-outline details");
+  const wide = page.viewportSize().width >= 960;
+  assert.equal(await outline.evaluate((el) => el.open), enabled && wide);
+  if (!wide) {
+    const summary = outline.locator("summary");
+    await summary.click();
+    assert.equal(await outline.locator("a:visible").count(), 3);
+    await summary.click();
+    assert.equal(await outline.locator("a:visible").count(), 0);
+  }
+  if (enabled) {
+    for (const region of await page.locator(".article-table, .article-body pre").all()) {
+      assert(await region.evaluate((el) => (el.tabIndex === 0) === (el.scrollWidth > el.clientWidth)));
+    }
+  }
+  assert.deepEqual(await page.locator(".article-note > [data-backlink]").allTextContents(), ["1", "[1]", "[2]"]);
+  assert.equal(await page.locator('.article-references a[href^="https://doi.org/"]').count(), 2);
+  assert.equal(await page.locator(".article-references").evaluate((el) => {
+    const gap = el.getBoundingClientRect().top - el.previousElementSibling.getBoundingClientRect().bottom;
+    return getComputedStyle(el).borderTopWidth === "0px" && Math.round(gap) === 24;
+  }), true);
   for (const selector of ["[data-footnote-ref]", "[data-cite]"]) {
     const link = page.locator(selector).first();
     const target = await link.getAttribute("href");
@@ -642,6 +663,7 @@ async function checkArticle(page, enabled, touch) {
       await settle(page, true);
       await link.hover();
       await preview.waitFor();
+      assert.doesNotMatch(await preview.innerText(), /↩|^\[?\d/);
       await page.keyboard.press("Escape");
       await preview.waitFor({ state: "hidden" });
       await page.mouse.move(0, 0);
@@ -650,12 +672,17 @@ async function checkArticle(page, enabled, touch) {
       await page.keyboard.press("Tab");
       await preview.waitFor();
     }
-    if (touch) await link.tap();
-    else await link.click();
-    assert.equal(new URL(page.url()).hash, target);
-    const back = page.locator(`${target} a[href="#${id}"]`);
-    await back.click();
-    assert.equal(new URL(page.url()).hash, `#${id}`);
+    const back = page.locator(`${target} > [data-backlink]`);
+    for (const occurrence of await page.locator(`${selector}[href="${target}"]`).all()) {
+      if (touch) await occurrence.tap();
+      else await occurrence.click();
+      assert.equal(new URL(page.url()).hash, target);
+      const origin = enabled ? await occurrence.getAttribute("id") : id;
+      assert.equal(await back.getAttribute("href"), `#${origin}`);
+      if (touch) await back.tap();
+      else await back.click();
+      assert.equal(new URL(page.url()).hash, `#${origin}`);
+    }
   }
 }
 

@@ -1,3 +1,22 @@
+const outline = document.querySelector<HTMLDetailsElement>(".article-outline details");
+if (outline) {
+  const wide = window.matchMedia("(min-width: 60em)");
+  const syncOutline = () => { outline.open = wide.matches; };
+  syncOutline();
+  wide.addEventListener("change", syncOutline);
+}
+
+const scrollRegions = document.querySelectorAll<HTMLElement>(".article-body :is(pre, .article-table)");
+function syncTabStops() {
+  for (const region of scrollRegions) {
+    if (region.scrollWidth > region.clientWidth) region.tabIndex = 0;
+    else region.removeAttribute("tabindex");
+  }
+}
+const resize = new ResizeObserver(syncTabStops);
+scrollRegions.forEach((region) => resize.observe(region));
+void document.fonts.ready.then(syncTabStops);
+
 // Keep the original anchor and its destination available for touch and no-JS reading.
 const preview = document.createElement("div");
 preview.className = "article-note-preview type-body-sm";
@@ -23,7 +42,7 @@ function showPreview(link: HTMLAnchorElement) {
   if (!target) return;
   closePreview();
   const copy = target.cloneNode(true) as HTMLElement;
-  copy.querySelectorAll("[data-footnote-backref], [data-backlink], annotation").forEach((el) => el.remove());
+  copy.querySelectorAll("[data-backlink], annotation").forEach((el) => el.remove());
   preview.textContent = copy.textContent?.trim() ?? "";
   preview.hidden = false;
   const box = link.getBoundingClientRect();
@@ -47,7 +66,12 @@ for (const link of document.querySelectorAll<HTMLAnchorElement>("a[data-footnote
     if (link.matches(":focus-visible")) showPreview(link);
   });
   link.addEventListener("blur", closePreview);
-  link.addEventListener("click", closePreview);
+  link.addEventListener("click", (event) => {
+    closePreview();
+    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.defaultPrevented) return;
+    const back = document.getElementById(link.hash.slice(1))?.querySelector<HTMLAnchorElement>("[data-backlink]");
+    back?.setAttribute("href", `#${link.id}`);
+  });
 }
 preview.addEventListener("pointerenter", () => window.clearTimeout(timer));
 preview.addEventListener("pointerleave", scheduleClose);

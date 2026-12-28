@@ -4,7 +4,7 @@ import { evaluate } from "@mdx-js/mdx";
 import * as runtime from "react/jsx-runtime";
 import { parse } from "yaml";
 import GithubSlugger from "github-slugger";
-import { visit } from "unist-util-visit";
+import { EXIT, visit } from "unist-util-visit";
 import { toString } from "mdast-util-to-string";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
@@ -16,6 +16,27 @@ export const articleFiles = readdirSync(new URL("../html/articles/", import.meta
 export async function readArticle(file, embedded = false) {
   const source = new URL(`../contents/articles/${file.replace(/\.html$/, ".mdx")}`, import.meta.url);
   return compileArticle(await readFile(source, "utf8"), embedded);
+}
+
+// GFM appends one arrow per occurrence to the final paragraph (or the li).
+// Keep the first destination for the static number, including multi-block notes.
+function numberFootnotes() {
+  return (tree) => {
+    const section = tree.children.find((node) => node.properties?.dataFootnotes);
+    const list = section?.children.find((node) => node.tagName === "ol");
+    if (!list) return;
+    list.properties.role = "list";
+    let number = 0;
+    for (const item of list.children.filter((node) => node.tagName === "li")) {
+      visit(item, "element", (node, index, parent) => {
+        if (node.properties.dataFootnoteBackref === undefined) return;
+        item.properties["data-note-number"] = String(++number);
+        item.properties["data-note-return"] = node.properties.href;
+        parent.children.splice(index);
+        return EXIT;
+      });
+    }
+  };
 }
 
 // Only trusted repository MDX: evaluate runs author code during the build.
@@ -50,10 +71,9 @@ export async function compileArticle(source, embedded = false) {
         if (typeof key !== "string" || !entry?.title || !entry.source || !entry.url) {
           throw new Error(`Invalid article reference: ${key}`);
         }
-        if (!references.has(key)) references.set(key, { ...entry, number: references.size + 1, links: [] });
+        if (!references.has(key)) references.set(key, { ...entry, number: references.size + 1, occurrences: 0 });
         const ref = references.get(key);
-        const id = `cite-${ref.number}-${ref.links.length + 1}`;
-        ref.links.push(id);
+        const id = `cite-${ref.number}-${++ref.occurrences}`;
         parent.children[index] = {
           type: "link", url: `#reference-${ref.number}`,
           data: { hProperties: { id, "data-cite": "", "aria-label": `Reference ${ref.number}` } },
@@ -65,7 +85,7 @@ export async function compileArticle(source, embedded = false) {
   const { default: Body } = await evaluate(source.slice(header?.[0].length ?? 0), {
     ...runtime,
     remarkPlugins: [remarkGfm, remarkMath, indexArticle],
-    rehypePlugins: [[rehypeKatex, { output: "mathml", strict: "error" }]],
+    rehypePlugins: [numberFootnotes, [rehypeKatex, { output: "mathml", strict: "error" }]],
   });
   return { meta, headings, references: [...references.values()], Body };
 }

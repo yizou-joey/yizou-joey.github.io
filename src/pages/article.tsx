@@ -12,9 +12,11 @@ export default function ArticlePage({ article }: { article: Article }) {
           <p className="article-byline type-nav">{meta.author} · <time dateTime={meta.date}>{date}</time></p>
         </div>
         {meta.toc && headings.length > 0 && <nav aria-label="On this page" className="article-outline type-nav">
-          <p className="type-label text-muted">On This Page</p>
-          <ul>{headings.map(({ title, id }) =>
-            <li key={id}><a className="inline-link" href={`#${id}`}>{title}</a></li>)}</ul>
+          <details>
+            <summary className="type-label text-muted">On This Page</summary>
+            <ul>{headings.map(({ title, id }) =>
+              <li key={id}><a className="inline-link" href={`#${id}`}>{title}</a></li>)}</ul>
+          </details>
         </nav>}
       </header>
       <ArticleBody article={article} />

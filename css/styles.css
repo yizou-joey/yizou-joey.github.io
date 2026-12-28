@@ -448,7 +448,7 @@ a {
 .error404-link {
   color: var(--link-text-rest, inherit);
   text-decoration-line: underline;
-  text-decoration-color: var(--color-link-decoration-ink);
+  text-decoration-color: var(--link-underline-rest-color, var(--color-link-decoration-ink));
   text-decoration-thickness: var(--link-underline-rest-width);
   text-underline-offset: var(--link-underline-rest-offset);
   transition:
@@ -3575,11 +3575,13 @@ html.navigation-progress::before {
 }
 .article-header > *, .article-body > * { min-width: 0; overflow-wrap: anywhere; }
 .article-byline { margin-top: var(--space-16); color: var(--color-muted); }
+.article-outline summary { cursor: pointer; min-height: var(--space-24); }
+.article-outline summary:focus-visible { outline: 2px solid var(--color-apple-blue); outline-offset: 2px; }
 .article-outline li { margin-top: var(--space-8); }
 .article-body { row-gap: var(--space-16); }
 .project-page .article-body { margin-top: var(--space-48); }
 .article-body > * { grid-column: 1; }
-.article-body > :is(h2, section):not(:first-child) { margin-top: var(--space-32); }
+.article-body > h2:not(:first-child) { margin-top: var(--space-32); }
 .article-body > h3 { margin-top: var(--space-16); }
 .article-body [id] { scroll-margin-top: var(--space-48); }
 .article-body :target { background: var(--color-line); }
@@ -3600,12 +3602,37 @@ html.navigation-progress::before {
 .article-figure :is(img, svg, video) { width: 100%; }
 .article-figure > svg { background: var(--color-line); border-radius: 8px; }
 .article-body :is(.footnotes, .article-references) {
+  margin-top: var(--space-16);
   font-size: 0.875rem;
   border-top: 1px solid var(--color-border-warm);
   padding-top: var(--space-24);
 }
-.article-body section > ol { margin-top: var(--space-16); }
-.article-body :is([data-footnote-ref], [data-cite]) { font-family: var(--font-sans); font-size: 0.875rem; padding-inline: 2px; }
+.article-body .footnotes + .article-references {
+  margin-top: var(--space-8);
+  border: 0;
+  padding-top: 0;
+}
+.article-body :is(.footnotes, .article-references) > ol {
+  margin-top: var(--space-12);
+  padding: 0;
+  list-style: none;
+}
+.article-note {
+  display: grid;
+  grid-template-columns: minmax(1.75rem, max-content) minmax(0, 1fr);
+  column-gap: var(--space-8);
+  align-items: baseline;
+}
+.article-note > div > * + * { margin-top: var(--space-8); }
+.article-body :is([data-footnote-ref], [data-cite], [data-backlink]) {
+  --link-underline-rest-color: transparent;
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  padding-inline: 2px;
+  white-space: nowrap;
+}
+.article-note [data-backlink] { min-height: var(--space-24); }
+.article-note [data-backlink] sup { font-size: inherit; }
 .article-note-preview {
   position: fixed;
   z-index: 10;

@@ -13,9 +13,14 @@ for (const file of pageFiles) {
   if (file === "pointing.html") {
     assert.match(html, /<math [^>]*display="block"/);
     assert.equal((html.match(/data-footnote-ref=/g) || []).length, 2);
-    assert.equal((html.match(/data-footnote-backref=/g) || []).length, 2);
+    assert.doesNotMatch(html, /data-footnote-backref|↩/);
     assert.equal((html.match(/data-cite=/g) || []).length, 4);
-    assert.equal((html.match(/data-backlink=/g) || []).length, 4);
+    assert.equal((html.match(/data-backlink=/g) || []).length, 3);
+    assert.match(html, /data-backlink[^>]+href="#user-content-fnref-distance"[^>]*><sup>1<\/sup>/);
+    for (const number of [1, 2]) {
+      assert(html.includes(`href="#cite-${number}-1"`));
+      assert(!html.includes(`href="#cite-${number}-2"`));
+    }
     const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((match) => match[1]);
     assert.equal(new Set(ids).size, ids.length);
     for (const [, target] of html.matchAll(/href="#([^"]+)"/g)) assert(ids.includes(target), target);

@@ -14,16 +14,34 @@ function Figure({ children, src, alt, caption, width = "body" }: {
   </figure>;
 }
 
+function NoteEntry({ id, number, href, footnote, children }: {
+  id?: string; number: string | number; href: string; footnote?: boolean; children: ReactNode;
+}) {
+  return <li id={id} className="article-note">
+    <a data-backlink="" className="inline-link" href={href}
+      aria-label={`Return to ${footnote ? "footnote" : "citation"} ${number} in the text`}>
+      {footnote ? <sup>{number}</sup> : `[${number}]`}
+    </a>
+    <div>{children}</div>
+  </li>;
+}
+
 const components: MDXComponents = {
   Figure,
   Sidenote: ({ children }: { children: ReactNode }) => <aside className="article-aside">{children}</aside>,
   h2: (props) => <h2 {...props} className="type-title-section" />,
   h3: (props) => <h3 {...props} className="type-title-subsection" />,
   a: (props) => <a {...props} className="inline-link" />,
-  table: (props) => <div className="article-table" tabIndex={0} role="region" aria-label="Data table">
+  li: (props: ComponentProps<"li"> & { "data-note-number"?: string; "data-note-return"?: string }) =>
+    props["data-note-number"] && props["data-note-return"]
+      ? <NoteEntry id={props.id} number={props["data-note-number"]} href={props["data-note-return"]} footnote>
+        {props.children}
+      </NoteEntry>
+      : <li {...props} />,
+  table: (props) => <div className="article-table" role="region" aria-label="Data table">
     <table {...props} />
   </div>,
-  pre: (props: ComponentProps<"pre">) => <pre {...props} tabIndex={0} role="region" aria-label="Code sample" />,
+  pre: (props: ComponentProps<"pre">) => <pre {...props} role="region" aria-label="Code sample" />,
 };
 
 interface Reference {
@@ -31,7 +49,6 @@ interface Reference {
   title: string;
   source: string;
   url: string;
-  links: string[];
 }
 
 export function ArticleBody({ article }: { article: Article }) {
@@ -40,14 +57,10 @@ export function ArticleBody({ article }: { article: Article }) {
     <Body components={{ ...components, ...illustrations }} />
     {references.length > 0 && <section className="article-references">
       <h2 className="type-title-section" id="references">References</h2>
-      <ol>{references.map(({ number, title, source, url, links }: Reference) =>
-        <li key={number} id={`reference-${number}`}>
+      <ol role="list">{references.map(({ number, title, source, url }: Reference) =>
+        <NoteEntry key={number} number={number} id={`reference-${number}`} href={`#cite-${number}-1`}>
           <a className="inline-link" href={url}>{title}</a>. {source}
-          {links.map((link, i) => <a key={link} data-backlink="" className="inline-link"
-            aria-label={`Back to citation ${number}, occurrence ${i + 1}`} href={`#${link}`}>
-            {" "}↩{i > 0 && <sup>{i + 1}</sup>}
-          </a>)}
-        </li>)}</ol>
+        </NoteEntry>)}</ol>
     </section>}
   </div>;
 }

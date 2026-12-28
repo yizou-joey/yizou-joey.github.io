@@ -26,7 +26,7 @@ export default function ArticleGuide() {
       </section>
       <section className="design-section">
         <div className="section-heading-row"><h2 className="type-title-section">Notes And References</h2></div>
-        <p className="design-intro">Use a superscript for a footnote and a bracketed number for a source. Hover or focus to preview either. Follow the link to the full entry, then use its return links to revisit each occurrence.</p>
+        <p className="design-intro">Use a superscript for a footnote and a bracketed number for a source. Hover or focus to preview either. Follow the number to the full entry, then select its number to return to your place in the text.</p>
         <p className="design-caption">See the <a className="inline-link" href="/pointing.html#references">numbered references</a> in the specimen. The project BibTeX block serves readers citing the project itself.</p>
       </section>
     </div>

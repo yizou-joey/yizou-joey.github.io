@@ -37,6 +37,10 @@ GFM tables, fenced code, `$...$` inline and `$$` on separate lines for
 display math. Figures accept `body` (default), `wide` or `page` and can wrap
 custom React illustrations registered in `build/react-pages.tsx`. Write
 acknowledgments and appendices as sections. Footnotes and references follow.
+Reuse the same footnote label or citation ID for repeated mentions. Each
+entry has one return number that links to the most recently followed mention
+or, without JavaScript, to the first mention. The optional outline starts
+collapsed on narrow screens.
 
 For a project, set `project.detailsMdx` to a filename such as `method.mdx`
 in `contents/articles/`, omitting the standalone HTML entry. Only references

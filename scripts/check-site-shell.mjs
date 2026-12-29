@@ -22,6 +22,7 @@ for (const file of pageFiles) {
   if (file === templateFile) {
     assert.match(html, /<link rel="canonical" href="https:\/\/yizou-joey\.github\.io\/blog\/article-template\/"/);
     assert.match(html, /<h1 class="article-title">Article Template<\/h1>/);
+    assert.match(html, /<p class="article-byline type-nav"><time datetime="2026-12-25">December 25, 2026<\/time><\/p>/i);
     assert.match(html, /<figure class="article-figure"[^>]*><svg [^>]*aria-hidden="true"/);
     assert.doesNotMatch(html, /<table\b|<math\b|<pre\b|class="article-outline/);
     assert.equal((html.match(/data-backlink=/g) || []).length, 2);

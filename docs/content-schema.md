@@ -35,6 +35,9 @@ A paragraph with a footnote[^detail] and a source. <Cite id="example" />
 [^detail]: This note can be referenced more than once.
 ```
 
+Supply `date` as `YYYY-MM-DD`. Only the publication date appears on the line
+below the description. Keep `author` in the front matter for document metadata.
+
 `toc: true` shows a static outline in the left margin when both margins fit.
 For long articles, set `mobileToc: true` to add a collapsed Contents list on narrower screens, after
 the introduction and before the first `##` heading. These independent options

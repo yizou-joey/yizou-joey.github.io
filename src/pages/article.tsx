@@ -9,7 +9,7 @@ export default function ArticlePage({ article }: { article: Article }) {
         <div>
           <h1 className="article-title">{meta.title}</h1>
           <p className="type-body-bio">{meta.description}</p>
-          <p className="article-byline type-nav">{meta.author} · <time dateTime={meta.date}>{date}</time></p>
+          <p className="article-byline type-nav"><time dateTime={meta.date}>{date}</time></p>
         </div>
         {meta.toc === true && <ArticleOutline headings={headings} />}
       </header>

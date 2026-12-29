@@ -99,7 +99,7 @@ export function HomePage() {
     <NewsSection items={newestFirst(news)} instanceId="news" />
     <section id="selected-projects" className="page-section" aria-labelledby="selected-projects-heading">
       <div className="section-stack section-stack--center page-gutter">
-        <div id="publications" className="section-rail-l1 section-heading-row"><h2 id="selected-projects-heading" className="type-title-section">Selected Projects</h2></div>
+        <div id="publications" className="section-rail-l1 section-heading-row"><h2 id="selected-projects-heading" className="home-section-title">Selected Projects</h2></div>
         <div className="section-rail-l2">
           <PublicationSection id="publications-list" items={publications} selectedOnly />
         </div>
@@ -107,13 +107,13 @@ export function HomePage() {
     </section>
     <section id="services" className="page-section page-gutter">
       <div className="section-rail-l1 section-stack section-stack--center">
-        <div className="section-heading-row"><h2 className="type-title-section">Services</h2></div>
+        <div className="section-heading-row"><h2 className="home-section-title">Services</h2></div>
         <Island name="services" props={{ items: services, instanceId: "service-event" }} id="services-list" className="section-rail-l2" data-content-rendered="static"><ServiceList items={services} instanceId="service-event" /></Island>
       </div>
     </section>
     <section id="teaching" className="page-section page-gutter">
       <div className="section-rail-l1 section-stack section-stack--center">
-        <div className="section-heading-row"><h2 className="type-title-section">Teaching</h2></div>
+        <div className="section-heading-row"><h2 className="home-section-title">Teaching</h2></div>
         <div id="teaching-list" data-content-rendered="static">{teaching.map((entry, index) => <TeachingItem key={index} entry={entry} />)}</div>
       </div>
     </section>

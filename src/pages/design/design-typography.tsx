@@ -19,6 +19,7 @@ export default function DesignTypographyPage() {
           <p className="design-caption"><strong>Heading Case:</strong> Capitalize every word, including short words; preserve names, acronyms, code, and published titles as supplied. Body text uses sentence case.</p>
           <div className="design-type-row"><div className="design-type-meta"><code>.type-title-hero</code></div><div className="type-title-hero">Research &amp; Ideas</div></div>
           <div className="design-type-row"><div className="design-type-meta"><code>.type-title-hero-sub</code></div><div className="type-title-hero-sub">A Thoughtful Practice</div></div>
+          <div className="design-type-row"><div className="design-type-meta"><code>.home-section-title</code><p>Homepage sections</p></div><div className="home-section-title">Selected Projects</div></div>
           <div className="design-type-row"><div className="design-type-meta"><code>.type-title-section</code></div><div className="type-title-section">Selected Publications</div></div>
           <div className="design-type-row"><div className="design-type-meta"><code>.type-title-subsection</code></div><div className="type-title-subsection">Research Resources</div></div>
           <div className="design-type-row"><div className="design-type-meta"><code>.article-title</code></div><div className="article-title">How Far Is A Small Target?</div></div>

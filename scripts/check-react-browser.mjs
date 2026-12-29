@@ -842,7 +842,17 @@ async function checkArticle(page, enabled, touch) {
   if (enabled) await checkNoteMotion(page, touch);
 }
 
-async function checkNews(page) {
+async function checkHome(page) {
+  const headings = page.locator("main .section-heading-row > h2");
+  assert.deepEqual(await headings.allTextContents(), ["Recent News", "Selected Projects", "Services", "Teaching"]);
+  for (const heading of await headings.all()) {
+    const metrics = await heading.evaluate((el) => {
+      const { fontSize, lineHeight, fontWeight } = getComputedStyle(el);
+      return { fontSize, lineHeight, fontWeight };
+    });
+    assert.deepEqual(metrics, { fontSize: "20px", lineHeight: "26px", fontWeight: "500" }, await heading.textContent());
+  }
+
   const rows = page.locator("#recent-news .news-entry");
   const count = news.length;
   assert.equal(await rows.count(), count, "every news item is present in the document");
@@ -916,7 +926,7 @@ try {
               await checkPreviewEdges(page, route);
             }
           }
-          if (route === "/") await checkNews(page);
+          if (route === "/") await checkHome(page);
           if (route === "/design-color.html") await checkSelectionGuide(page, javaScriptEnabled);
           if (route === "/pointing.html") await checkArticle(page, javaScriptEnabled, options.hasTouch);
           await settle(page, javaScriptEnabled);

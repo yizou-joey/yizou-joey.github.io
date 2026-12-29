@@ -81,7 +81,7 @@ export default function DesignComponentsPage() {
           </div>
         </section>
         <section className="design-section" id="icon-buttons" aria-labelledby="icon-buttons-title">
-          <h2 id="icon-buttons-title" className="type-title-section">Icon buttons</h2>
+          <h2 id="icon-buttons-title" className="type-heading-sm">Icon Buttons</h2>
           <p className="design-intro">A quiet, square control for a single action. The citation below uses the same copy button as the project pages: select it to copy the original BibTeX and see the icon confirm success.</p>
           <p className="design-rule">Center a 16px Lucide icon in a 24px square with 4px on every side. The default surface is transparent and borderless. Hover fills the 8px rounded surface without moving the icon; keyboard focus outlines it. Touch targets grow to 44px. Give each action an accessible name.</p>
           <div className="design-example"><p className="design-eyebrow">PROJECT CITATION</p><Island id="design-citation" name="citation" props={{ bibtex: citationEntry.citation.bibtex, headingLevel: "h3", instanceId: "project-citation" }}><Citation bibtex={citationEntry.citation.bibtex} headingLevel="h3" instanceId="project-citation" /></Island><p className="design-rule">The code frame places its copy button at the upper right with a 4px inset; placement belongs to the frame, not the button. Long lines wrap visually without changing copied text. A visible message reports failure. Without JavaScript, the citation remains selectable.</p></div>

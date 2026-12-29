@@ -67,11 +67,11 @@ export function ArticleBody({ article, mobileToc = false, embedded = false }: {
   function SectionHeading(props: ComponentProps<"h2">) {
     return <>
       {mobileToc && props.id === headings[0]?.id && <ArticleOutline headings={headings} mobile />}
-      <h2 {...props} className={embedded ? "type-title-section" : "article-section-title"} />
+      <h2 {...props} className={embedded ? "type-heading-sm" : "type-heading-lg"} />
     </>;
   }
   function SubsectionHeading(props: ComponentProps<"h3">) {
-    return <h3 {...props} className={embedded ? "type-title-subsection" : "article-subsection-title"} />;
+    return <h3 {...props} className={embedded ? "type-heading-sm text-muted" : "type-heading-md"} />;
   }
   return <div className="article-body type-body-bio">
     <Body components={{ ...components, h2: SectionHeading, h3: SubsectionHeading, ...illustrations }} />

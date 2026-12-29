@@ -29,7 +29,7 @@ export default function ProjectPage({ entry, details }: { entry: ProjectEntry; d
     </div>
     <section className="project-intro" aria-labelledby="project-overview">
       <div className="project-copy">
-        <h2 id="project-overview" className="type-title-section">Abstract</h2>
+        <h2 id="project-overview" className="type-heading-sm">Abstract</h2>
         <p className="type-body-bio" data-abstract-doi={entry.doi} data-abstract-verified-on={project.abstractVerifiedOn}>{project.abstract}</p>
       </div>
       <div className="project-media">

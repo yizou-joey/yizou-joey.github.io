@@ -40,6 +40,6 @@ export function PublicationsByYear({ items = [] }: { items?: PublicationEntry[] 
     groups.get(year)!.push(entry);
   });
   return <>{[...groups.entries()].sort(([a], [b]) => b.localeCompare(a)).map(([year, entries]) =>
-    <section key={year} className="publication-year-section"><div className="section-heading-row"><h2 className="type-title-subsection">{year}</h2></div><div className="publication-year-items"><PublicationList items={entries} /></div></section>
+    <section key={year} className="publication-year-section"><div className="section-heading-row"><h2 className="type-heading-sm text-muted">{year}</h2></div><div className="publication-year-items"><PublicationList items={entries} /></div></section>
   )}</>;
 }

@@ -722,6 +722,47 @@ async function checkNoteMotion(page, touch) {
   await page.waitForSelector("[data-note-highlight]", { state: "detached" });
 }
 
+async function checkHeadings(page, route) {
+  const scale = {
+    "type-heading-lg": ["24px", "30px"],
+    "type-heading-md": ["20px", "26px"],
+    "type-heading-sm": ["16px", "20px"],
+  };
+  const { samples, headings } = await page.evaluate(() => {
+    const samples = [...document.querySelectorAll(".design-type-row > [class^='type-heading-']")];
+    const structural = document.querySelectorAll(
+      "main :is(h2, h3):not(.publication-title-serif, .editorial-item-title), .design-swatch strong, .design-characteristics strong",
+    );
+    const { fontFamily: sans, color: muted } = getComputedStyle(document.querySelector(".site-header-nav"));
+    const ink = getComputedStyle(document.body).color;
+    const expectedClass = (el) => {
+      if (samples.includes(el)) return el.parentElement.querySelector("code").textContent.slice(1);
+      if (el.matches(".article-page h2")) return "type-heading-lg";
+      if (el.matches(".article-page h3, .page-content-stack .section-heading-row > h2")) return "type-heading-md";
+      return "type-heading-sm";
+    };
+    const headings = [...structural, ...samples].map((el) => {
+      const style = getComputedStyle(el);
+      const secondary = el.matches(".design-space-heading h3, .design-interaction > h3, .design-implementation h3, .project-page .article-body h3");
+      return {
+        text: el.textContent,
+        expected: expectedClass(el),
+        classes: [...el.classList],
+        metrics: [style.fontSize, style.lineHeight],
+        shared: style.fontFamily === sans && style.fontWeight === "500" && style.letterSpacing === "normal" &&
+          style.color === (secondary ? muted : ink),
+      };
+    });
+    return { samples: samples.map((el) => el.className), headings };
+  });
+  if (route === "/design-typography.html") assert.deepEqual(samples, Object.keys(scale));
+  for (const { text, expected, classes, metrics, shared } of headings) {
+    assert(classes.includes(expected), `${text}: expected ${expected}`);
+    assert(shared, `${text}: heading family, weight, tracking and color`);
+    assert.deepEqual(metrics, scale[expected], text);
+  }
+}
+
 async function checkArticle(page, enabled, touch) {
   const type = await page.locator(".article-page > article").evaluate((article) => {
     const metrics = (selector) => {
@@ -730,20 +771,12 @@ async function checkArticle(page, enabled, touch) {
     };
     return {
       title: metrics("h1"),
-      section: metrics(".article-body > h2"),
-      subsection: metrics(".article-body > h3"),
-      endnotes: metrics(".article-notes > h2"),
       prose: metrics(".article-body > p"),
-      sans: getComputedStyle(article.querySelector(".article-outline")).fontFamily,
       large: matchMedia("(min-width: 60em)").matches,
     };
   });
   assert.deepEqual([type.prose.fontSize, type.prose.lineHeight, type.prose.fontWeight], ["18px", "29px", "400"]);
   assert.deepEqual(type.title, { ...type.prose, fontSize: type.large ? "32px" : "28px", lineHeight: type.large ? "38px" : "34px" });
-  const heading = { fontFamily: type.sans, fontWeight: "500", color: type.prose.color };
-  assert.deepEqual(type.section, { ...heading, fontSize: "24px", lineHeight: "30px" });
-  assert.deepEqual(type.subsection, { ...heading, fontSize: "20px", lineHeight: "26px" });
-  assert.deepEqual(type.endnotes, type.section);
   const layout = await page.locator(".article-page > article").evaluate((article) => {
     const box = (selector) => article.querySelector(selector).getBoundingClientRect();
     const bounds = article.getBoundingClientRect();
@@ -845,13 +878,6 @@ async function checkArticle(page, enabled, touch) {
 async function checkHome(page) {
   const headings = page.locator("main .section-heading-row > h2");
   assert.deepEqual(await headings.allTextContents(), ["Recent News", "Selected Projects", "Services", "Teaching"]);
-  for (const heading of await headings.all()) {
-    const metrics = await heading.evaluate((el) => {
-      const { fontSize, lineHeight, fontWeight } = getComputedStyle(el);
-      return { fontSize, lineHeight, fontWeight };
-    });
-    assert.deepEqual(metrics, { fontSize: "20px", lineHeight: "26px", fontWeight: "500" }, await heading.textContent());
-  }
 
   const rows = page.locator("#recent-news .news-entry");
   const count = news.length;
@@ -912,6 +938,7 @@ try {
           const response = await page.goto(url.href, { waitUntil: "load" });
           assert(response?.ok(), `${route}: HTTP ${response?.status()}`);
           await settle(page, javaScriptEnabled);
+          await checkHeadings(page, route);
           if (url.hash) {
             assert(await page.evaluate(() => {
               const top = document.querySelector(":target").getBoundingClientRect().top;

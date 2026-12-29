@@ -275,11 +275,11 @@ For example, the details module could contain:
 ```js
 export default `
   <section aria-labelledby="project-method">
-    <h2 id="project-method" class="type-title-section">Method</h2>
+    <h2 id="project-method" class="type-heading-sm">Method</h2>
     <p>Describe this project's method here.</p>
   </section>
   <section aria-labelledby="project-results">
-    <h2 id="project-results" class="type-title-section">Results</h2>
+    <h2 id="project-results" class="type-heading-sm">Results</h2>
     <p>Report the evidence and its limitations here.</p>
   </section>
 `;

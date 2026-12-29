@@ -54,7 +54,7 @@ export function NewsSection({ items, instanceId }: { items: NewsEntry[]; instanc
   const older = items.slice(RECENT_NEWS_COUNT);
   return <section id={`recent-${instanceId}`} className="page-section page-gutter" aria-labelledby={headingId}>
     <div className="section-rail-l1 section-stack section-stack--center">
-      <div id={instanceId} className="section-heading-row"><h2 id={headingId} className="home-section-title">Recent News</h2></div>
+      <div id={instanceId} className="section-heading-row"><h2 id={headingId} className="type-heading-md">Recent News</h2></div>
       <div className="section-rail-l2">
         <ul id={`${instanceId}-list`} className="news-list" data-content-rendered="static">
           {items.slice(0, RECENT_NEWS_COUNT).map((entry, index) => <NewsItem key={index} entry={entry} />)}

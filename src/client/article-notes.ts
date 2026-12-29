@@ -1,13 +1,18 @@
 const scrollRegions = document.querySelectorAll<HTMLElement>(".article-body :is(pre, .article-table)");
-function syncTabStops() {
-  for (const region of scrollRegions) {
-    if (region.scrollWidth > region.clientWidth) region.tabIndex = 0;
-    else region.removeAttribute("tabindex");
+if (scrollRegions.length) {
+  function syncTabStops() {
+    for (const region of scrollRegions) {
+      if (region.scrollWidth > region.clientWidth) region.tabIndex = 0;
+      else region.removeAttribute("tabindex");
+    }
   }
+  const resize = new ResizeObserver(syncTabStops);
+  scrollRegions.forEach((region) => resize.observe(region));
+  void document.fonts.ready.then(syncTabStops);
 }
-const resize = new ResizeObserver(syncTabStops);
-scrollRegions.forEach((region) => resize.observe(region));
-void document.fonts.ready.then(syncTabStops);
+
+const markerSelector = "[data-footnote-ref], [data-cite]";
+const jumpSelector = `${markerSelector}, [data-backlink]`;
 
 // Keep the original list and its tab order. Only its visual position changes.
 function setupMargins(body: HTMLElement, section: HTMLElement) {
@@ -20,12 +25,13 @@ function setupMargins(body: HTMLElement, section: HTMLElement) {
   }
   const wideFigure = '.article-figure:is([data-width="wide"], [data-width="page"])';
   const items = Array.from(body.querySelectorAll<HTMLElement>(
-    `[data-footnote-ref], [data-cite], :scope > ${wideFigure}`,
+    `${markerSelector}, :scope > ${wideFigure}`,
   )).filter((el) => byMarker.has(el) || el.matches(wideFigure));
   const clearance = (el: HTMLElement) => parseFloat(el.style.getPropertyValue("--note-clearance")) || 0;
 
   function layout() {
-    const wide = getComputedStyle(body).getPropertyValue("--article-margins").trim() === "1";
+    const style = getComputedStyle(body);
+    const wide = style.getPropertyValue("--article-margins").trim() === "1";
     body.toggleAttribute("data-margin-notes", wide);
     if (!wide) return;
 
@@ -33,7 +39,7 @@ function setupMargins(body: HTMLElement, section: HTMLElement) {
     // a shorter page can make scroll anchoring move a linked heading twice.
     const bounds = body.getBoundingClientRect();
     const contentHeight = bounds.height - clearance(body);
-    const gap = parseFloat(getComputedStyle(body).rowGap);
+    const gap = parseFloat(style.rowGap);
     let cursor = 0;
     let shift = 0;
     let start: number | undefined;
@@ -72,10 +78,6 @@ function setupMargins(body: HTMLElement, section: HTMLElement) {
   void document.fonts.ready.then(layout);
 }
 
-const markerSelector = "[data-footnote-ref], [data-cite]";
-const jumpSelector = `${markerSelector}, [data-backlink]`;
-const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-
 function landingPosition(destination: HTMLElement) {
   // An inline span's bounds cover all of its lines, even after reflow.
   const box = destination.getBoundingClientRect();
@@ -96,6 +98,7 @@ function landingPosition(destination: HTMLElement) {
 }
 
 function setupJumps(body: HTMLElement) {
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   let frame = 0;
   let velocity = 0;
   let timer = 0;

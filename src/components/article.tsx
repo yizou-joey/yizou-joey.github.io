@@ -1,8 +1,8 @@
 import type { ComponentProps, ReactNode } from "react";
 import type { MDXComponents } from "mdx/types";
-import type { readArticle } from "../../build/articles.js";
+import type { compileArticle } from "../../build/articles.js";
 
-export type Article = Awaited<ReturnType<typeof readArticle>> & { illustrations?: MDXComponents };
+export type Article = Awaited<ReturnType<typeof compileArticle>> & { illustrations?: MDXComponents };
 
 export function ArticleOutline({ headings, mobile = false }: { headings: Article["headings"]; mobile?: boolean }) {
   if (!headings.length) return null;
@@ -29,15 +29,17 @@ function Figure({ children, src, alt, caption, width = "body" }: {
   </figure>;
 }
 
-function NoteEntry({ id, number, href, footnote, children }: {
-  id?: string; number: string | number; href: string; footnote?: boolean; children: ReactNode;
+function ListItem(props: ComponentProps<"li"> & {
+  "data-note-number"?: string; "data-note-return"?: string; "data-source"?: boolean;
 }) {
-  return <li id={id} className="article-note">
+  const { "data-note-number": number, "data-note-return": href, "data-source": citation } = props;
+  if (!number || !href) return <li {...props} />;
+  return <li id={props.id} className="article-note">
     <a data-backlink="" className="inline-link" href={href}
-      aria-label={`Return to ${footnote ? "footnote" : "citation"} ${number} in the text`}>
-      <sup>{footnote ? number : `[${number}]`}</sup>
+      aria-label={`Return to ${citation ? "citation" : "footnote"} ${number} in the text`}>
+      <sup>{citation ? `[${number}]` : number}</sup>
     </a>
-    <div>{children}</div>
+    <div>{props.children}</div>
   </li>;
 }
 
@@ -48,22 +50,16 @@ const components: MDXComponents = {
     const link = <a {...props} className="inline-link" />;
     return "data-cite" in props ? <sup>{link}</sup> : link;
   },
-  li: (props: ComponentProps<"li"> & { "data-note-number"?: string; "data-note-return"?: string; "data-source"?: boolean }) =>
-    props["data-note-number"] && props["data-note-return"]
-      ? <NoteEntry id={props.id} number={props["data-note-number"]} href={props["data-note-return"]} footnote={!props["data-source"]}>
-        {props.children}
-      </NoteEntry>
-      : <li {...props} />,
+  li: ListItem,
   table: (props) => <div className="article-table" role="region" aria-label="Data table">
     <table {...props} />
   </div>,
   pre: (props: ComponentProps<"pre">) => <pre {...props} role="region" aria-label="Code sample" />,
 };
 
-export function ArticleBody({ article, mobileToc = false, embedded = false }: {
-  article: Article; mobileToc?: boolean; embedded?: boolean;
-}) {
+export function ArticleBody({ article, embedded = false }: { article: Article; embedded?: boolean }) {
   const { Body, illustrations, headings } = article;
+  const mobileToc = !embedded && article.meta.mobileToc === true;
   function SectionHeading(props: ComponentProps<"h2">) {
     return <>
       {mobileToc && props.id === headings[0]?.id && <ArticleOutline headings={headings} mobile />}

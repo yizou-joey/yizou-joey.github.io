@@ -13,7 +13,7 @@ export default function ArticlePage({ article }: { article: Article }) {
         </div>
         {meta.toc === true && <ArticleOutline headings={headings} />}
       </header>
-      <ArticleBody article={article} mobileToc={meta.mobileToc === true} />
+      <ArticleBody article={article} />
     </article>
   </main>;
 }

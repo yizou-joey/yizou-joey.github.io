@@ -1,5 +1,4 @@
 import { readdirSync } from "node:fs";
-import { readFile } from "node:fs/promises";
 import { evaluate } from "@mdx-js/mdx";
 import * as runtime from "react/jsx-runtime";
 import { parse } from "yaml";
@@ -12,11 +11,6 @@ import rehypeKatex from "rehype-katex";
 
 export const articleFiles = readdirSync(new URL("../html/articles/", import.meta.url))
   .filter((name) => name.endsWith(".html")).sort();
-
-export async function readArticle(file, embedded = false) {
-  const source = new URL(`../contents/articles/${file.replace(/\.html$/, ".mdx")}`, import.meta.url);
-  return compileArticle(await readFile(source, "utf8"), embedded);
-}
 
 const sentences = new Intl.Segmenter("en", { granularity: "sentence" });
 
@@ -185,5 +179,5 @@ export async function compileArticle(source, embedded = false) {
     remarkPlugins: [remarkGfm, remarkMath, indexArticle],
     rehypePlugins: [[collectNotes, references], [rehypeKatex, { output: "mathml", strict: "error" }]],
   });
-  return { meta, headings, references: [...references.values()], Body };
+  return { meta, headings, Body };
 }

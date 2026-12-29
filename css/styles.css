@@ -3556,12 +3556,12 @@ html.navigation-progress::before {
 .project-image-frame img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center bottom; }
 .project-image-frame .project-image--contain { object-fit: contain; object-position: center; }
 .project-figure figcaption, .article-figure figcaption {
+  margin-top: var(--space-12);
   font-family: var(--font-serif-sc);
   font-size: 0.8125rem;
   line-height: 1.6;
   color: var(--color-muted);
 }
-.project-figure figcaption, .article-figure figcaption { margin-top: var(--space-12); }
 .article-page > article {
   container: article / inline-size;
   --article-measure: 708px;
@@ -3763,7 +3763,7 @@ html.navigation-progress::before {
   }
   .project-page .article-figure:is([data-width="wide"], [data-width="page"]) { grid-column: 1 / -1; }
   .project-page .article-figure[data-width="wide"] { margin-inline-end: calc((var(--article-side) + var(--space-32)) / 2); }
-  .project-copy { grid-column: 1; grid-row: 1; }
+  .project-copy { grid-column: 1; }
   .project-media { grid-column: 2; grid-row: 1; width: var(--article-side); justify-self: end; }
   /* Clear the 20px Abstract heading and 16px paragraph gap, then align
      with the lowercase ink 12px below the paragraph's line box. */

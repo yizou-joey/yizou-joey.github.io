@@ -4,7 +4,7 @@ import { SiteDocument } from "../src/components/site";
 import HomePage, { HomeHead, homeMetadata } from "../src/pages/home";
 import ArticlePage from "../src/pages/article";
 import * as pointingFigures from "../src/pages/pointing-figures";
-import { articleFiles, readArticle } from "./articles.js";
+import { articleFiles, compileArticle } from "./articles.js";
 import NotFoundPage, { NotFoundHead, notFoundMetadata } from "../src/pages/not-found";
 import ProjectPage, { type ProjectEntry } from "../src/pages/project";
 import { designPages } from "../contents/design-navigation.js";
@@ -33,9 +33,12 @@ const documents = {
   "design-principles.html": Principles,
 } satisfies Record<keyof typeof designPages, unknown>;
 const projects = getProjectEntries(publications) as ProjectEntry[];
+
 async function loadArticle(file: string, embedded = false) {
-  const article = await readArticle(file, embedded);
-  const illustrations = file.replace(/\.html$/, ".mdx") === "pointing.mdx" ? pointingFigures : undefined;
+  const name = file.replace(/\.html$/, ".mdx");
+  const source = await readFile(new URL(`../contents/articles/${name}`, import.meta.url), "utf8");
+  const article = await compileArticle(source, embedded);
+  const illustrations = name === "pointing.mdx" ? pointingFigures : undefined;
   return { ...article, illustrations };
 }
 

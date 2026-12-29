@@ -914,6 +914,18 @@ async function checkTemplate(page, enabled, touch) {
   await checkNoteLanding(page, ".article-passage");
   assert(await page.locator("#cite-1-1").evaluate((marker) => marker.matches(":focus-visible")),
     "A keyboard return after reload still shows focus");
+  // Traverse while the return highlight is still visible, then activate the marker again.
+  for (const [travel, hash] of [["goBack", "#reference-1"], ["goForward", "#cite-1-1"]]) {
+    await page[travel]();
+    await settle(page, enabled);
+    assert.equal(new URL(page.url()).hash, hash);
+    assert.equal(await page.locator("[data-note-highlight]").count(), 0,
+      `${travel} clears the previous highlight without replaying the destination`);
+  }
+  await page.locator("#cite-1-1").press("Enter");
+  await checkNoteLanding(page, ".article-note");
+  await page.locator("#reference-1 > [data-backlink]").press("Enter");
+  await checkNoteLanding(page, ".article-passage");
   await checkReload("#cite-1-1");
 }
 

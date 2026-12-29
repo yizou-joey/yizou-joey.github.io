@@ -155,12 +155,17 @@ function setupJumps(body: HTMLElement) {
     frame = requestAnimationFrame(step);
   }
 
-  for (const link of body.querySelectorAll<HTMLAnchorElement>(jumpSelector)) {
+  function noteTarget(hash: string) {
+    const target = document.getElementById(hash.slice(1));
+    return target && body.contains(target) && target.matches(`.article-note, ${markerSelector}`) ? target : null;
+  }
+
+  for (const link of body.querySelectorAll<HTMLAnchorElement>('a[href^="#"]:not([download], [target])')) {
     link.addEventListener("click", (event) => {
       if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.defaultPrevented) return;
-      const target = document.getElementById(link.hash.slice(1));
+      const target = noteTarget(link.hash);
       if (!target) return;
-      if (!link.hasAttribute("data-backlink")) {
+      if (link.matches(markerSelector)) {
         target.querySelector("[data-backlink]")?.setAttribute("href", `#${link.id}`);
       }
       // Let native navigation update :target, focus and history without
@@ -172,7 +177,7 @@ function setupJumps(body: HTMLElement) {
   }
 
   function interrupt() {
-    if (frame) clear();
+    if (frame || (current && !destination)) clear();
   }
   window.addEventListener("wheel", interrupt, { passive: true });
   window.addEventListener("touchmove", interrupt, { passive: true });
@@ -182,26 +187,30 @@ function setupJumps(body: HTMLElement) {
   window.addEventListener("keydown", (event) => {
     if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " ", "Tab", "Escape"].includes(event.key)) interrupt();
   });
-  window.addEventListener("resize", interrupt);
+  window.addEventListener("resize", () => {
+    // Mobile browsers can resize during initial layout, before the first jump is measured.
+    if (frame) clear();
+  });
   window.addEventListener("pagehide", clear);
 
-  function followFragment() {
-    const target = document.getElementById(location.hash.slice(1));
-    if (target === current) return;
-    if (target && body.contains(target) && target.matches(`.article-note, ${markerSelector}`)) follow(target, false);
-    else clear();
-  }
-  window.addEventListener("hashchange", followFragment);
-  if (!location.hash) return;
-  // Only a fresh link starts a jump. Leave scroll restoration to the browser.
+  // Back and Forward also change the hash. Only link activation starts a new jump.
+  window.addEventListener("hashchange", () => {
+    if (current && location.hash !== `#${current.id}`) clear();
+  });
+  const target = noteTarget(location.hash);
+  if (!target) return;
   const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
-  if (navigation?.type === "navigate") void document.fonts.ready.then(followFragment);
+  if (navigation?.type === "navigate") {
+    // A shared link can be interrupted while fonts are still loading.
+    current = target;
+    void document.fonts.ready.then(() => {
+      if (current === target && !destination) follow(target, false);
+    });
+  }
   if (navigation?.type === "reload") {
     // WebKit can focus the old return marker before load, without any input.
     window.addEventListener("load", () => {
-      if (navigator.userActivation?.hasBeenActive === false) {
-        body.querySelector<HTMLElement>(`:is(${markerSelector}):target:focus`)?.blur();
-      }
+      if (navigator.userActivation?.hasBeenActive === false && target.matches(":target:focus")) target.blur();
     }, { once: true });
   }
 }

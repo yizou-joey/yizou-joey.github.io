@@ -3,13 +3,13 @@ import { chromium } from "playwright";
 import { designPages } from "../contents/design-navigation.js";
 import news from "../contents/news.js";
 import publications from "../contents/publications.js";
-import { articleFiles } from "../build/articles.js";
+import { articleEntries } from "../build/articles.js";
 import { articleFixture } from "./fixtures/article.mjs";
 
 // Build/serve separately. Override BASE_URL to check a remote dev or preview origin.
 const baseUrl = new URL(process.env.BASE_URL || "http://127.0.0.1:5193");
 const routes = ["/", "/404.html", ...Object.keys(designPages).map((file) => `/${file}`),
-  ...articleFiles.map((file) => `/${file}`),
+  ...articleEntries.map((entry) => entry.href),
   ...publications.filter((entry) => entry.projectUrl).map((entry) => `/${entry.projectUrl}`)];
 const cases = [
   { name: "desktop-light", viewport: { width: 1280, height: 832 }, colorScheme: "light", reducedMotion: "no-preference" },
@@ -629,7 +629,7 @@ async function checkEntryPreviews(page, route, touch) {
 async function checkSelectionGuide(page, enabled) {
   await page.goto(new URL("#selection", page.url()).href);
   const section = page.locator("#selection");
-  assert.equal(await section.locator("a").getAttribute("href"), "/pointing.html#reference-1");
+  assert.equal(await section.locator("a").getAttribute("href"), "/blog/article-template/#reference-1");
   assert(await section.evaluate((el) => el.getBoundingClientRect().top >=
     document.querySelector(".site-header").getBoundingClientRect().bottom), "Linked heading clears the header");
   const intro = section.locator(".design-intro");
@@ -856,6 +856,11 @@ async function checkArticle(page, enabled, touch) {
   if (touch) await noteLink.tap();
   else await noteLink.click();
   assert.equal(new URL(page.url()).hash, "#section-table-and-code", "Footnote content links keep their own destinations");
+  await checkNoteLinks(page, enabled, touch);
+  if (enabled) await checkNoteMotion(page, touch);
+}
+
+async function checkNoteLinks(page, enabled, touch) {
   for (const selector of ["[data-footnote-ref]", "[data-cite]"]) {
     for (const occurrence of await page.locator(selector).all()) {
       const target = await occurrence.getAttribute("href");
@@ -873,7 +878,22 @@ async function checkArticle(page, enabled, touch) {
       if (enabled) await checkNoteLanding(page, ".article-passage");
     }
   }
-  if (enabled) await checkNoteMotion(page, touch);
+}
+
+async function checkTemplate(page, enabled, touch) {
+  assert.equal(await page.locator("h1").textContent(), "Article Template");
+  assert.equal(await page.locator(".article-figure svg").count(), 1);
+  assert.deepEqual(await page.locator(".article-note > [data-backlink]").allTextContents(), ["1", "[1]"]);
+  assert.equal(await page.locator("#reference-1 div a").getAttribute("href"), "/design-article.html");
+  assert(await page.evaluate(() => {
+    const figure = document.querySelector(".article-figure").getBoundingClientRect();
+    const prose = document.querySelector(".article-body > p").getBoundingClientRect();
+    const icon = document.querySelector("[data-dynamic-favicon]");
+    return figure.width === prose.width && figure.x === prose.x &&
+      [...icon.attributes].filter(({ name }) => name.endsWith("-icon") && name !== "data-dynamic-favicon")
+        .every(({ value }) => new URL(value, document.baseURI).pathname.startsWith("/files/"));
+  }), "Figure shares the reading column and all favicon variants resolve from the root");
+  await checkNoteLinks(page, enabled, touch);
 }
 
 async function checkHome(page) {
@@ -949,7 +969,9 @@ try {
           if (route === "/design-color.html") await checkSelectionGuide(page, javaScriptEnabled);
           await settle(page, javaScriptEnabled);
           await checkStructure(page, javaScriptEnabled);
-          if (route === "/pointing.html") {
+          if (route === "/blog/article-template/") {
+            assert.equal(page.url(), url.href, "The blog directory URL serves HTML directly");
+            await checkTemplate(page, javaScriptEnabled, options.hasTouch);
             // Reuse the served shell and scripts, replacing only the article before first paint.
             url.search = "?layout-fixture";
             // Chromium requires the fulfilled document and its LAN assets in the same network context.

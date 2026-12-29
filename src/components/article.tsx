@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 import type { MDXComponents } from "mdx/types";
+import { publicAssetPath } from "@site/components/shared/asset";
 import type { compileArticle } from "../../build/articles.js";
 
 export type Article = Awaited<ReturnType<typeof compileArticle>> & { illustrations?: MDXComponents };
@@ -24,7 +25,7 @@ function Figure({ children, src, alt, caption, width = "body" }: {
 }) {
   if (src && alt === undefined) throw new Error(`Missing figure alt: ${src}`);
   return <figure className="article-figure" data-width={width}>
-    {src ? <img src={src} alt={alt} loading="lazy" /> : children}
+    {src ? <img src={publicAssetPath(src)} alt={alt} loading="lazy" /> : children}
     <figcaption>{caption}</figcaption>
   </figure>;
 }
@@ -45,6 +46,7 @@ function ListItem(props: ComponentProps<"li"> & {
 
 const components: MDXComponents = {
   Figure,
+  img: ({ src, ...props }) => <img {...props} src={typeof src === "string" ? publicAssetPath(src) : src} />,
   Passage: ({ children }: { children: ReactNode }) => <span className="article-passage">{children}</span>,
   a: (props) => {
     const link = <a {...props} className="inline-link" />;

@@ -7,13 +7,26 @@ import { compileArticle } from "../build/articles.js";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ArticlePage from "../src/pages/article.tsx";
+import { ArticleBody } from "../src/components/article.tsx";
 import { articleFixture } from "./fixtures/article.mjs";
 
 const projects = publications.filter((entry) => entry.projectUrl).map((entry) => entry.projectUrl);
 const interactive = ["index.html", "design-links.html", "design-components.html", ...projects];
 let sharedToggle;
+const templateFile = "blog/article-template/index.html";
+assert(pageFiles.includes(templateFile));
+assert.equal(htmlEntryPath(templateFile), "html/articles/article-template.html");
 for (const file of pageFiles) {
   const html = await renderPage(file);
+  assert.equal(html.includes('name="robots" content="noindex"'), file === templateFile);
+  if (file === templateFile) {
+    assert.match(html, /<link rel="canonical" href="https:\/\/yizou-joey\.github\.io\/blog\/article-template\/"/);
+    assert.match(html, /<h1 class="article-title">Article Template<\/h1>/);
+    assert.match(html, /<figure class="article-figure"[^>]*><svg [^>]*aria-hidden="true"/);
+    assert.doesNotMatch(html, /<table\b|<math\b|<pre\b|class="article-outline/);
+    assert.equal((html.match(/data-backlink=/g) || []).length, 2);
+    for (const [, target] of html.matchAll(/href="#([^"]+)"/g)) assert(html.includes(`id="${target}"`), target);
+  }
   const head = html.match(/<head>([\s\S]*?)<\/head>/)?.[1];
   assert(head, `${file}: a complete document head`);
   assert(html.startsWith('<!DOCTYPE html><html lang="en">'));
@@ -83,6 +96,12 @@ for (const [, target] of articleFixture.matchAll(/href="#([^"]+)"/g)) assert(ids
 
 const embedded = await compileArticle("## Title\n\nText.\n\n## Title", true);
 assert.deepEqual(embedded.headings.map(({ id }) => id), ["section-title", "section-title-1"]);
+const images = await compileArticle(`![Image](files/sample.png)
+
+<Figure src="files/example.png" alt="Example" caption="Caption" />`, true);
+const imagesHtml = renderToStaticMarkup(createElement(ArticleBody, { article: images }));
+assert.match(imagesHtml, /src="\/files\/sample.png"/);
+assert.match(imagesHtml, /src="\/files\/example.png"/);
 const longArticle = await compileArticle(`---
 title: Outline
 description: Outline example

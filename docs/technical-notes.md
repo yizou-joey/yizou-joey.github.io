@@ -13,7 +13,11 @@ The site is a React-authored, statically rendered Vite multi-page application.
 - `404.html`: not-found page.
 - `design.html` and the `design-*.html` entries registered there: independently
   composed guide pages, including Color, Typography, Space, Material, Links,
-  Components, and Principles. Guide content is not generated from Markdown.
+  Components, Article, and Principles. Guide content is not generated from Markdown.
+- `/blog/<slug>/`: `html/articles/<slug>.html` selects `contents/articles/<slug>.mdx`.
+  Vite serves the directory URL directly and writes `blog/<slug>/index.html`.
+  The guide links to the short, non-indexed template. Long-form layout checks
+  load `scripts/fixtures/article.mdx` through Playwright only, outside the build.
 - Project URLs declared in `contents/publications.js`: currently `dodgeui.html`
   and `contextual-recovery.html`, rendered by `src/pages/project.tsx`.
 

@@ -62,10 +62,10 @@ export function SiteDocument({ pageType, title, description, children, head, scr
       <title>{title}</title>
       <meta name="description" content={description} />
       {head}
-      <link rel="icon" href="files/favicon.svg" type="image/svg+xml" data-dynamic-favicon=""
-        data-active-icon="files/favicon.svg" data-idle-icon="files/favicon-idle.svg"
-        data-active-light-icon="files/favicon.svg" data-idle-light-icon="files/favicon-idle.svg"
-        data-active-dark-icon="files/favicon-light.svg" data-idle-dark-icon="files/favicon-idle-light.svg" />
+      <link rel="icon" href="/files/favicon.svg" type="image/svg+xml" data-dynamic-favicon=""
+        data-active-icon="/files/favicon.svg" data-idle-icon="/files/favicon-idle.svg"
+        data-active-light-icon="/files/favicon.svg" data-idle-light-icon="/files/favicon-idle.svg"
+        data-active-dark-icon="/files/favicon-light.svg" data-idle-dark-icon="/files/favicon-idle-light.svg" />
       {pageType === "project" && <link rel="preconnect" href="https://www.youtube-nocookie.com" />}
       <link rel="preload" href="/files/fonts/site/noto-serif-sc.woff2" as="font" type="font/woff2" crossOrigin="" />
       <link rel="stylesheet" href="/src/styles.css" />

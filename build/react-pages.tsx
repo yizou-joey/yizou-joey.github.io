@@ -3,8 +3,7 @@ import { renderToString } from "react-dom/server";
 import { SiteDocument } from "../src/components/site";
 import HomePage, { HomeHead, homeMetadata } from "../src/pages/home";
 import ArticlePage from "../src/pages/article";
-import * as pointingFigures from "../src/pages/pointing-figures";
-import { articleFiles, compileArticle } from "./articles.js";
+import { articleEntries, compileArticle } from "./articles.js";
 import NotFoundPage, { NotFoundHead, notFoundMetadata } from "../src/pages/not-found";
 import ProjectPage, { type ProjectEntry } from "../src/pages/project";
 import { designPages } from "../contents/design-navigation.js";
@@ -34,15 +33,13 @@ const documents = {
 } satisfies Record<keyof typeof designPages, unknown>;
 const projects = getProjectEntries(publications) as ProjectEntry[];
 
-async function loadArticle(file: string, embedded = false) {
-  const name = file.replace(/\.html$/, ".mdx");
+async function loadArticle(name: string, embedded = false) {
   const source = await readFile(new URL(`../contents/articles/${name}`, import.meta.url), "utf8");
-  const article = await compileArticle(source, embedded);
-  const illustrations = name === "pointing.mdx" ? pointingFigures : undefined;
-  return { ...article, illustrations };
+  return compileArticle(source, embedded);
 }
 
-export const pageFiles = ["index.html", "404.html", ...Object.keys(documents), ...projects.map((entry) => entry.projectUrl), ...articleFiles];
+export const pageFiles = ["index.html", "404.html", ...Object.keys(documents),
+  ...projects.map((entry) => entry.projectUrl), ...articleEntries.map((entry) => entry.fileName)];
 if (new Set(pageFiles).size !== pageFiles.length) throw new Error("Duplicate published page");
 
 async function readBootstrap() {
@@ -59,6 +56,7 @@ async function readBootstrap() {
 export async function renderPage(fileName: string, projectOverride?: ProjectEntry) {
   const bootstrap = await readBootstrap();
   const scripts = ["/js/favicon.js"];
+  const post = articleEntries.find((entry) => entry.fileName === fileName);
   let document;
   if (fileName === "index.html") {
     document = <SiteDocument pageType="home" {...homeMetadata}
@@ -68,12 +66,14 @@ export async function renderPage(fileName: string, projectOverride?: ProjectEntr
   } else if (fileName === "404.html") {
     document = <SiteDocument pageType="notFound" {...notFoundMetadata} head={<NotFoundHead />}
       bootstrap={bootstrap} scripts={["/js/404.js", ...scripts]} analytics><NotFoundPage /></SiteDocument>;
-  } else if (articleFiles.includes(fileName)) {
-    const article = await loadArticle(fileName);
+  } else if (post) {
+    const article = await loadArticle(`${post.slug}.mdx`);
     const { title, description, author, date } = article.meta;
     document = <SiteDocument pageType="article" title={`${title} | Yi Zou`} description={description}
       bootstrap={bootstrap} scripts={[...scripts, "/src/client/article-notes.ts"]}
       head={<>
+        {post.slug === "article-template" && <meta name="robots" content="noindex" />}
+        <link rel="canonical" href={`https://yizou-joey.github.io${post.href}`} />
         <meta name="author" content={author} />
         <meta property="og:type" content="article" />
         <meta property="article:published_time" content={date} />

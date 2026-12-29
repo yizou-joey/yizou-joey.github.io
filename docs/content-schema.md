@@ -2,9 +2,13 @@
 
 ## Articles
 
-Copy `html/articles/pointing.html` to `html/articles/<slug>.html` and write
-`contents/articles/<slug>.mdx`. Use a unique lowercase kebab-case slug. Restart
-Vite when adding or removing entries. The public URL is `/<slug>.html`.
+Copy `html/articles/article-template.html` and `contents/articles/article-template.mdx`
+to `html/articles/<slug>.html` and `contents/articles/<slug>.mdx`. Use a unique
+lowercase kebab-case slug. Replace the metadata, text, and placeholder figure.
+Restart Vite when adding or removing entries. Link to `/blog/<slug>/`; the build
+writes `dist/blog/<slug>/index.html`. Use root-relative links to other pages.
+The guide's `article-template` slug alone gets `noindex`. Keep this example out
+of the Blog list when the first post goes live.
 MDX runs as code during the build. Only use trusted repository sources.
 
 ```mdx
@@ -60,7 +64,7 @@ emphasis and math stay intact. For a phrase, several sentences, or an ambiguous
 abbreviation, wrap the exact passage and its marker together within a paragraph:
 
 ```mdx
-<Passage>The distance stayed fixed. Only the width changed.[^detail]</Passage>
+<Passage>Here is one detail. The same note covers this sentence too.[^detail]</Passage>
 ```
 
 For a project, set `project.detailsMdx` to a filename such as `method.mdx`

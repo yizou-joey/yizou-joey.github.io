@@ -25,8 +25,8 @@ export default function DesignTypographyPage() {
       <p className="design-caption"><strong>Heading Case:</strong> Capitalize every word, including short words; preserve names, acronyms, code, and published titles as supplied. Body text uses sentence case.</p>
       <TypeSample className="type-title-hero">Research &amp; Ideas</TypeSample>
       <TypeSample className="type-title-hero-sub">A Thoughtful Practice</TypeSample>
-      <TypeSample className="article-title">How Far Is A Small Target?</TypeSample>
-      <TypeSample className="type-heading-lg" usage="Article chapters and endnotes">Measuring The Reach</TypeSample>
+      <TypeSample className="article-title">Article Template</TypeSample>
+      <TypeSample className="type-heading-lg" usage="Article chapters and endnotes">Section Heading</TypeSample>
       <TypeSample className="type-heading-md" usage="Homepage sections and article subsections">Selected Projects</TypeSample>
       <TypeSample className="type-heading-sm" usage="Project sections, guide groups and component headings">Research Resources</TypeSample>
       <p className="design-caption">All three sizes use weight 500. Add <code>.text-muted</code> to distinguish a secondary group. Choose the HTML heading level by its place in the document.</p>

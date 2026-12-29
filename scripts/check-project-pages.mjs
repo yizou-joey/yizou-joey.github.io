@@ -139,12 +139,13 @@ assert(!baseline.includes('class="project-details'));
 try {
   entry.project.detailsHtml = "   ";
   assert.equal(await render(entry), baseline, "Empty details must not change the page");
-  entry.project.detailsMdx = "pointing.mdx";
+  entry.project.detailsMdx = "article-template.mdx";
   const article = await render(entry);
   assert(article.includes("article-body") && article.includes("data-footnote-ref") && article.includes("article-notes.ts"));
   assert(article.includes("project-image") && article.includes("project-citation"));
-  assert.match(article, /<h2 [^>]*class="type-heading-sm">Measuring The Reach<\/h2>/);
-  assert.match(article, /<h3 [^>]*class="type-heading-sm text-muted">Three Possible Layouts<\/h3>/);
+  assert.match(article, /<h2 [^>]*class="type-heading-sm">Section Heading<\/h2>/);
+  assert.match(article, /<h3 [^>]*class="type-heading-sm text-muted">Subsection Heading<\/h3>/);
+  assert.doesNotMatch(article, /name="robots" content="noindex"/);
   assert.equal((article.match(/<h1\b/g) || []).length, 1);
   delete entry.project.detailsMdx;
   const details = '<section aria-labelledby="method"><h2 id="method" class="type-heading-sm">Method</h2><p>Text with <em>emphasis</em> &amp; a figure.</p></section>';

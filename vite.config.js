@@ -1,4 +1,4 @@
-import { defineConfig } from "vite";
+import { defineConfig, normalizePath } from "vite";
 import tailwindcss from "@tailwindcss/vite";
 import path from "node:path";
 import { readFile } from "node:fs/promises";
@@ -9,6 +9,7 @@ import { archiveFiles, htmlEntryPath } from "./build/html-entries.js";
 
 const designFile = fileURLToPath(new URL("./DESIGN.md", import.meta.url));
 const root = fileURLToPath(new URL(".", import.meta.url));
+const sourcePages = new Map([...pageFiles, ...archiveFiles].map((file) => [htmlEntryPath(file), file]));
 const documentSourceFiles = ["js/theme.js", "js/project-transition.js", "css/styles.css"]
   .map((file) => path.join(root, file));
 
@@ -22,9 +23,13 @@ export default defineConfig({
       // against the public URL so archived relative resources keep their base.
       server.middlewares.use(async (req, res, next) => {
         const pathname = (req.url || "").split("?")[0];
-        const fileName = pathname === "/" ? "index.html" : pathname.slice(1);
-        if (!["GET", "HEAD"].includes(req.method) ||
-          ![...pageFiles, ...archiveFiles].includes(fileName)) return next();
+        if (!["GET", "HEAD"].includes(req.method)) return next();
+        if (!pathname.endsWith("/") && pageFiles.includes(`${pathname.slice(1)}/index.html`)) {
+          res.writeHead(308, { Location: `${pathname}/${req.url.slice(pathname.length)}` });
+          return res.end();
+        }
+        const fileName = pathname.slice(1) + (pathname.endsWith("/") ? "index.html" : "");
+        if (!pageFiles.includes(fileName) && !archiveFiles.includes(fileName)) return next();
         try {
           const source = await readFile(path.join(root, htmlEntryPath(fileName)), "utf8");
           const html = await server.transformIndexHtml(`/${fileName}`, source, req.url);
@@ -57,7 +62,9 @@ export default defineConfig({
     transformIndexHtml: {
       order: "pre",
       async handler(html, ctx) {
-        const fileName = path.basename(ctx.filename || "");
+        // Production transforms source markers; development transforms the public path.
+        const relative = normalizePath(path.relative(root, path.resolve(root, ctx.filename)));
+        const fileName = sourcePages.get(relative) ?? relative;
         if (["cv.html", "publications.html"].includes(fileName)) return renderArchive(html, fileName);
         return pageFiles.includes(fileName) ? renderPage(fileName) : html;
       },

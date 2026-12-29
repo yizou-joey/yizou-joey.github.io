@@ -12,7 +12,7 @@ export default function ArticleGuide() {
     </header>
     <section className="design-section">
       <div className="section-heading-row"><h2 className="type-heading-sm">Reading Width</h2></div>
-      <p className="design-intro">Open <a className="inline-link" href="/pointing.html">How Far Is A Small Target?</a> to see the complete article at its intended width.</p>
+      <p className="design-intro">Open the <a className="inline-link" href="/blog/article-template/">Article Template</a> to see how headings, text, and a figure share the reading column.</p>
       <ul className="design-characteristics">
         <li><strong className="type-heading-sm">Body</strong><span>Align the title and prose within a centered 708px column. Keep the 18px narrative type used in project abstracts.</span></li>
         <li><strong className="type-heading-sm">Headings</strong><span>The serif title grows from 28px to 32px on wide screens. Chapters and subsections use the large (24px) and medium (20px) sizes from the <a className="inline-link" href="/design-typography.html#type">shared heading scale</a>. Project sections use the small size (16px).</span></li>
@@ -26,7 +26,7 @@ export default function ArticleGuide() {
       <div className="section-heading-row"><h2 className="type-heading-sm">Notes And References</h2></div>
       <p className="design-intro">Set both markers in the same serif face as the text. Raise the numbers and include brackets around sources. Follow a marker to highlight its entry. Select the entry’s number to return to the sentence it explains. Links inside the entry keep their own destinations.</p>
       <p className="design-intro">The highlight uses the site’s <a className="inline-link" href="/design-color.html#selection">text selection colors</a> and follows the sentence across lines. The passage’s center settles just above the middle of the screen when space allows. If the whole passage is already in view near that point, the page stays still.</p>
-      <p className="design-caption">Try the <a className="inline-link" href="/pointing.html#reference-1">first reference</a> in the specimen. The project BibTeX block serves readers citing the project itself.</p>
+      <p className="design-caption">Open the <a className="inline-link" href="/blog/article-template/#reference-1">sample reference</a> and select its number to return to the sentence that cites it.</p>
     </section>
   </>;
 }

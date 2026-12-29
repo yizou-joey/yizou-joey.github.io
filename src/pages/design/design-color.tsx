@@ -48,7 +48,7 @@ export default function DesignColorPage() {
         <Swatch name="Selection Background" fill="selection-highlight" token="--color-selection-highlight">Fill behind selected text</Swatch>
         <Swatch name="Selected Text" fill="selection-ink" token="--color-selection-ink">Ink over the selection</Swatch>
       </div>
-      <p className="design-caption">Open the <a className="inline-link" href="/pointing.html#reference-1">first reference</a> and follow its number back to this sentence. The same colors briefly mark the passage without selecting it.</p>
+      <p className="design-caption">Open the <a className="inline-link" href="/blog/article-template/#reference-1">sample reference</a> and select its number. The same colors briefly highlight the sentence that cites it.</p>
     </section>
     <section className="design-section" id="venues">
       <div className="section-heading-row"><h2 className="type-heading-sm">Venue Colors</h2></div>

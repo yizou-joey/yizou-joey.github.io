@@ -9,8 +9,13 @@ import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
 
-export const articleFiles = readdirSync(new URL("../html/articles/", import.meta.url))
-  .filter((name) => name.endsWith(".html")).sort();
+export const articleEntries = readdirSync(new URL("../html/articles/", import.meta.url))
+  .filter((name) => name.endsWith(".html")).sort().map((name) => {
+    const slug = name.slice(0, -5);
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) throw new Error(`Invalid article slug: ${slug}`);
+    const href = `/blog/${slug}/`;
+    return { slug, href, fileName: `${href.slice(1)}index.html` };
+  });
 
 const sentences = new Intl.Segmenter("en", { granularity: "sentence" });
 

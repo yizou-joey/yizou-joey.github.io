@@ -896,9 +896,19 @@ try {
         const page = await context.newPage();
         const failures = observe(page, javaScriptEnabled);
         try {
-          const response = await page.goto(new URL(route, baseUrl).href, { waitUntil: "load" });
+          const url = new URL(route, baseUrl);
+          // Enter through a shared link before the first wide figure clears its margin note.
+          if (route === "/pointing.html" && name === "desktop-light") url.hash = "section-three-possible-layouts";
+          const response = await page.goto(url.href, { waitUntil: "load" });
           assert(response?.ok(), `${route}: HTTP ${response?.status()}`);
           await settle(page, javaScriptEnabled);
+          if (url.hash) {
+            assert(await page.evaluate(() => {
+              const top = document.querySelector(":target").getBoundingClientRect().top;
+              const header = document.querySelector(".site-header").getBoundingClientRect().bottom;
+              return top >= header + 15 && top < innerHeight / 2;
+            }), "Shared heading link stays clear of the header after margin notes settle");
+          }
           if (javaScriptEnabled) {
             await checkCitation(page);
             await checkEntryPreviews(page, route, options.hasTouch);

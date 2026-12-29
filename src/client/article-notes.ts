@@ -22,18 +22,17 @@ function setupMargins(body: HTMLElement, section: HTMLElement) {
   const items = Array.from(body.querySelectorAll<HTMLElement>(
     `[data-footnote-ref], [data-cite], :scope > ${wideFigure}`,
   )).filter((el) => byMarker.has(el) || el.matches(wideFigure));
-  const figures = items.filter((el) => el.matches(wideFigure));
+  const clearance = (el: HTMLElement) => parseFloat(el.style.getPropertyValue("--note-clearance")) || 0;
 
   function layout() {
     const wide = getComputedStyle(body).getPropertyValue("--article-margins").trim() === "1";
     body.toggleAttribute("data-margin-notes", wide);
     if (!wide) return;
 
-    // Measure the unexpanded prose once. Ordinary paragraphs never have to
-    // clear a tall note; only wide figures and the footer need extra space.
-    for (const figure of figures) figure.style.removeProperty("--note-clearance");
-    body.style.removeProperty("--note-clearance");
+    // Subtract existing clearance in the calculation. Removing it to measure
+    // a shorter page can make scroll anchoring move a linked heading twice.
     const bounds = body.getBoundingClientRect();
+    const contentHeight = bounds.height - clearance(body);
     const gap = parseFloat(getComputedStyle(body).rowGap);
     let cursor = 0;
     let shift = 0;
@@ -44,9 +43,10 @@ function setupMargins(body: HTMLElement, section: HTMLElement) {
       const entry = byMarker.get(item);
       const top = item.getBoundingClientRect().top - bounds.top + shift;
       if (!entry) {
-        const extra = Math.max(0, cursor - top);
+        const previous = clearance(item);
+        const extra = Math.max(0, cursor - (top - previous));
         clearances.set(item, extra);
-        shift += extra;
+        shift += extra - previous;
         continue;
       }
       // A source cited inside a note follows the other entries in the rail.
@@ -60,7 +60,7 @@ function setupMargins(body: HTMLElement, section: HTMLElement) {
     section.style.setProperty("--notes-start", `${start ?? 0}px`);
     for (const [entry, y] of offsets) entry.style.setProperty("--note-offset", `${y}px`);
     for (const [figure, extra] of clearances) figure.style.setProperty("--note-clearance", `${extra}px`);
-    body.style.setProperty("--note-clearance", `${Math.max(0, cursor - gap - bounds.height - shift)}px`);
+    body.style.setProperty("--note-clearance", `${Math.max(0, cursor - gap - contentHeight - shift)}px`);
   }
 
   layout();

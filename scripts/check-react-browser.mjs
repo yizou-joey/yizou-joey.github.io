@@ -723,6 +723,27 @@ async function checkNoteMotion(page, touch) {
 }
 
 async function checkArticle(page, enabled, touch) {
+  const type = await page.locator(".article-page > article").evaluate((article) => {
+    const metrics = (selector) => {
+      const { fontSize, lineHeight, fontWeight, fontFamily, color } = getComputedStyle(article.querySelector(selector));
+      return { fontSize, lineHeight, fontWeight, fontFamily, color };
+    };
+    return {
+      title: metrics("h1"),
+      section: metrics(".article-body > h2"),
+      subsection: metrics(".article-body > h3"),
+      endnotes: metrics(".article-notes > h2"),
+      prose: metrics(".article-body > p"),
+      sans: getComputedStyle(article.querySelector(".article-outline")).fontFamily,
+      large: matchMedia("(min-width: 60em)").matches,
+    };
+  });
+  assert.deepEqual([type.prose.fontSize, type.prose.lineHeight, type.prose.fontWeight], ["18px", "29px", "400"]);
+  assert.deepEqual(type.title, { ...type.prose, fontSize: type.large ? "32px" : "28px", lineHeight: type.large ? "38px" : "34px" });
+  const heading = { fontFamily: type.sans, fontWeight: "500", color: type.prose.color };
+  assert.deepEqual(type.section, { ...heading, fontSize: "24px", lineHeight: "30px" });
+  assert.deepEqual(type.subsection, { ...heading, fontSize: "20px", lineHeight: "26px" });
+  assert.deepEqual(type.endnotes, type.section);
   const layout = await page.locator(".article-page > article").evaluate((article) => {
     const box = (selector) => article.querySelector(selector).getBoundingClientRect();
     const bounds = article.getBoundingClientRect();
@@ -749,6 +770,8 @@ async function checkArticle(page, enabled, touch) {
     const link = outline.locator("a").first();
     await link.click();
     assert.equal(new URL(page.url()).hash, await link.getAttribute("href"));
+    assert(await page.evaluate(() => document.querySelector(":target").getBoundingClientRect().top >=
+      document.querySelector(".site-header").getBoundingClientRect().bottom + 15), "Heading clears the header after a contents jump");
   }
   if (enabled) {
     for (const region of await page.locator(".article-table, .article-body pre").all()) {

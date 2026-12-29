@@ -19,6 +19,7 @@ export default function ArticleGuide() {
         <p className="design-intro">Open <a className="inline-link" href="/pointing.html">How Far Is A Small Target?</a> to see the complete article at its intended width.</p>
         <ul className="design-characteristics">
           <li><strong>Body</strong><span>Align the title and prose within a centered 708px column. Keep the 18px narrative type used in project abstracts.</span></li>
+          <li><strong>Headings</strong><span>The serif title grows from 28px to 32px on wide screens. Sans-serif headings mark sections at 24px and subsections at 20px. Both use the same ink as the text.</span></li>
           <li><strong>Wide</strong><span>Extend diagrams up to 88px beyond each edge of the text, for a width of 884px.</span></li>
           <li><strong>Page</strong><span>Use the full 1060px width for a sequence or a large comparison.</span></li>
           <li><strong>Notes and References</strong><span>Place each entry beside its first marker in the right margin, with the number on its own line. On narrow screens or without JavaScript, keep one list at the end.</span></li>

@@ -143,6 +143,8 @@ try {
   const article = await render(entry);
   assert(article.includes("article-body") && article.includes("data-footnote-ref") && article.includes("article-notes.ts"));
   assert(article.includes("project-image") && article.includes("project-citation"));
+  assert.match(article, /<h2 [^>]*class="type-title-section">Measuring The Reach<\/h2>/);
+  assert.match(article, /<h3 [^>]*class="type-title-subsection">Three Possible Layouts<\/h3>/);
   assert.equal((article.match(/<h1\b/g) || []).length, 1);
   delete entry.project.detailsMdx;
   const details = '<section aria-labelledby="method"><h2 id="method" class="type-title-section">Method</h2><p>Text with <em>emphasis</em> &amp; a figure.</p></section>';

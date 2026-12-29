@@ -42,7 +42,7 @@ export default function ProjectPage({ entry, details }: { entry: ProjectEntry; d
       </div>
     </section>
     {project.detailsHtml?.trim() && <div className="project-details type-body-bio" dangerouslySetInnerHTML={{ __html: project.detailsHtml }} />}
-    {details && <ArticleBody article={details} />}
+    {details && <ArticleBody article={details} embedded />}
     <ProjectVideo entry={entry} />
     <Island name="citation" props={{ bibtex: entry.citation.bibtex, instanceId: "project-citation" }}>
       <Citation bibtex={entry.citation.bibtex} instanceId="project-citation" />

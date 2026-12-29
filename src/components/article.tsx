@@ -44,7 +44,6 @@ function NoteEntry({ id, number, href, footnote, children }: {
 const components: MDXComponents = {
   Figure,
   Passage: ({ children }: { children: ReactNode }) => <span className="article-passage">{children}</span>,
-  h3: (props) => <h3 {...props} className="type-title-subsection" />,
   a: (props) => {
     const link = <a {...props} className="inline-link" />;
     return "data-cite" in props ? <sup>{link}</sup> : link;
@@ -61,15 +60,20 @@ const components: MDXComponents = {
   pre: (props: ComponentProps<"pre">) => <pre {...props} role="region" aria-label="Code sample" />,
 };
 
-export function ArticleBody({ article, mobileToc = false }: { article: Article; mobileToc?: boolean }) {
+export function ArticleBody({ article, mobileToc = false, embedded = false }: {
+  article: Article; mobileToc?: boolean; embedded?: boolean;
+}) {
   const { Body, illustrations, headings } = article;
   function SectionHeading(props: ComponentProps<"h2">) {
     return <>
       {mobileToc && props.id === headings[0]?.id && <ArticleOutline headings={headings} mobile />}
-      <h2 {...props} className="type-title-section" />
+      <h2 {...props} className={embedded ? "type-title-section" : "article-section-title"} />
     </>;
   }
+  function SubsectionHeading(props: ComponentProps<"h3">) {
+    return <h3 {...props} className={embedded ? "type-title-subsection" : "article-subsection-title"} />;
+  }
   return <div className="article-body type-body-bio">
-    <Body components={{ ...components, h2: SectionHeading, ...illustrations }} />
+    <Body components={{ ...components, h2: SectionHeading, h3: SubsectionHeading, ...illustrations }} />
   </div>;
 }

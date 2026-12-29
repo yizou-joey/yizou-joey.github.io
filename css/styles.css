@@ -1042,9 +1042,13 @@ a {
 .project-title,
 .article-title {
   font-family: var(--font-serif-sc);
+  color: var(--color-ink);
+}
+
+.publication-title-serif,
+.project-title {
   font-size: 1.25rem;
   line-height: 1.3;
-  color: var(--color-ink);
   margin-bottom: var(--space-8);
 }
 
@@ -1208,17 +1212,22 @@ a {
   letter-spacing: var(--type-display-secondary-tracking);
 }
 
-.type-title-section {
+.type-title-section,
+.article-section-title,
+.article-subsection-title {
   font-family: var(--font-sans);
   font-optical-sizing: auto;
-  font-size: 1rem;
   font-weight: 500;
-  line-height: 1.25;
   letter-spacing: var(--type-section-tracking);
   text-transform: none;
   color: var(--color-ink);
   margin: 0;
 }
+
+.type-title-section { font-size: 1rem; line-height: 1.25; }
+.article-section-title, .article-subsection-title { text-wrap: balance; }
+.article-section-title { font-size: 1.5rem; line-height: 1.25; }
+.article-subsection-title { font-size: 1.25rem; line-height: 1.3; }
 
 .type-title-subsection {
   font-family: var(--font-sans);
@@ -3505,6 +3514,7 @@ html.navigation-progress::before {
   text-wrap: balance;
   margin: 0 0 var(--space-8);
 }
+.article-title { font-size: 1.75rem; line-height: calc(34 / 28); }
 .project-heading .publication-authors-serif { margin-bottom: 0; }
 .project-intro, :where(.project-page) .article-body {
   display: grid;
@@ -3610,6 +3620,9 @@ html.navigation-progress::before {
 .article-body > .article-outline + h2 { margin-top: 0; }
 .article-body > h3 { margin-top: var(--space-16); }
 .article-body [id] { scroll-margin-top: var(--space-48); }
+.article-body :is(.article-section-title, .article-subsection-title) {
+  scroll-margin-top: calc(var(--site-header-row-height) + var(--site-header-rule-height) + var(--space-16));
+}
 .article-body :is(.article-note, [data-footnote-ref], [data-cite]) {
   scroll-margin-top: 38vh;
   scroll-margin-top: 38dvh;
@@ -3748,10 +3761,9 @@ html.navigation-progress::before {
   [data-margin-notes] [data-backlink] sup { position: static; line-height: inherit; }
 }
 @media (min-width: 60em) {
-  .project-title, .article-title {
-    font-size: var(--type-project-title-size);
-    line-height: 1.2;
-  }
+  .project-title, .article-title { font-size: var(--type-project-title-size); }
+  .project-title { line-height: 1.2; }
+  .article-title { line-height: calc(38 / 32); }
   .project-heading {
     grid-template-columns: var(--width-project-resources) minmax(0, 1fr);
     grid-template-areas: "resources title";

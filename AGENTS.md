@@ -2,7 +2,7 @@
 
 ## Project Structure & Module Organization
 
-This repository is a Vite-powered static multi-page academic website authored in React TSX. `index.html` and published files under `html/` are Vite entry markers, not page templates. `html/design/` groups guide entries, `html/projects/` groups project entries, and `html/404.html` is the error entry. `build/html-entries.js` maps their source paths to unchanged root-level public URLs. `html/archive/` holds development-only CV, publications and spatial-study documents. `build/react-pages.tsx` registers and renders `src/pages/*.tsx` and `src/pages/design/*.tsx`; `src/components/site.tsx` owns the document, head, header, and footer. Edit section data in `contents/*.js`; authoring conventions are in `docs/content-schema.md`. Reusable React components live in `src/components/` and `packages/site-components/`. Design tokens and component styles remain in `css/styles.css`; `src/styles.css` is the Vite CSS entry point. Put deployable files in `public/files/` and image sources in `assets/original-images/`. Build output is generated in `dist/` and must not be committed.
+This repository is a Vite-powered static multi-page academic website authored in React TSX. `index.html` and published files under `html/` are Vite entry markers, not page templates. `html/design/` groups guide entries, `html/projects/` groups project entries, and `html/404.html` is the error entry. `build/html-entries.js` maps these sources to root-level public URLs. Blog entries in `html/articles/<slug>.html` pair with `contents/articles/<slug>.mdx` and publish at `/blog/<slug>/`. `html/archive/` holds development-only CV, publications and spatial-study documents. `build/react-pages.tsx` registers and renders `src/pages/*.tsx` and `src/pages/design/*.tsx`; `src/components/site.tsx` owns the document, head, header, and footer. Edit section data in `contents/*.js`; authoring conventions are in `docs/content-schema.md`. Reusable React components live in `src/components/` and `packages/site-components/`. Design tokens and component styles remain in `css/styles.css`; `src/styles.css` is the Vite CSS entry point. Put deployable files in `public/files/` and image sources in `assets/original-images/`. Build output is generated in `dist/` and must not be committed.
 
 Static page composition does not hydrate or ship its React code. Only explicit `Island` boundaries (`src/components/island.tsx`) hydrate through `src/client/islands.tsx`: publication previews, entry previews, service tooltips, and citation copying. Recent News uses static rows and native disclosure. One behavior-only `entryPreviews` island per participating page handles News and Services media. Keep navigation and the service underline/full-name interaction independent of row previews. Keep browser imports on focused component/helper exports, never server render wrappers. `js/theme.js` and `js/project-transition.js` remain early document scripts for prepaint and native reveal timing; do not move them into component effects. Preserve native MPA navigation, existing CSS, and useful no-JavaScript HTML; do not introduce a client router or UI library. See `docs/react-migration.md` for timing evidence and acceptance limits.
 
@@ -36,11 +36,26 @@ All site and design-guide content must follow `DESIGN.md`. Before adding or chan
 
 Before changing a style, inventory its semantic behavior family across source entries, renderers, shared styles and overrides, and final build pages. Promote an accepted experiment back to its shared primitive and remove temporary scopes; document exceptions by responsibility rather than copying states into each page. See `DESIGN.md` for the link family map.
 
+## Design Decisions And Communication
+
+- Distinguish explicit user requirements and confirmations, choices made by the assistant, and inferred preferences. State which aspects of an external reference apply. Keep inferred preferences provisional and promote only confirmed general principles to shared guidance. Approval of one implementation leaves its parameters local to that context.
+- Record material trade-offs as they arise: the reader's task, the choice and its scope, why it fits, and the alternatives actually considered. Distinguish experiments, discussion, user rejections and later suggestions. Keep the reasons for rejected options and revisit them only when the constraints change.
+- Keep progress updates to meaningful changes. At delivery, briefly list each unprompted design decision with its alternatives and rationale. Separate the intended outcome from current parameters and exceptions, and distinguish automated browser checks from physical-device verification.
+
 ## Testing Guidelines
 
 There is no unit-test framework or coverage threshold. Run `npm run check` before merging; it includes `npm run build`, so a separate build is unnecessary unless subsequent changes require another validation. For visual or interaction changes, inspect all published pages at desktop and mobile widths, test light/dark favicon behavior when relevant, and verify `prefers-reduced-motion: reduce` states. Confirm generated `dist/*.html` contains the expected static content.
 
 For a shared behavior, verify each kind of instance across affected pages, single and wrapped lines, input methods, themes, and reduced motion as applicable; a screenshot of the current page alone is not family-wide acceptance.
+
+### Interaction Intent And State Restoration
+
+For each interaction, identify the action that warrants feedback and the state that should persist. Follow `DESIGN.md` under Accessibility And Motion. Include regression checks for unintended triggers as well as successful activation:
+
+- Check first load, ordinary reload and reload immediately after an action. Open a shared fragment link, scroll away, then reload the same URL. Preserve the fragment and native scroll restoration; the site must not repeat the jump or highlight.
+- Exercise Back and Forward between fragments and across pages. For example, follow a reference, return via its number, then use Back and Forward. Neither history step should replay the highlight. Check the back/forward cache where available and distinguish a confirmed restore (`pageshow.persisted`) from a fresh load or a simulation.
+- Keep the pointer still while closing an overlay, loading fonts, resizing and reflowing content. Check that layout changes and restored focus cannot independently open a preview or replay feedback.
+- Observe the transition as well as the settled page for brief highlights, unexpected focus changes, scripted scrolling or stale confirmations. Verify the first deliberate pointer, touch and keyboard actions after restoration still work, with visible keyboard focus. Never suppress focus indicators globally to pass these checks.
 
 ## Commit & Pull Request Guidelines
 

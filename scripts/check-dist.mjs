@@ -10,7 +10,9 @@ const distRoot = path.join(root, "dist");
 const errors = [];
 
 const projectEntries = publications.filter((entry) => entry.projectUrl);
-const EXPECTED_HTML_FILES = ["index.html", "404.html", ...Object.keys(designPages), ...projectEntries.map((entry) => entry.projectUrl)];
+import { articleEntries } from "../build/articles.js";
+const EXPECTED_HTML_FILES = ["index.html", "404.html", ...Object.keys(designPages),
+  ...projectEntries.map((entry) => entry.projectUrl), ...articleEntries.map((entry) => entry.fileName)];
 
 const STATIC_CONTENT_TARGETS = Object.freeze({
   ...Object.fromEntries(projectEntries.map((entry) => [entry.projectUrl, ["project-heading"]])),
@@ -49,8 +51,7 @@ const resolveReference = (value, sourcePath) => {
   const normalized = stripQueryAndHash(String(value || "").trim());
   if (!normalized || isExternalReference(normalized)) return null;
 
-  const decoded = decodeReference(normalized, sourcePath);
-  if (decoded === "/") return path.join(distRoot, "index.html");
+  const decoded = decodeReference(normalized, sourcePath).replace(/\/$/, "/index.html");
   const resolved = decoded.startsWith("/")
     ? path.resolve(distRoot, `.${decoded}`)
     : path.resolve(path.dirname(sourcePath), decoded);

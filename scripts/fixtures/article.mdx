@@ -1,0 +1,71 @@
+---
+title: Article Layout Fixture
+description: Long scrolling, wide figures, and repeated markers.
+author: Test
+date: 2026-12-25
+toc: true
+references:
+  first:
+    title: First sample source
+    source: A long reference that wraps in the margin and shares the available space with the next entry.
+    url: https://example.org/first
+  second:
+    title: Second sample source
+    source: Another source with a long description that wraps across multiple lines in the margin.
+    url: https://example.org/second
+---
+
+An introduction long enough to move the marker past the first line comes first. The first note appears here[^first] in the middle of a sentence, before a wide illustration.
+
+<Figure width="wide" caption="This figure must clear the first note.">
+  <svg viewBox="0 0 720 180" aria-hidden="true" />
+</Figure>
+
+## First Section
+
+This sentence has no marker. The second note follows the period.[^second] The next sentence ends with a citation. <Cite id="first" />
+
+The return link for the second source should center this entire sentence, including the inline variables $x$ and $y$, even when it wraps across multiple lines. <Cite id="second" />
+
+$$
+z = \frac{x}{y}
+$$
+
+### Table And Code
+
+The first note also has a second marker.[^first]
+
+| Sample | First measurement | Second measurement | Result |
+| :-- | --: | --: | --: |
+| Original | 240 | 16 | 15 |
+| Wider | 240 | 32 | 7.5 |
+| Closer | 120 | 16 | 7.5 |
+
+The code block should scroll locally on small screens.
+
+```js
+function ratio(firstMeasurement, secondMeasurement) {
+  return firstMeasurement / secondMeasurement;
+}
+```
+
+## Second Section
+
+> A block quotation separates the table from the next figure.
+
+1. A regular numbered list keeps its original order.
+2. Its items should not acquire return links.
+
+<Figure width="page" caption="This figure spans the page.">
+  <svg viewBox="0 0 720 160" aria-hidden="true" />
+</Figure>
+
+The second source is cited again here, a long way from its first mention. <Cite id="second" />
+
+## Last Section
+
+Before the citation. The first source appears again. <Cite id="first" /> After the citation.
+
+[^first]: This note links to the [table and code](#section-table-and-code). Its text is long enough to push the wide illustration down when notes sit in the margin.
+
+[^second]: This note has several lines so that the following sources must move down the margin to avoid overlapping it.

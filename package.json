@@ -2,6 +2,9 @@
   "name": "yizou-joey.github.io",
   "version": "0.1.0",
   "private": true,
+  "overrides": {
+    "katex": "$katex"
+  },
   "type": "module",
   "workspaces": [
     "packages/site-components"
@@ -17,7 +20,7 @@
     "build": "npm run optimize:images && node --import tsx node_modules/vite/bin/vite.js build --configLoader runner && npm run check:dist",
     "check": "npm run check:types && npm run check:theme && node --import tsx scripts/check-publication-preview.mjs && node --import tsx scripts/check-service-tooltip.mjs && node scripts/check-project-transition.mjs && node --import tsx scripts/check-project-pages.mjs && node --import tsx scripts/check-site-shell.mjs && npm run build",
     "check:types": "tsc --noEmit",
-    "check:browser": "node scripts/check-react-browser.mjs",
+    "check:browser": "node --import tsx scripts/check-react-browser.mjs",
     "check:theme": "node scripts/check-theme.mjs",
     "check:dist": "node --import tsx scripts/check-dist.mjs",
     "optimize:images": "node scripts/optimize-images.mjs",
@@ -27,14 +30,23 @@
     "check:stickers": "node tools/sticker/scripts/check.mjs"
   },
   "devDependencies": {
+    "@mdx-js/mdx": "^3.1.1",
     "@tailwindcss/vite": "^4.1.18",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "github-slugger": "^2.0.0",
+    "katex": "^0.19.1",
+    "mdast-util-to-string": "^4.0.0",
     "playwright": "^1.65.1",
+    "rehype-katex": "^7.0.1",
+    "remark-gfm": "^4.0.1",
+    "remark-math": "^6.0.0",
     "sharp": "^0.35.0",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
-    "vite": "^8.0.16"
+    "unist-util-visit": "^5.2.0",
+    "vite": "^8.0.16",
+    "yaml": "^2.9.1"
   }
 }

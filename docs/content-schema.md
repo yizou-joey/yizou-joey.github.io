@@ -1,5 +1,81 @@
 # Content Guide
 
+## Articles
+
+Copy `html/articles/article-template.html` and `contents/articles/article-template.mdx`
+to `html/articles/<slug>.html` and `contents/articles/<slug>.mdx`. Use a unique
+lowercase kebab-case slug. Replace the metadata, text, and placeholder figure.
+Restart Vite when adding or removing entries. Link to `/blog/<slug>/`; the build
+writes `dist/blog/<slug>/index.html`. Use root-relative links to other pages.
+The guide's `article-template` slug alone gets `noindex`. Keep this example out
+of the Blog list when the first post goes live.
+MDX runs as code during the build. Only use trusted repository sources.
+
+```mdx
+---
+title: A Short Note
+description: A worked example.
+author: Yi Zou
+date: 2026-12-25
+toc: true
+mobileToc: false
+references:
+  example:
+    title: How to Create a Distill Article
+    source: Distill
+    url: https://distill.pub/guide/
+---
+
+## A Section
+
+A paragraph with a footnote[^detail] and a source. <Cite id="example" />
+
+<Figure width="wide" src="files/generated/projects/dodgeui.webp" alt="A window avoids an obstacle." caption="DodgeUI in motion." />
+
+[^detail]: This note can be referenced more than once.
+```
+
+Supply `date` as `YYYY-MM-DD`. Only the publication date appears on the line
+below the description. Keep `author` in the front matter for document metadata.
+
+`toc: true` shows a static outline in the left margin when both margins fit.
+For long articles, set `mobileToc: true` to add a collapsed Contents list on narrower screens, after
+the introduction and before the first `##` heading. These independent options
+default to false. Both lists use the same `##` anchors. References are optional.
+
+Use `##` and `###` for sections,
+GFM tables, fenced code, `$...$` inline and `$$` on separate lines for
+display math. Figures accept `body` (default), `wide` or `page` and can wrap
+custom React illustrations registered in `build/react-pages.tsx`. Write
+acknowledgments and appendices as sections.
+
+Use `[^detail]` at the phrase a note explains. Define it once with
+`[^detail]: ...`. Cite sources with `<Cite id="example" />`. Footnotes and
+references have separate numbering and share one list in first-mention order.
+Wide standalone articles with JavaScript show the list in the right margin.
+On narrow screens, in project pages and without JavaScript, the list follows
+the article text. A mixed list uses “Notes and References”. A single type
+uses its own heading, “Footnotes” or “References”.
+Only the number links back. Markdown links and source titles keep their own destinations.
+Reuse the same footnote label or citation ID for repeated mentions. Each
+entry has one return number that links to the most recently followed mention
+or, without JavaScript, to the first mention.
+
+With JavaScript, the return number highlights the sentence containing its
+marker. A marker after closing punctuation belongs to the preceding sentence. Inline links,
+emphasis and math stay intact. For a phrase, several sentences, or an ambiguous
+abbreviation, wrap the exact passage and its marker together within a paragraph:
+
+```mdx
+<Passage>Here is one detail. The same note covers this sentence too.[^detail]</Passage>
+```
+
+For a project, set `project.detailsMdx` to a filename such as `method.mdx`
+in `contents/articles/`, omitting the standalone HTML entry. Only references
+need front matter here. Choose either `detailsMdx` or `detailsHtml`.
+
+## Site Sections
+
 Content lives in `contents/*.js`. Each section is one ES module that exports its
 content as the default value. There is no general field whitelist: React components use the
 fields they recognize and ignore the rest.
@@ -206,11 +282,11 @@ For example, the details module could contain:
 ```js
 export default `
   <section aria-labelledby="project-method">
-    <h2 id="project-method" class="type-title-section">Method</h2>
+    <h2 id="project-method" class="type-heading-sm">Method</h2>
     <p>Describe this project's method here.</p>
   </section>
   <section aria-labelledby="project-results">
-    <h2 id="project-results" class="type-title-section">Results</h2>
+    <h2 id="project-results" class="type-heading-sm">Results</h2>
     <p>Report the evidence and its limitations here.</p>
   </section>
 `;

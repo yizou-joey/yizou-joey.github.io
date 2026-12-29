@@ -1,4 +1,5 @@
-// Source organization is independent of the site's public root-level URLs.
+import { articleEntries } from "./articles.js";
+
 export const archiveFiles = ["cv.html", "publications.html", "spatial-study.html"];
 
 export function htmlEntryPath(fileName) {
@@ -6,5 +7,7 @@ export function htmlEntryPath(fileName) {
   if (archiveFiles.includes(fileName)) return `html/archive/${fileName}`;
   if (fileName === "404.html") return `html/${fileName}`;
   if (fileName === "design.html" || fileName.startsWith("design-")) return `html/design/${fileName}`;
+  const article = articleEntries.find((entry) => entry.fileName === fileName);
+  if (article) return `html/articles/${article.slug}.html`;
   return `html/projects/${fileName}`;
 }

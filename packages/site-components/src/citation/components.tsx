@@ -29,7 +29,7 @@ export function Citation({ bibtex, headingLevel = "h2", instanceId }: { bibtex: 
     timer.current = setTimeout(() => setFeedback({ message: "" }), 2000);
   };
   return <section className="project-section project-citation" aria-labelledby={titleId}>
-    <Heading id={titleId} className="type-title-section">BibTeX</Heading>
+    <Heading id={titleId} className="type-heading-sm">BibTeX</Heading>
     <div className="project-citation-frame">
       <button className="project-citation-copy inline-tool-button" type="button" title="Copy BibTeX" aria-label="Copy BibTeX" hidden={!ready} data-copied={feedback.copied === true ? "" : undefined} onClick={copy}>
         <ToolIcon name={feedback.copied ? "check" : "copy"} />

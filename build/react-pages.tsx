@@ -1,32 +1,46 @@
 import { readFile } from "node:fs/promises";
 import { renderToString } from "react-dom/server";
 import { SiteDocument } from "../src/components/site";
-import HomePage, { HomeHead } from "../src/pages/home";
-import NotFoundPage from "../src/pages/not-found";
+import HomePage, { HomeHead, homeMetadata } from "../src/pages/home";
+import ArticlePage from "../src/pages/article";
+import { articleEntries, compileArticle } from "./articles.js";
+import NotFoundPage, { NotFoundHead, notFoundMetadata } from "../src/pages/not-found";
 import ProjectPage, { type ProjectEntry } from "../src/pages/project";
-import Design, { metadata as designMetadata } from "../src/pages/design/design";
-import Color, { metadata as colorMetadata } from "../src/pages/design/design-color";
-import Typography, { metadata as typeMetadata } from "../src/pages/design/design-typography";
-import Space, { metadata as spaceMetadata } from "../src/pages/design/design-space";
-import Material, { metadata as materialMetadata } from "../src/pages/design/design-material";
-import Links, { metadata as linksMetadata } from "../src/pages/design/design-links";
-import Components, { metadata as componentsMetadata } from "../src/pages/design/design-components";
-import Principles, { metadata as principlesMetadata } from "../src/pages/design/design-principles";
+import { designPages } from "../contents/design-navigation.js";
+import DesignLayout from "../src/pages/design/layout";
+import * as Design from "../src/pages/design/design";
+import * as ArticleGuide from "../src/pages/design/design-article";
+import * as Color from "../src/pages/design/design-color";
+import * as Typography from "../src/pages/design/design-typography";
+import * as Space from "../src/pages/design/design-space";
+import * as Material from "../src/pages/design/design-material";
+import * as Links from "../src/pages/design/design-links";
+import * as Components from "../src/pages/design/design-components";
+import * as Principles from "../src/pages/design/design-principles";
 import publications from "../contents/publications.js";
 import { getProjectEntries, validateProjectEntry } from "./project-pages.js";
 
 const documents = {
-  "design.html": { component: Design, ...designMetadata },
-  "design-color.html": { component: Color, ...colorMetadata },
-  "design-typography.html": { component: Typography, ...typeMetadata },
-  "design-space.html": { component: Space, ...spaceMetadata },
-  "design-material.html": { component: Material, ...materialMetadata },
-  "design-links.html": { component: Links, ...linksMetadata },
-  "design-components.html": { component: Components, ...componentsMetadata },
-  "design-principles.html": { component: Principles, ...principlesMetadata },
-};
+  "design.html": Design,
+  "design-article.html": ArticleGuide,
+  "design-color.html": Color,
+  "design-typography.html": Typography,
+  "design-space.html": Space,
+  "design-material.html": Material,
+  "design-links.html": Links,
+  "design-components.html": Components,
+  "design-principles.html": Principles,
+} satisfies Record<keyof typeof designPages, unknown>;
 const projects = getProjectEntries(publications) as ProjectEntry[];
-export const pageFiles = ["index.html", "404.html", ...Object.keys(documents), ...projects.map((entry) => entry.projectUrl)];
+
+async function loadArticle(name: string, embedded = false) {
+  const source = await readFile(new URL(`../contents/articles/${name}`, import.meta.url), "utf8");
+  return compileArticle(source, embedded);
+}
+
+export const pageFiles = ["index.html", "404.html", ...Object.keys(documents),
+  ...projects.map((entry) => entry.projectUrl), ...articleEntries.map((entry) => entry.fileName)];
+if (new Set(pageFiles).size !== pageFiles.length) throw new Error("Duplicate published page");
 
 async function readBootstrap() {
   const [theme, transition, css] = await Promise.all([
@@ -42,35 +56,44 @@ async function readBootstrap() {
 export async function renderPage(fileName: string, projectOverride?: ProjectEntry) {
   const bootstrap = await readBootstrap();
   const scripts = ["/js/favicon.js"];
+  const post = articleEntries.find((entry) => entry.fileName === fileName);
   let document;
   if (fileName === "index.html") {
-    document = <SiteDocument pageType="home" title="Yi Zou"
-      description="Academic homepage of Yi Zou (Joey), a first-year PhD student at HKUST (Guangzhou) researching Human-Computer Interaction (HCI), adaptive user interfaces, and extended reality (XR)."
+    document = <SiteDocument pageType="home" {...homeMetadata}
       head={<HomeHead />} bootstrap={bootstrap} scripts={[...scripts, "/src/client/islands.tsx"]} analytics>
       <HomePage />
     </SiteDocument>;
   } else if (fileName === "404.html") {
-    document = <SiteDocument pageType="notFound" title="404 Not Found | Yi Zou"
-      description="Page not found. Return to Yi Zou's homepage." bootstrap={bootstrap}
+    document = <SiteDocument pageType="notFound" {...notFoundMetadata} head={<NotFoundHead />}
+      bootstrap={bootstrap} scripts={["/js/404.js", ...scripts]} analytics><NotFoundPage /></SiteDocument>;
+  } else if (post) {
+    const article = await loadArticle(`${post.slug}.mdx`);
+    const { title, description, author, date } = article.meta;
+    document = <SiteDocument pageType="article" title={`${title} | Yi Zou`} description={description}
+      bootstrap={bootstrap} scripts={[...scripts, "/src/client/article-notes.ts"]}
       head={<>
-        <meta name="author" content="Yi Zou" />
-        <meta property="og:title" content="404 Not Found | Yi Zou" />
-        <meta property="og:description" content="The page cannot be found. Navigate back to the homepage of Yi Zou." />
-        <meta property="og:type" content="website" />
-      </>} scripts={["/js/404.js", ...scripts]} analytics><NotFoundPage /></SiteDocument>;
+        {post.slug === "article-template" && <meta name="robots" content="noindex" />}
+        <link rel="canonical" href={`https://yizou-joey.github.io${post.href}`} />
+        <meta name="author" content={author} />
+        <meta property="og:type" content="article" />
+        <meta property="article:published_time" content={date} />
+      </>}><ArticlePage article={article} /></SiteDocument>;
   } else if (Object.hasOwn(documents, fileName)) {
-    const spec = documents[fileName as keyof typeof documents];
-    const Page = spec.component;
+    const key = fileName as keyof typeof documents;
+    const { default: Page, metadata } = documents[key];
+    const entryPreviews = key === "design-links.html" || key === "design-components.html";
     if (fileName === "design.html") scripts.push("/src/client/design-redirect.ts");
     if (["design-color.html", "design-typography.html"].includes(fileName)) scripts.unshift("/js/design-atlas.js");
-    if (["design-links.html", "design-components.html"].includes(fileName)) scripts.push("/src/client/islands.tsx");
-    document = <SiteDocument pageType="document"
-      title={spec.title}
-      description={spec.description} bootstrap={bootstrap} scripts={scripts}><Page /></SiteDocument>;
+    if (entryPreviews) scripts.push("/src/client/islands.tsx");
+    document = <SiteDocument pageType="document" {...metadata} bootstrap={bootstrap} scripts={scripts}>
+      <DesignLayout currentId={designPages[key]} entryPreviews={entryPreviews}><Page /></DesignLayout>
+    </SiteDocument>;
   } else {
     const entry = projectOverride || projects.find((item) => item.projectUrl === fileName);
     if (!entry) throw new Error(`Unknown published page: ${fileName}`);
     validateProjectEntry(entry);
+    const details = entry.project.detailsMdx ? await loadArticle(entry.project.detailsMdx, true) : undefined;
+    if (details) scripts.push("/src/client/article-notes.ts");
     const title = `${entry.project.name} — Yi Zou`;
     const canonical = `https://yizou-joey.github.io/${fileName}`;
     document = <SiteDocument pageType="project" title={title} description={entry.project.description}
@@ -88,7 +111,7 @@ export async function renderPage(fileName: string, projectOverride?: ProjectEntr
         <meta name="twitter:card" content="summary" />
         <meta name="twitter:title" content={title} />
         <meta name="twitter:description" content={entry.project.description} />
-      </>}><ProjectPage entry={entry} /></SiteDocument>;
+      </>}><ProjectPage entry={entry} details={details} /></SiteDocument>;
   }
   // Hydratable serialization is also used for the static document so React's
   // text boundaries within islands match their first browser render.

@@ -6,6 +6,7 @@ export const designPages = Object.freeze({
   "design-material.html": "material",
   "design-links.html": "links",
   "design-components.html": "components",
+  "design-article.html": "article",
   "design-principles.html": "accessibility",
 });
 
@@ -30,6 +31,7 @@ export default [
     items: [
       { id: "links", title: "Links & States", href: "/design-links.html" },
       { id: "components", title: "Academic Components", href: "/design-components.html" },
+      { id: "article", title: "Article", href: "/design-article.html" },
       { id: "accessibility", title: "Principles", href: "/design-principles.html" },
     ],
   },

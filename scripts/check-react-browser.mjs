@@ -3,10 +3,13 @@ import { chromium } from "playwright";
 import { designPages } from "../contents/design-navigation.js";
 import news from "../contents/news.js";
 import publications from "../contents/publications.js";
+import { articleEntries } from "../build/articles.js";
+import { articleFixture } from "./fixtures/article.mjs";
 
 // Build/serve separately. Override BASE_URL to check a remote dev or preview origin.
 const baseUrl = new URL(process.env.BASE_URL || "http://127.0.0.1:5193");
 const routes = ["/", "/404.html", ...Object.keys(designPages).map((file) => `/${file}`),
+  ...articleEntries.map((entry) => entry.href),
   ...publications.filter((entry) => entry.projectUrl).map((entry) => `/${entry.projectUrl}`)];
 const cases = [
   { name: "desktop-light", viewport: { width: 1280, height: 832 }, colorScheme: "light", reducedMotion: "no-preference" },
@@ -623,7 +626,313 @@ async function checkEntryPreviews(page, route, touch) {
 }
 
 
-async function checkNews(page) {
+async function checkSelectionGuide(page, enabled) {
+  await page.goto(new URL("#selection", page.url()).href);
+  const section = page.locator("#selection");
+  assert.equal(await section.locator("a").getAttribute("href"), "/blog/article-template/#reference-1");
+  assert(await section.evaluate((el) => el.getBoundingClientRect().top >=
+    document.querySelector(".site-header").getBoundingClientRect().bottom), "Linked heading clears the header");
+  const intro = section.locator(".design-intro");
+  await intro.selectText();
+  assert.equal(await page.evaluate(() => getSelection().toString()), await intro.textContent());
+
+  const toggle = page.locator("[data-theme-toggle]");
+  for (let i = 0; i < (enabled ? 2 : 1); i++) {
+    assert(await section.evaluate((el, enabled) => {
+      const selection = getComputedStyle(el.querySelector(".design-intro"), "::selection");
+      const swatches = el.querySelectorAll(".design-swatch");
+      return ["--color-selection-highlight", "--color-selection-ink"].every((token, index) => {
+        const swatch = swatches[index];
+        const color = getComputedStyle(swatch.querySelector(".design-fill")).backgroundColor;
+        return color === (index ? selection.color : selection.backgroundColor) &&
+          swatch.querySelector("code").textContent === token &&
+          (!enabled || swatch.querySelector(".design-color-value").textContent === getComputedStyle(el).getPropertyValue(token).trim());
+      });
+    }, enabled), "Swatches and live hex values match the native selection in the current theme");
+    if (enabled) {
+      const before = await page.locator("html").getAttribute("data-theme");
+      await toggle.press("Enter");
+      assert.equal(await page.locator("html").getAttribute("data-theme"), before === "dark" ? "light" : "dark");
+    }
+  }
+}
+
+async function checkNoteLanding(page, kind) {
+  const active = page.locator(`${kind}[data-note-highlight="settled"]`);
+  await active.waitFor();
+  assert(await active.evaluate(async (el) => {
+    await Promise.allSettled(el.getAnimations().map((animation) => animation.finished));
+    const style = getComputedStyle(el);
+    const selection = getComputedStyle(el, "::selection");
+    const rect = el.getBoundingClientRect();
+    const center = (rect.top + rect.bottom) / 2;
+    const atEdge = scrollY < 1 || scrollY + innerHeight >= document.documentElement.scrollHeight - 1;
+    return document.querySelectorAll("[data-note-highlight]").length === 1 &&
+      el.contains(document.querySelector(":target")) &&
+      (atEdge || Math.abs(center / innerHeight - 0.38) <= 0.121) &&
+      style.backgroundColor === selection.backgroundColor && style.color === selection.color &&
+      style.boxShadow !== "none" && getSelection().isCollapsed &&
+      style.transitionDuration === (matchMedia("(prefers-reduced-motion: reduce)").matches ? "0s" : "0.14s");
+  }), "Only the destination uses the selection colors, centered in the reading area");
+}
+
+async function checkNoteMotion(page, touch) {
+  const reduced = await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const sample = await page.evaluate(async (touch) => {
+    const back = document.querySelector("#reference-2 > a");
+    const marker = document.querySelector("#cite-2-1");
+    const passage = marker.closest(".article-passage");
+    const tick = () => new Promise(requestAnimationFrame);
+    marker.click();
+    await tick();
+    scrollTo(0, document.documentElement.scrollHeight);
+    const start = scrollY;
+    const rect = passage.getBoundingClientRect();
+    const end = start + (rect.top + rect.bottom) / 2 - innerHeight * 0.38;
+    back.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+    await tick();
+    await tick();
+    const moving = scrollY;
+    window.dispatchEvent(new Event(touch ? "touchmove" : "wheel"));
+    await tick();
+    await tick();
+    return { start, end, moving, stopped: scrollY };
+  }, touch);
+  if (reduced) assert(Math.abs(sample.moving - sample.end) < 1, "Reduced motion lands immediately");
+  else assert(sample.start > sample.moving && sample.moving > sample.end, "A long jump traverses intermediate positions");
+  assert.equal(sample.stopped, sample.moving, "Manual scrolling takes over immediately");
+
+  const back = page.locator("#reference-2 > a");
+  await back.evaluate((el) => {
+    el.focus({ preventScroll: true });
+    scrollTo(0, document.documentElement.scrollHeight);
+  });
+  await page.keyboard.press("Enter");
+  await checkNoteLanding(page, ".article-passage");
+  assert(await page.evaluate(() => {
+    const marker = document.querySelector("#cite-2-1");
+    const passage = marker.closest(".article-passage");
+    const box = passage.getBoundingClientRect();
+    return document.activeElement === marker && getComputedStyle(marker).color === getComputedStyle(passage).color &&
+      passage.getClientRects().length > 1 && Math.abs((box.top + box.bottom) / 2 - innerHeight * 0.38) < 1;
+  }), "Keyboard navigation focuses the marker and centers the complete multi-line passage");
+  if (!reduced) {
+    await page.waitForSelector('[data-note-highlight="fading"]');
+    assert.equal(await page.locator("[data-note-highlight]").evaluate((el) => getComputedStyle(el).transitionDuration), "0.6s");
+  }
+  await page.waitForSelector("[data-note-highlight]", { state: "detached" });
+}
+
+async function checkHeadings(page, route) {
+  const scale = {
+    "type-heading-lg": ["24px", "30px"],
+    "type-heading-md": ["20px", "26px"],
+    "type-heading-sm": ["16px", "20px"],
+  };
+  const { samples, headings } = await page.evaluate(() => {
+    const samples = [...document.querySelectorAll(".design-type-row > [class^='type-heading-']")];
+    const structural = document.querySelectorAll(
+      "main :is(h2, h3):not(.publication-title-serif, .editorial-item-title), .design-swatch strong, .design-characteristics strong",
+    );
+    const { fontFamily: sans, color: muted } = getComputedStyle(document.querySelector(".site-header-nav"));
+    const ink = getComputedStyle(document.body).color;
+    const expectedClass = (el) => {
+      if (samples.includes(el)) return el.parentElement.querySelector("code").textContent.slice(1);
+      if (el.matches(".article-page h2")) return "type-heading-lg";
+      if (el.matches(".article-page h3, .page-content-stack .section-heading-row > h2")) return "type-heading-md";
+      return "type-heading-sm";
+    };
+    const headings = [...structural, ...samples].map((el) => {
+      const style = getComputedStyle(el);
+      const secondary = el.matches(".design-space-heading h3, .design-interaction > h3, .design-implementation h3, .project-page .article-body h3");
+      return {
+        text: el.textContent,
+        expected: expectedClass(el),
+        classes: [...el.classList],
+        metrics: [style.fontSize, style.lineHeight],
+        shared: style.fontFamily === sans && style.fontWeight === "500" && style.letterSpacing === "normal" &&
+          style.color === (secondary ? muted : ink),
+      };
+    });
+    return { samples: samples.map((el) => el.className), headings };
+  });
+  if (route === "/design-typography.html") assert.deepEqual(samples, Object.keys(scale));
+  for (const { text, expected, classes, metrics, shared } of headings) {
+    assert(classes.includes(expected), `${text}: expected ${expected}`);
+    assert(shared, `${text}: heading family, weight, tracking and color`);
+    assert.deepEqual(metrics, scale[expected], text);
+  }
+}
+
+async function checkArticle(page, enabled, touch) {
+  const type = await page.locator(".article-page > article").evaluate((article) => {
+    const metrics = (selector) => {
+      const { fontSize, lineHeight, fontWeight, fontFamily, color } = getComputedStyle(article.querySelector(selector));
+      return { fontSize, lineHeight, fontWeight, fontFamily, color };
+    };
+    return {
+      title: metrics("h1"),
+      prose: metrics(".article-body > p"),
+      large: matchMedia("(min-width: 60em)").matches,
+    };
+  });
+  assert.deepEqual([type.prose.fontSize, type.prose.lineHeight, type.prose.fontWeight], ["18px", "29px", "400"]);
+  assert.deepEqual(type.title, { ...type.prose, fontSize: type.large ? "32px" : "28px", lineHeight: type.large ? "38px" : "34px" });
+  const layout = await page.locator(".article-page > article").evaluate((article) => {
+    const box = (selector) => article.querySelector(selector).getBoundingClientRect();
+    const bounds = article.getBoundingClientRect();
+    const center = bounds.left + bounds.width / 2;
+    const elements = [".article-header > div", ".article-body > p", ".article-table", "pre",
+      ".article-body > .katex", "[data-width=wide]", "[data-width=page]"];
+    return {
+      available: bounds.width,
+      widths: elements.map((selector) => box(selector).width),
+      offsets: elements.map((selector) => box(selector).left + box(selector).width / 2 - center),
+      leftGap: box(".article-body > p").left - box(".article-header .article-outline").right,
+    };
+  });
+  assert(layout.offsets.every((offset) => Math.abs(offset) < 1), "Text and figures share the page center");
+  assert.deepEqual(layout.widths, [708, 708, 708, 708, 708, 884, 1060].map((w) => Math.min(w, layout.available)));
+  assert.equal(await page.locator("math[display=block]").count(), 1);
+  const outline = page.locator(".article-header .article-outline");
+  const wide = layout.available >= 1124;
+  if (wide) assert(layout.leftGap >= 31, "The outline must clear the reading column");
+  assert.equal(await outline.isVisible(), wide);
+  assert.equal(await outline.locator("a:visible").count(), wide ? 3 : 0);
+  assert.equal(await page.locator(".article-outline details").count(), 0);
+  if (wide) {
+    const link = outline.locator("a").first();
+    await link.click();
+    assert.equal(new URL(page.url()).hash, await link.getAttribute("href"));
+    assert(await page.evaluate(() => document.querySelector(":target").getBoundingClientRect().top >=
+      document.querySelector(".site-header").getBoundingClientRect().bottom + 15), "Heading clears the header after a contents jump");
+  }
+  if (enabled) {
+    for (const region of await page.locator(".article-table, .article-body pre").all()) {
+      assert(await region.evaluate((el) => (el.tabIndex === 0) === (el.scrollWidth > el.clientWidth)));
+    }
+  }
+  assert.deepEqual(await page.locator(".article-note > [data-backlink]").allTextContents(), ["1", "2", "[1]", "[2]"]);
+  assert.equal(await page.locator('.article-notes a[href^="https://example.org/"]').count(), 2);
+  const inMargin = enabled && wide;
+  const notes = page.locator(".article-notes");
+  assert.equal(await notes.count(), 1);
+  assert.equal(await notes.locator("h2").textContent(), "Notes and References");
+  assert.equal(await notes.locator("h2").isVisible(), !inMargin);
+  assert.equal(await notes.locator("ol > .article-note").count(), 4);
+  assert.equal(await page.locator(".article-note-preview").count(), 0);
+  assert.equal(await page.locator(".article-body sup > a:is([data-footnote-ref], [data-cite])").count(), 7);
+  assert.equal(await page.locator(".article-note > [data-backlink] > sup").count(), 4);
+  assert(await page.locator(".article-body").evaluate((body) => {
+    const font = getComputedStyle(body.querySelector("p")).fontFamily;
+    return [...body.querySelectorAll("[data-footnote-ref], [data-cite], [data-backlink]")].every((el) =>
+      getComputedStyle(el).fontFamily === font);
+  }), "Markers and return links use the prose typeface");
+  for (const entry of await notes.locator(".article-note").all()) {
+    assert(await entry.evaluate((note, inMargin) => {
+      const back = note.querySelector("[data-backlink]");
+      const marker = document.getElementById(back.hash.slice(1));
+      const number = back.getBoundingClientRect();
+      const text = note.querySelector("div").getBoundingClientRect();
+      if (marker.hash !== `#${note.id}` || marker.textContent !== back.textContent || number.width > 24) return false;
+      if (!inMargin) return number.right < text.left;
+      const bounds = note.getBoundingClientRect();
+      const previous = note.previousElementSibling?.getBoundingClientRect();
+      const top = Math.max(marker.getBoundingClientRect().top, previous ? previous.bottom + 16 : -Infinity);
+      return bounds.left - marker.closest("p").getBoundingClientRect().right >= 31 && Math.abs(bounds.top - top) < 1 &&
+        number.bottom <= text.top && Math.abs(number.left - text.left) < 1;
+    }, inMargin), "Only the matching number links back, on its own line in the margin");
+  }
+  assert(await notes.evaluate((el, inMargin) => {
+    const prose = document.querySelector(".article-body > p").getBoundingClientRect();
+    if (!inMargin) return el.getBoundingClientRect().left === prose.left && el.getBoundingClientRect().width === prose.width;
+    const figures = [...document.querySelectorAll(".article-figure")].map((fig) => fig.getBoundingClientRect());
+    return [...el.querySelectorAll(".article-note")].every((entry) => {
+      const box = entry.getBoundingClientRect();
+      return figures.every((fig) => box.bottom <= fig.top || box.top >= fig.bottom);
+    });
+  }, inMargin), "Notes clear wide figures or share the prose measure at the end");
+  const noteLink = page.locator("#user-content-fn-first > div a");
+  if (touch) await noteLink.tap();
+  else await noteLink.click();
+  assert.equal(new URL(page.url()).hash, "#section-table-and-code", "Footnote content links keep their own destinations");
+  await checkNoteLinks(page, enabled, touch);
+  if (enabled) await checkNoteMotion(page, touch);
+}
+
+async function checkNoteLinks(page, enabled, touch) {
+  for (const selector of ["[data-footnote-ref]", "[data-cite]"]) {
+    for (const occurrence of await page.locator(selector).all()) {
+      const target = await occurrence.getAttribute("href");
+      const back = page.locator(`${target} > [data-backlink]`);
+      if (touch) await occurrence.tap();
+      else await occurrence.click();
+      assert.equal(new URL(page.url()).hash, target);
+      if (enabled) await checkNoteLanding(page, ".article-note");
+      const origin = enabled ? await occurrence.getAttribute("id")
+        : await page.locator(`${selector}[href="${target}"]`).first().getAttribute("id");
+      assert.equal(await back.getAttribute("href"), `#${origin}`);
+      if (touch) await back.tap();
+      else await back.click();
+      assert.equal(new URL(page.url()).hash, `#${origin}`);
+      if (enabled) await checkNoteLanding(page, ".article-passage");
+    }
+  }
+}
+
+async function checkTemplate(page, enabled, touch) {
+  assert.equal(await page.locator("h1").textContent(), "Article Template");
+  assert.equal(await page.locator(".article-figure svg").count(), 1);
+  assert.deepEqual(await page.locator(".article-note > [data-backlink]").allTextContents(), ["1", "[1]"]);
+  assert.equal(await page.locator("#reference-1 div a").getAttribute("href"), "/design-article.html");
+  assert(await page.evaluate(() => {
+    const figure = document.querySelector(".article-figure").getBoundingClientRect();
+    const prose = document.querySelector(".article-body > p").getBoundingClientRect();
+    const icon = document.querySelector("[data-dynamic-favicon]");
+    return figure.width === prose.width && figure.x === prose.x &&
+      [...icon.attributes].filter(({ name }) => name.endsWith("-icon") && name !== "data-dynamic-favicon")
+        .every(({ value }) => new URL(value, document.baseURI).pathname.startsWith("/files/"));
+  }), "Figure shares the reading column and all favicon variants resolve from the root");
+  await checkNoteLinks(page, enabled, touch);
+  if (!enabled) return;
+
+  async function checkReload(hash) {
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.reload();
+    await settle(page, enabled);
+    assert.equal(new URL(page.url()).hash, hash);
+    assert.equal(await page.locator("[data-note-highlight], .article-body :target:focus-visible").count(), 0,
+      "Reloading a note or return link must not replay the jump or focus the old marker");
+    assert.equal(await page.evaluate(() => scrollY), 0, "Reload preserves the reader's new position in Chromium");
+  }
+
+  await page.goto(new URL("/design-article.html", baseUrl).href);
+  await page.locator('a[href="/blog/article-template/#reference-1"]').click();
+  await checkNoteLanding(page, ".article-note");
+  await checkReload("#reference-1");
+  await page.locator("#reference-1 > [data-backlink]").press("Enter");
+  await checkNoteLanding(page, ".article-passage");
+  assert(await page.locator("#cite-1-1").evaluate((marker) => marker.matches(":focus-visible")),
+    "A keyboard return after reload still shows focus");
+  // Traverse while the return highlight is still visible, then activate the marker again.
+  for (const [travel, hash] of [["goBack", "#reference-1"], ["goForward", "#cite-1-1"]]) {
+    await page[travel]();
+    await settle(page, enabled);
+    assert.equal(new URL(page.url()).hash, hash);
+    assert.equal(await page.locator("[data-note-highlight]").count(), 0,
+      `${travel} clears the previous highlight without replaying the destination`);
+  }
+  await page.locator("#cite-1-1").press("Enter");
+  await checkNoteLanding(page, ".article-note");
+  await page.locator("#reference-1 > [data-backlink]").press("Enter");
+  await checkNoteLanding(page, ".article-passage");
+  await checkReload("#cite-1-1");
+}
+
+async function checkHome(page) {
+  const headings = page.locator("main .section-heading-row > h2");
+  assert.deepEqual(await headings.allTextContents(), ["Recent News", "Selected Projects", "Services", "Teaching"]);
+
   const rows = page.locator("#recent-news .news-entry");
   const count = news.length;
   assert.equal(await rows.count(), count, "every news item is present in the document");
@@ -677,9 +986,11 @@ try {
         const page = await context.newPage();
         const failures = observe(page, javaScriptEnabled);
         try {
-          const response = await page.goto(new URL(route, baseUrl).href, { waitUntil: "load" });
+          const url = new URL(route, baseUrl);
+          const response = await page.goto(url.href, { waitUntil: "load" });
           assert(response?.ok(), `${route}: HTTP ${response?.status()}`);
           await settle(page, javaScriptEnabled);
+          await checkHeadings(page, route);
           if (javaScriptEnabled) {
             await checkCitation(page);
             await checkEntryPreviews(page, route, options.hasTouch);
@@ -687,9 +998,39 @@ try {
               await checkPreviewEdges(page, route);
             }
           }
-          if (route === "/") await checkNews(page);
+          if (route === "/") await checkHome(page);
+          if (route === "/design-color.html") await checkSelectionGuide(page, javaScriptEnabled);
           await settle(page, javaScriptEnabled);
           await checkStructure(page, javaScriptEnabled);
+          if (route === "/blog/article-template/") {
+            assert.equal(page.url(), url.href, "The blog directory URL serves HTML directly");
+            await checkTemplate(page, javaScriptEnabled, options.hasTouch);
+            // Reuse the served shell and scripts, replacing only the article before first paint.
+            url.search = "?layout-fixture";
+            // Chromium requires the fulfilled document and its LAN assets in the same network context.
+            await page.route((asset) => asset.origin === baseUrl.origin, async (intercept) => {
+              if (new URL(intercept.request().url()).pathname === "/@vite/client") {
+                return intercept.fulfill({ contentType: "text/javascript", body: "" });
+              }
+              const response = await intercept.fetch();
+              if (!intercept.request().isNavigationRequest()) return intercept.fulfill({ response });
+              const body = (await response.text()).replace(/<main\b[^>]*>[\s\S]*?<\/main>/, () => articleFixture);
+              await intercept.fulfill({ response, body });
+            });
+            if (name === "desktop-light") url.hash = "section-table-and-code";
+            await page.goto(url.href, { waitUntil: "load" });
+            await settle(page, javaScriptEnabled);
+            if (url.hash) {
+              assert(await page.evaluate(() => {
+                const top = document.querySelector(":target").getBoundingClientRect().top;
+                const header = document.querySelector(".site-header").getBoundingClientRect().bottom;
+                return top >= header + 15 && top < innerHeight / 2;
+              }), "Shared heading link stays clear of the header after margin notes settle");
+            }
+            await checkHeadings(page, route);
+            await checkArticle(page, javaScriptEnabled, options.hasTouch);
+            await checkStructure(page, javaScriptEnabled);
+          }
           assert.deepEqual(failures, [], "browser errors / failed first-party resources");
           console.log(`PASS ${name} ${route}`);
           checked++;

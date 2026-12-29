@@ -192,7 +192,18 @@ function setupJumps(body: HTMLElement) {
     else clear();
   }
   window.addEventListener("hashchange", followFragment);
-  if (location.hash) void document.fonts.ready.then(followFragment);
+  if (!location.hash) return;
+  // Only a fresh link starts a jump. Leave scroll restoration to the browser.
+  const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+  if (navigation?.type === "navigate") void document.fonts.ready.then(followFragment);
+  if (navigation?.type === "reload") {
+    // WebKit can focus the old return marker before load, without any input.
+    window.addEventListener("load", () => {
+      if (navigator.userActivation?.hasBeenActive === false) {
+        body.querySelector<HTMLElement>(`:is(${markerSelector}):target:focus`)?.blur();
+      }
+    }, { once: true });
+  }
 }
 
 const body = document.querySelector<HTMLElement>(".article-body");

@@ -894,6 +894,27 @@ async function checkTemplate(page, enabled, touch) {
         .every(({ value }) => new URL(value, document.baseURI).pathname.startsWith("/files/"));
   }), "Figure shares the reading column and all favicon variants resolve from the root");
   await checkNoteLinks(page, enabled, touch);
+  if (!enabled) return;
+
+  async function checkReload(hash) {
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.reload();
+    await settle(page, enabled);
+    assert.equal(new URL(page.url()).hash, hash);
+    assert.equal(await page.locator("[data-note-highlight], .article-body :target:focus-visible").count(), 0,
+      "Reloading a note or return link must not replay the jump or focus the old marker");
+    assert.equal(await page.evaluate(() => scrollY), 0, "Reload preserves the reader's new position in Chromium");
+  }
+
+  await page.goto(new URL("/design-article.html", baseUrl).href);
+  await page.locator('a[href="/blog/article-template/#reference-1"]').click();
+  await checkNoteLanding(page, ".article-note");
+  await checkReload("#reference-1");
+  await page.locator("#reference-1 > [data-backlink]").press("Enter");
+  await checkNoteLanding(page, ".article-passage");
+  assert(await page.locator("#cite-1-1").evaluate((marker) => marker.matches(":focus-visible")),
+    "A keyboard return after reload still shows focus");
+  await checkReload("#cite-1-1");
 }
 
 async function checkHome(page) {

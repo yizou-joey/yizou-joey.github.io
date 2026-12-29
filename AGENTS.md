@@ -48,6 +48,15 @@ There is no unit-test framework or coverage threshold. Run `npm run check` befor
 
 For a shared behavior, verify each kind of instance across affected pages, single and wrapped lines, input methods, themes, and reduced motion as applicable; a screenshot of the current page alone is not family-wide acceptance.
 
+### Interaction Intent And State Restoration
+
+For each interaction, identify the action that warrants feedback and the state that should persist. Follow `DESIGN.md` under Accessibility And Motion. Include regression checks for unintended triggers as well as successful activation:
+
+- Check first load, ordinary reload and reload immediately after an action. Open a shared fragment link, scroll away, then reload the same URL. Preserve the fragment and native scroll restoration; the site must not repeat the jump or highlight.
+- Exercise Back and Forward between fragments and across pages. For example, follow a reference, return via its number, then use Back and Forward. Neither history step should replay the highlight. Check the back/forward cache where available and distinguish a confirmed restore (`pageshow.persisted`) from a fresh load or a simulation.
+- Keep the pointer still while closing an overlay, loading fonts, resizing and reflowing content. Check that layout changes and restored focus cannot independently open a preview or replay feedback.
+- Observe the transition as well as the settled page for brief highlights, unexpected focus changes, scripted scrolling or stale confirmations. Verify the first deliberate pointer, touch and keyboard actions after restoration still work, with visible keyboard focus. Never suppress focus indicators globally to pass these checks.
+
 ## Commit & Pull Request Guidelines
 
 Use short-lived branches for delivery goals, not for individual requests, conversation turns, or independently reviewable steps. Before editing, inspect the current branch, working tree, and commits relative to `main`. Reuse the current branch when a task continues its unmerged goal or depends on its changes. Record meaningful development steps as separate commits within that branch. Conversation boundaries do not determine branch boundaries.

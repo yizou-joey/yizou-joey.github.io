@@ -5,62 +5,57 @@ const colorHex = (element) => {
     : "";
 };
 
-const updateSwatches = () => {
-  document.querySelectorAll(".design-swatch").forEach((swatch) => {
-    const fill = swatch.querySelector(".design-fill");
-    const hex = colorHex(fill);
-    if (!hex) return;
-    let value = swatch.querySelector(".design-color-value");
-    if (!value) {
-      value = document.createElement("code");
-      value.className = "design-color-value";
-      swatch.lastElementChild.insertBefore(value, swatch.querySelector("small"));
-    }
-    value.textContent = hex;
-    const source = swatch.querySelector(".design-source");
-    if (source) {
-      let sourceValue = source.querySelector(".design-source-value");
-      if (!sourceValue) {
-        sourceValue = document.createElement("code");
-        sourceValue.className = "design-source-value";
-        source.append(sourceValue);
-      }
-      sourceValue.textContent = colorHex(source.querySelector("i"));
-    }
-  });
-};
+const colors = [];
+function colorValue(element, className) {
+  const value = document.createElement("code");
+  value.className = className;
+  colors.push({ element, value });
+  return value;
+}
 
-const updateTypography = () => {
-  document.querySelectorAll(".design-type-row").forEach((row) => {
+for (const swatch of document.querySelectorAll(".design-swatch")) {
+  swatch.querySelector("small").before(colorValue(swatch.querySelector(".design-fill"), "design-color-value"));
+  const source = swatch.querySelector(".design-source");
+  if (source) source.append(colorValue(source.querySelector("i"), "design-source-value"));
+}
+if (colors.length) {
+  const update = () => {
+    for (const { element, value } of colors) value.textContent = colorHex(element);
+  };
+  update();
+  new MutationObserver(update).observe(document.documentElement, { attributeFilter: ["data-theme", "class"] });
+}
+
+// Specimens are static. Create the labels once and only refresh their values.
+function addMetric(metrics, label) {
+  const field = document.createElement("span");
+  const heading = document.createElement("span");
+  field.className = "design-type-metric";
+  heading.className = "design-type-metric-label";
+  heading.textContent = label;
+  field.append(heading, document.createTextNode(""));
+  metrics.append(field);
+  return field;
+}
+
+const samples = Array.from(document.querySelectorAll(".design-type-row"), (row) => {
+  const metrics = document.createElement("div");
+  metrics.className = "design-type-metrics";
+  row.append(metrics);
+  const [size, weight, line, font] = ["Size", "Weight", "Line", "Preferred font"].map((label) => addMetric(metrics, label));
+  return () => {
     const style = getComputedStyle(row.children[1]);
-    let metrics = row.querySelector(".design-type-metrics");
-    if (!metrics) {
-      metrics = document.createElement("div");
-      metrics.className = "design-type-metrics";
-      row.append(metrics);
-    }
-    const fields = [
-      ["Size", style.fontSize],
-      ["Weight", style.fontWeight],
-      ["Line", style.lineHeight],
-      ["Preferred font", style.fontFamily.split(",")[0].trim().replace(/^"|"$/g, "")],
-    ];
-    metrics.replaceChildren(...fields.map(([label, value]) => {
-      const field = document.createElement("span");
-      const heading = document.createElement("span");
-      field.className = "design-type-metric";
-      heading.className = "design-type-metric-label";
-      heading.textContent = label;
-      field.append(heading, document.createTextNode(value));
-      if (label === "Preferred font") field.title = `Computed font stack (rendered font may differ): ${style.fontFamily}`;
-      return field;
-    }));
-  });
-};
-
-updateSwatches();
-updateTypography();
-window.addEventListener("resize", updateTypography);
-document.fonts.ready.then(updateTypography);
-document.fonts.addEventListener("loadingdone", updateTypography);
-new MutationObserver(updateSwatches).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "class"] });
+    size.lastChild.data = style.fontSize;
+    weight.lastChild.data = style.fontWeight;
+    line.lastChild.data = style.lineHeight;
+    font.lastChild.data = style.fontFamily.split(",")[0].trim().replace(/^"|"$/g, "");
+    font.title = `Computed font stack (rendered font may differ): ${style.fontFamily}`;
+  };
+});
+if (samples.length) {
+  const update = () => samples.forEach((refresh) => refresh());
+  update();
+  window.addEventListener("resize", update);
+  document.fonts.ready.then(update);
+  document.fonts.addEventListener("loadingdone", update);
+}

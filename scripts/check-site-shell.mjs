@@ -7,37 +7,13 @@ import { compileArticle } from "../build/articles.js";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ArticlePage from "../src/pages/article.tsx";
+import { articleFixture } from "./fixtures/article.mjs";
 
 const projects = publications.filter((entry) => entry.projectUrl).map((entry) => entry.projectUrl);
 const interactive = ["index.html", "design-links.html", "design-components.html", ...projects];
 let sharedToggle;
 for (const file of pageFiles) {
   const html = await renderPage(file);
-  if (file === "pointing.html") {
-    assert.match(html, /<math [^>]*display="block"/);
-    assert.equal((html.match(/<sup><a [^>]*data-footnote-ref=/g) || []).length, 3);
-    assert.doesNotMatch(html, /data-footnote-backref|↩/);
-    assert.equal((html.match(/data-cite=/g) || []).length, 4);
-    assert.equal((html.match(/<sup><a [^>]*data-cite=/g) || []).length, 4);
-    assert.doesNotMatch(html, /\s<sup><a [^>]*data-cite=/);
-    assert.equal((html.match(/data-backlink[^>]*><sup>\[\d+\]<\/sup>/g) || []).length, 2);
-    assert.equal((html.match(/data-backlink=/g) || []).length, 4);
-    assert.equal((html.match(/class="article-notes"/g) || []).length, 1);
-    assert.equal((html.match(/class="article-passage"/g) || []).length, 7);
-    assert.match(html, /wider bar\. <span class="article-passage">Your hand travels the same distance<sup>.*?<\/sup> both times, but the second movement gives you more room to stop\.<\/span>/);
-    assert.match(html, /with a stylus\. <span class="article-passage">He varied both the gap and the width of the strips\.<sup>.*?<\/sup><\/span> <span class="article-passage">The thinner/);
-    assert.match(html, /<span class="article-passage">Fitts used a different formula.*?id="cite-1-2".*?<\/sup><\/span> The layout follows/);
-    assert.match(html, /Notes and References<\/h2><ol role="list">/);
-    assert.match(html, /data-backlink[^>]+href="#user-content-fnref-distance"[^>]*><sup>1<\/sup>/);
-    assert.match(html, /data-backlink[^>]+href="#user-content-fnref-width"[^>]*><sup>2<\/sup>/);
-    for (const number of [1, 2]) {
-      assert(html.includes(`href="#cite-${number}-1"`));
-      assert(!html.includes(`href="#cite-${number}-2"`));
-    }
-    const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((match) => match[1]);
-    assert.equal(new Set(ids).size, ids.length);
-    for (const [, target] of html.matchAll(/href="#([^"]+)"/g)) assert(ids.includes(target), target);
-  }
   const head = html.match(/<head>([\s\S]*?)<\/head>/)?.[1];
   assert(head, `${file}: a complete document head`);
   assert(html.startsWith('<!DOCTYPE html><html lang="en">'));
@@ -80,6 +56,30 @@ for (const file of pageFiles) {
     && !html.includes('src="/js/publication-preview.js"') && !html.includes('src="/js/news-scroll.js"'),
   `${file}: no duplicate imperative initializers beside hydrated components`);
 }
+
+assert.match(articleFixture, /<math [^>]*display="block"/);
+assert.equal((articleFixture.match(/<sup><a [^>]*data-footnote-ref=/g) || []).length, 3);
+assert.doesNotMatch(articleFixture, /data-footnote-backref|↩/);
+assert.equal((articleFixture.match(/data-cite=/g) || []).length, 4);
+assert.equal((articleFixture.match(/<sup><a [^>]*data-cite=/g) || []).length, 4);
+assert.doesNotMatch(articleFixture, /\s<sup><a [^>]*data-cite=/);
+assert.equal((articleFixture.match(/data-backlink[^>]*><sup>\[\d+\]<\/sup>/g) || []).length, 2);
+assert.equal((articleFixture.match(/data-backlink=/g) || []).length, 4);
+assert.equal((articleFixture.match(/class="article-notes"/g) || []).length, 1);
+assert.equal((articleFixture.match(/class="article-passage"/g) || []).length, 7);
+assert.match(articleFixture, /comes first\. <span class="article-passage">The first note appears here<sup>.*?<\/sup> in the middle of a sentence, before a wide illustration\.<\/span>/);
+assert.match(articleFixture, /no marker\. <span class="article-passage">The second note follows the period\.<sup>.*?<\/sup><\/span> <span class="article-passage">The next sentence/);
+assert.match(articleFixture, /<span class="article-passage">The first source appears again.*?id="cite-1-2".*?<\/sup><\/span> After the citation/);
+assert.match(articleFixture, /Notes and References<\/h2><ol role="list">/);
+assert.match(articleFixture, /data-backlink[^>]+href="#user-content-fnref-first"[^>]*><sup>1<\/sup>/);
+assert.match(articleFixture, /data-backlink[^>]+href="#user-content-fnref-second"[^>]*><sup>2<\/sup>/);
+for (const number of [1, 2]) {
+  assert(articleFixture.includes(`href="#cite-${number}-1"`));
+  assert(!articleFixture.includes(`href="#cite-${number}-2"`));
+}
+const ids = [...articleFixture.matchAll(/\sid="([^"]+)"/g)].map((match) => match[1]);
+assert.equal(new Set(ids).size, ids.length);
+for (const [, target] of articleFixture.matchAll(/href="#([^"]+)"/g)) assert(ids.includes(target), target);
 
 const embedded = await compileArticle("## Title\n\nText.\n\n## Title", true);
 assert.deepEqual(embedded.headings.map(({ id }) => id), ["section-title", "section-title-1"]);

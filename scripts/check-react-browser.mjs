@@ -4,6 +4,7 @@ import { designPages } from "../contents/design-navigation.js";
 import news from "../contents/news.js";
 import publications from "../contents/publications.js";
 import { articleFiles } from "../build/articles.js";
+import { articleFixture } from "./fixtures/article.mjs";
 
 // Build/serve separately. Override BASE_URL to check a remote dev or preview origin.
 const baseUrl = new URL(process.env.BASE_URL || "http://127.0.0.1:5193");
@@ -812,7 +813,7 @@ async function checkArticle(page, enabled, touch) {
     }
   }
   assert.deepEqual(await page.locator(".article-note > [data-backlink]").allTextContents(), ["1", "2", "[1]", "[2]"]);
-  assert.equal(await page.locator('.article-notes a[href^="https://doi.org/"]').count(), 2);
+  assert.equal(await page.locator('.article-notes a[href^="https://example.org/"]').count(), 2);
   const inMargin = enabled && wide;
   const notes = page.locator(".article-notes");
   assert.equal(await notes.count(), 1);
@@ -851,10 +852,10 @@ async function checkArticle(page, enabled, touch) {
       return figures.every((fig) => box.bottom <= fig.top || box.top >= fig.bottom);
     });
   }, inMargin), "Notes clear wide figures or share the prose measure at the end");
-  const noteLink = page.locator("#user-content-fn-distance > div a");
+  const noteLink = page.locator("#user-content-fn-first > div a");
   if (touch) await noteLink.tap();
   else await noteLink.click();
-  assert.equal(new URL(page.url()).hash, "#section-three-possible-layouts", "Footnote content links keep their own destinations");
+  assert.equal(new URL(page.url()).hash, "#section-table-and-code", "Footnote content links keep their own destinations");
   for (const selector of ["[data-footnote-ref]", "[data-cite]"]) {
     for (const occurrence of await page.locator(selector).all()) {
       const target = await occurrence.getAttribute("href");
@@ -933,19 +934,10 @@ try {
         const failures = observe(page, javaScriptEnabled);
         try {
           const url = new URL(route, baseUrl);
-          // Enter through a shared link before the first wide figure clears its margin note.
-          if (route === "/pointing.html" && name === "desktop-light") url.hash = "section-three-possible-layouts";
           const response = await page.goto(url.href, { waitUntil: "load" });
           assert(response?.ok(), `${route}: HTTP ${response?.status()}`);
           await settle(page, javaScriptEnabled);
           await checkHeadings(page, route);
-          if (url.hash) {
-            assert(await page.evaluate(() => {
-              const top = document.querySelector(":target").getBoundingClientRect().top;
-              const header = document.querySelector(".site-header").getBoundingClientRect().bottom;
-              return top >= header + 15 && top < innerHeight / 2;
-            }), "Shared heading link stays clear of the header after margin notes settle");
-          }
           if (javaScriptEnabled) {
             await checkCitation(page);
             await checkEntryPreviews(page, route, options.hasTouch);
@@ -955,9 +947,35 @@ try {
           }
           if (route === "/") await checkHome(page);
           if (route === "/design-color.html") await checkSelectionGuide(page, javaScriptEnabled);
-          if (route === "/pointing.html") await checkArticle(page, javaScriptEnabled, options.hasTouch);
           await settle(page, javaScriptEnabled);
           await checkStructure(page, javaScriptEnabled);
+          if (route === "/pointing.html") {
+            // Reuse the served shell and scripts, replacing only the article before first paint.
+            url.search = "?layout-fixture";
+            // Chromium requires the fulfilled document and its LAN assets in the same network context.
+            await page.route((asset) => asset.origin === baseUrl.origin, async (intercept) => {
+              if (new URL(intercept.request().url()).pathname === "/@vite/client") {
+                return intercept.fulfill({ contentType: "text/javascript", body: "" });
+              }
+              const response = await intercept.fetch();
+              if (!intercept.request().isNavigationRequest()) return intercept.fulfill({ response });
+              const body = (await response.text()).replace(/<main\b[^>]*>[\s\S]*?<\/main>/, () => articleFixture);
+              await intercept.fulfill({ response, body });
+            });
+            if (name === "desktop-light") url.hash = "section-table-and-code";
+            await page.goto(url.href, { waitUntil: "load" });
+            await settle(page, javaScriptEnabled);
+            if (url.hash) {
+              assert(await page.evaluate(() => {
+                const top = document.querySelector(":target").getBoundingClientRect().top;
+                const header = document.querySelector(".site-header").getBoundingClientRect().bottom;
+                return top >= header + 15 && top < innerHeight / 2;
+              }), "Shared heading link stays clear of the header after margin notes settle");
+            }
+            await checkHeadings(page, route);
+            await checkArticle(page, javaScriptEnabled, options.hasTouch);
+            await checkStructure(page, javaScriptEnabled);
+          }
           assert.deepEqual(failures, [], "browser errors / failed first-party resources");
           console.log(`PASS ${name} ${route}`);
           checked++;

@@ -1,6 +1,8 @@
+import type { ReactNode } from "react";
 import navigation from "../../../contents/design-navigation.js";
+import { Island } from "../../components/island";
 
-export function DesignNavigationLinks({ currentId }: { currentId?: string }) {
+function DesignNavigation({ currentId }: { currentId: string }) {
   return (
     <nav className="design-doc-nav type-nav" aria-label="Design guide">
       {navigation.map((group) => (
@@ -19,10 +21,14 @@ export function DesignNavigationLinks({ currentId }: { currentId?: string }) {
   );
 }
 
-export default function DesignNavigation({ currentId }: { currentId: string }) {
-  return (
+export default function DesignLayout({ currentId, entryPreviews, children }: {
+  currentId: string; entryPreviews: boolean; children: ReactNode;
+}) {
+  return <main id="design-content" className="design-page design-doc page-gutter section-rail-l1">
+    {entryPreviews && <Island name="entryPreviews" as="span" props={{}} hidden>{null}</Island>}
     <div id="design-doc-nav" data-content-rendered="static">
-      <DesignNavigationLinks currentId={currentId} />
+      <DesignNavigation currentId={currentId} />
     </div>
-  );
+    <div className="design-doc-main">{children}</div>
+  </main>;
 }

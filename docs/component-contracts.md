@@ -18,8 +18,10 @@ There is no client router, whole-page hydration, or new UI library.
 | Page registration/serialization | `build/react-pages.tsx`, `build/html-entries.js`, `vite.config.js` | Server/build only. `index.html` and published `html/` files are Vite entry markers; source folders do not change public URLs. |
 | Island boundary/loader | `src/components/island.tsx`, `src/client/islands.tsx` | Serializes props, dynamically imports the matching component kind, and hydrates only that boundary. |
 
-Guide page compositions live in `src/pages/design/`. They use the same academic
-components as the homepage, not markup scraped from another rendered page.
+Guide pages in `src/pages/design/` provide their own header and sections.
+`DesignLayout` renders the main landmark, navigation and content column.
+The registry enables the entry preview controller and island loader together
+on the Links and Components pages. Both reuse the homepage components.
 Legacy `*/render` entry points are server string adapters for compatibility;
 they must not enter browser imports. Browser-safe inline helpers are
 `@site/components/shared/render` and `@site/components/shared/date`.
@@ -28,7 +30,7 @@ rendering code.
 
 ## Document Versus Component Lifetime
 
-`SiteDocument` accepts `pageType` (`home`, `project`, `document`, `notFound`),
+`SiteDocument` accepts `pageType` (`home`, `article`, `project`, `document`, `notFound`),
 title, description, additional head content, children, script URLs, bootstrap
 source, and an optional analytics flag. Page children provide the main content.
 The error footer stays inside `.site-page-stack--screen`; other footers sit

@@ -13,9 +13,6 @@
 .design-hero h1 { margin: 0; }
 .design-lede { max-width: 40rem; margin: var(--space-24) 0 0; }
 .design-eyebrow { color: var(--color-muted); font-size: .75rem; letter-spacing: .08em; font-weight: 600; margin: 0 0 var(--space-12); }
-.design-nav { display: flex; flex-wrap: wrap; gap: var(--space-12) var(--space-24); border-block: 1px solid var(--color-border-warm); padding: var(--space-16) 0; font-size: .875rem; }
-.design-nav a { color: var(--color-muted); text-decoration: none; }
-.design-nav a:hover, .design-nav a:focus-visible { color: var(--color-ink); text-decoration: underline; }
 .design-section { scroll-margin-block-start: var(--design-content-start); }
 .design-section > .section-heading-row { margin-bottom: var(--space-section-heading-content); }
 .design-intro { max-width: 45rem; color: var(--color-muted); margin: 0 0 var(--space-32); }
@@ -38,9 +35,6 @@
     border-radius: 7px 0 0 7px;
   }
 }
-.design-palette-heading { margin: var(--space-48) 0 var(--space-24); }
-.design-palette-heading h3 { margin-bottom: var(--space-8); }
-.design-palette-heading p { color: var(--color-muted); max-width: 45rem; margin: 0; }
 .design-source { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); color: var(--color-muted); margin-top: auto; padding-top: var(--space-12); }
 .design-source i { width: .75rem; height: .75rem; border-radius: 50%; flex: none; }
 .design-source-vr { background: var(--color-venue-ieee-vr); } .design-source-ismar { background: var(--color-venue-ismar); } .design-source-mmsys { background: var(--color-venue-mmsys); }
@@ -143,6 +137,7 @@
 .design-doc-nav a {
   display: inline-flex;
   align-items: center;
+  gap: var(--space-8);
   min-block-size: 1.75rem;
   border-radius: 4px;
   color: var(--color-nav-muted);
@@ -151,7 +146,6 @@
 }
 .design-doc-nav a:hover { color: var(--color-nav-muted-hover); }
 .design-doc-nav a:focus-visible { outline: 2px solid var(--color-apple-blue); outline-offset: 2px; color: var(--color-nav-muted-hover); }
-.design-doc-nav a { gap: var(--space-8); }
 .design-doc-nav a::before {
   content: "";
   flex: none;
@@ -1264,9 +1258,8 @@ a {
 
 .type-body-sm,
 :where(.design-intro, .design-caption, .design-interaction-intro, .design-rule,
-  .design-type-meta p, .design-palette-heading p,
-  .design-demo > p, .design-demo > small, .design-principle-notes p,
-   .design-implementation p, .design-space-heading p, .design-material figcaption) {
+  .design-type-meta p, .design-demo > p, .design-demo > small, .design-principle-notes p,
+  .design-implementation p, .design-space-heading p, .design-material figcaption) {
   /* Compact serif supporting information and secondary explanatory prose. */
   font-family: var(--font-serif-sc);
   font-size: var(--type-caption-size);

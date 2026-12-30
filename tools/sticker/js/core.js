@@ -2,6 +2,8 @@ globalThis.Sticker = globalThis.Sticker || {};
 Sticker.createCore = function createCore() {
 "use strict";
 // Portable pixel operations. No DOM, native filters, or file-system dependencies.
+// Keep per-pixel Math lookups local even when the CLI runs this factory in node:vm.
+const { Math } = globalThis;
 const VERSION = "sticker-1";
 const DEFAULTS = Object.freeze({ version: VERSION, finish: "ink", border: 4, displayWidth: 80, scale: 4, recolor: null });
 function recipe(value = {}) {
@@ -130,7 +132,7 @@ function prepare({ data, width, height }, options) {
     const dx = (sample(x + 1, y) - sample(x - 1, y)) * 1.8, dy = (sample(x, y + 1) - sample(x, y - 1)) * 1.8;
     light[i] = ((dx * 0.45 + dy * 0.55 + 0.705) / Math.sqrt(1 + dx * dx + dy * dy) - 0.705) * 82 - Math.max(0, broad[i] - fine[i]) * 15 - Math.max(0, sample(x - 2, y - 2) - sample(x, y)) * 9;
   }
-  return { width: w, height: h, art, alpha, printed, light };
+  return { width: w, height: h, art, alpha, printed, light, heights };
 }
 function finish(prepared, options) {
   const p = recipe(options), { width, height, printed, light } = prepared;
@@ -143,6 +145,6 @@ function finish(prepared, options) {
   return { data: p.scale === 4 ? data : resize(data, width, height, w, h), width: w, height: h };
 }
 
-return { VERSION, DEFAULTS, recipe, prepare, finish, resize };
+return { VERSION, DEFAULTS, recipe, prepare, finish, resize, distance, blur };
 };
 Sticker.core = Sticker.createCore();

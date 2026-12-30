@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { renderToString } from "react-dom/server";
-import { SiteDocument } from "../src/components/site";
+import { SiteDocument, siteOrigin } from "../src/components/site";
 import HomePage, { HomeHead, homeMetadata } from "../src/pages/home";
 import ArticlePage from "../src/pages/article";
 import { articleEntries, compileArticle } from "./articles.js";
@@ -73,7 +73,7 @@ export async function renderPage(fileName: string, projectOverride?: ProjectEntr
       bootstrap={bootstrap} scripts={[...scripts, "/src/client/article-notes.ts"]}
       head={<>
         {post.slug === "article-template" && <meta name="robots" content="noindex" />}
-        <link rel="canonical" href={`https://yizou-joey.github.io${post.href}`} />
+        <link rel="canonical" href={`${siteOrigin}${post.href}`} />
         <meta name="author" content={author} />
         <meta property="og:type" content="article" />
         <meta property="article:published_time" content={date} />
@@ -95,7 +95,7 @@ export async function renderPage(fileName: string, projectOverride?: ProjectEntr
     const details = entry.project.detailsMdx ? await loadArticle(entry.project.detailsMdx, true) : undefined;
     if (details) scripts.push("/src/client/article-notes.ts");
     const title = `${entry.project.name} — Yi Zou`;
-    const canonical = `https://yizou-joey.github.io/${fileName}`;
+    const canonical = `${siteOrigin}/${fileName}`;
     document = <SiteDocument pageType="project" title={title} description={entry.project.description}
       bootstrap={bootstrap} scripts={[...scripts, "/src/client/islands.tsx"]}
       head={<>

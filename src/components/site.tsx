@@ -1,5 +1,7 @@
 import React, { type ReactNode } from "react";
 
+export const siteOrigin = "https://yizou.info";
+
 export type PageType = "home" | "project" | "document" | "article" | "notFound";
 export interface SiteDocumentProps {
   pageType: PageType;

@@ -2,6 +2,8 @@ globalThis.Sticker = globalThis.Sticker || {};
 Sticker.createCore = function createCore() {
 "use strict";
 // Portable pixel operations. No DOM, native filters, or file-system dependencies.
+// Keep per-pixel Math lookups local even when the CLI runs this factory in node:vm.
+const { Math } = globalThis;
 const VERSION = "sticker-1";
 const DEFAULTS = Object.freeze({ version: VERSION, finish: "ink", border: 4, displayWidth: 80, scale: 4, recolor: null });
 function recipe(value = {}) {
@@ -67,6 +69,26 @@ function morph(mask, w, h, radius, dilate) {
   return Uint8Array.from(d, (value) => dilate ? +(value <= radius * radius) : +(value > radius * radius));
 }
 function close(mask, w, h, r) { return morph(morph(mask, w, h, r, true), w, h, r, false); }
+// The padded rim is always empty. Mark only the air connected to it, leaving
+// closed gaps in the backing solid. Never fill the artwork or its height map.
+function fillPaper(mask, width) {
+  const queue = new Int32Array(mask.length);
+  let end = 0;
+  function visit(i) {
+    if (mask[i] !== 0) return;
+    mask[i] = 2;
+    queue[end++] = i;
+  }
+  visit(0);
+  for (let head = 0; head < end; head++) {
+    const i = queue[head];
+    if (i % width) visit(i - 1);
+    if (i % width !== width - 1) visit(i + 1);
+    if (i >= width) visit(i - width);
+    if (i + width < mask.length) visit(i + width);
+  }
+  for (let i = 0; i < mask.length; i++) mask[i] = +(mask[i] !== 2);
+}
 function blur(data, w, h, sigma) {
   const r = Math.ceil(sigma * 3), kernel = [];
   let total = 0;
@@ -99,6 +121,7 @@ function prepare({ data, width, height }, options) {
   mask = morph(mask, w, h, p.border * 4, true);
   mask = close(mask, w, h, 8);
   mask = morph(morph(mask, w, h, 4, false), w, h, 4, true);
+  fillPaper(mask, w);
   // 8× smoothing followed by a Triangle downsample leaves antialiased edges.
   const up = new Float32Array(w * h * 4);
   for (let y = 0; y < h * 2; y++) for (let x = 0; x < w * 2; x++) up[y * w * 2 + x] = mask[Math.floor(y / 2) * w + Math.floor(x / 2)];
@@ -130,7 +153,7 @@ function prepare({ data, width, height }, options) {
     const dx = (sample(x + 1, y) - sample(x - 1, y)) * 1.8, dy = (sample(x, y + 1) - sample(x, y - 1)) * 1.8;
     light[i] = ((dx * 0.45 + dy * 0.55 + 0.705) / Math.sqrt(1 + dx * dx + dy * dy) - 0.705) * 82 - Math.max(0, broad[i] - fine[i]) * 15 - Math.max(0, sample(x - 2, y - 2) - sample(x, y)) * 9;
   }
-  return { width: w, height: h, art, alpha, printed, light };
+  return { width: w, height: h, art, alpha, printed, light, heights };
 }
 function finish(prepared, options) {
   const p = recipe(options), { width, height, printed, light } = prepared;
@@ -143,6 +166,6 @@ function finish(prepared, options) {
   return { data: p.scale === 4 ? data : resize(data, width, height, w, h), width: w, height: h };
 }
 
-return { VERSION, DEFAULTS, recipe, prepare, finish, resize };
+return { VERSION, DEFAULTS, recipe, prepare, finish, resize, distance, blur };
 };
 Sticker.core = Sticker.createCore();

@@ -2,9 +2,13 @@
 
 The published shared-shell pages use local Google Fonts subsets: Noto Serif SC
 (variable weights 400–600), Shantell Sans (400) and EB Garamond Italic (400).
-Each ships with its SIL Open Font License. Only Noto Serif SC is preloaded;
-the handwritten and byline fonts load on use. Inter remains unchanged. Legacy entries retain their
-own font links and are not part of the published shell.
+Each ships with its SIL Open Font License. The shell preloads Noto Serif SC.
+The homepage, project pages and Components guide also preload the 1,584-byte
+byline subset at low priority. Where a note is within 320px of the viewport,
+the preview controller loads Shantell Sans ahead of opening the viewer. On
+slow connections or with data saving enabled it loads on use. Keep Inter as
+a CSS fallback: systems with a preferred local face can skip the 352,240-byte
+font. Legacy entries retain their own font links.
 
 To regenerate Noto Serif SC and Shantell Sans after copy or generated UI text changes, run
 `node scripts/prepare-site-fonts.mjs` with network access. This adapts the
@@ -51,7 +55,7 @@ Disabling synthesis keeps the fallback upright if the italic is unavailable.
   loaded images or JavaScript errors were found in these cases.
 - The browser loaded local Noto Serif SC, Shantell Sans and Inter on the home
   page, with no Google Fonts requests across the published routes. Only Noto
-  is preloaded. Noto is 37,936 bytes; Shantell is 57,972 bytes.
+  was preloaded in this run. Noto is 37,936 bytes; Shantell is 57,972 bytes.
 - Local evidence: `/tmp/opencode/touch-font-audit/report.json` and desktop/mobile
   homepage screenshots alongside it. Browser checks used machine-local port
   5187; HTTP checks of the Tailscale origin confirmed font/image responses.

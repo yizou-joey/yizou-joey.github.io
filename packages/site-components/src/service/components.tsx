@@ -5,6 +5,7 @@ import { getVenueConfig } from "../shared/venue.js";
 import { normalizeInlineText } from "../shared/text.js";
 import { initializeServiceTooltip } from "./behavior.js";
 import { EntryMedia, type EntryPhoto } from "../shared/entry-media";
+import { warmNearby } from "../shared/preview-loading.js";
 
 export interface ServiceEntry {
   [key: string]: unknown;
@@ -58,19 +59,10 @@ export function ServiceList({ items = [], instanceId, id, className = "service-l
   useEffect(() => initializeServiceTooltip({ root: root.current }), [items, instanceId]);
   useEffect(() => {
     const list = root.current;
-    if (!list || !window.IntersectionObserver) return;
-    // Start warming just before each service enters view, after hydration.
-    const observer = new IntersectionObserver((entries) => {
-      for (const { target, isIntersecting } of entries) {
-        if (!isIntersecting) continue;
-        observer.unobserve(target);
-        if (target instanceof HTMLImageElement && target.dataset.previewSrc && !target.src) {
-          target.src = target.dataset.previewSrc;
-        }
-      }
-    }, { rootMargin: "160px 0px" });
-    list.querySelectorAll("img[data-preview-src]").forEach(img => observer.observe(img));
-    return () => observer.disconnect();
+    if (!list) return;
+    return warmNearby(list.querySelectorAll("img[data-preview-src]"), img => {
+      if (img instanceof HTMLImageElement && img.dataset.previewSrc && !img.src) img.src = img.dataset.previewSrc;
+    });
   }, [items]);
   return <div id={id} className={className} ref={root}><ServiceRows items={items} instanceId={instanceId} /></div>;
 }

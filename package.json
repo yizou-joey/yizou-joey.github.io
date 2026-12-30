@@ -21,6 +21,7 @@
     "check": "npm run check:types && npm run check:theme && node --import tsx scripts/check-publication-preview.mjs && node --import tsx scripts/check-service-tooltip.mjs && node scripts/check-project-transition.mjs && node --import tsx scripts/check-project-pages.mjs && node --import tsx scripts/check-site-shell.mjs && npm run build",
     "check:types": "tsc --noEmit",
     "check:browser": "node --import tsx scripts/check-react-browser.mjs",
+    "check:sticker-viewer": "node scripts/check-sticker-viewer.mjs",
     "check:theme": "node scripts/check-theme.mjs",
     "check:dist": "node --import tsx scripts/check-dist.mjs",
     "optimize:images": "node scripts/optimize-images.mjs",

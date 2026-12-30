@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
-import { prepare, finish, recipe } from "../tools/sticker/scripts/core-adapter.mjs";
+import { stickerImages } from "./sticker-images.mjs";
 
 const root = process.cwd();
 const sourceRoot = path.join(root, "assets/original-images/files");
@@ -20,15 +20,8 @@ const getSize = async (filePath) => {
   return stat.size;
 };
 
-const writeImage = async ({ input, outputPath, width, format, options = {}, sticker }) => {
-  await ensureParentDir(outputPath);
+const imagePipeline = (input, { width, format, options = {} }) => {
   let image = sharp(input, { animated: false, limitInputPixels: false }).rotate();
-  if (sticker) {
-    const decoded = await image.toColourspace("srgb").ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-    const parameters = recipe(sticker);
-    const result = finish(prepare({ data: decoded.data, ...decoded.info }, parameters), parameters);
-    image = sharp(Buffer.from(result.data), { raw: { width: result.width, height: result.height, channels: 4 } });
-  }
   if (width) {
     image = image.resize({ width, withoutEnlargement: true });
   }
@@ -48,19 +41,21 @@ const writeImage = async ({ input, outputPath, width, format, options = {}, stic
   } else {
     throw new Error(`Unsupported format: ${format}`);
   }
+  return image;
+};
 
+const rows = [];
+const writeImage = async (outputPath, write, inputBytes) => {
+  await ensureParentDir(outputPath);
   // Keep live preview URLs readable while a production check regenerates them.
   const temporaryPath = `${outputPath}.${randomUUID()}.tmp`;
   try {
-    await image.toFile(temporaryPath);
+    await write(temporaryPath);
     await fs.rename(temporaryPath, outputPath);
   } finally {
     await fs.rm(temporaryPath, { force: true });
   }
-  return {
-    outputPath,
-    bytes: await getSize(outputPath),
-  };
+  rows.push({ output: path.relative(root, outputPath), outputBytes: await getSize(outputPath), inputBytes });
 };
 
 const tasks = [
@@ -101,47 +96,6 @@ const tasks = [
     ],
   },
   {
-    name: "IEEE VR mascot sticker",
-    input: path.join(root, "tools/sticker/examples/vr-otter.png"),
-    sticker: {},
-    outputs: [
-      { path: output("logos/ieee-vr-26-mascot-sticker.webp"), format: "webp", options: { lossless: true } },
-    ],
-  },
-  {
-    name: "IEEE VR logo sticker",
-    input: path.join(root, "tools/sticker/examples/vr-logo-transparent.png"),
-    sticker: {},
-    outputs: [
-      { path: output("logos/ieee-vr-26-logo-sticker.webp"), format: "webp", options: { lossless: true } },
-    ],
-  },
-  {
-    name: "IEEE VR 2027 mascot sticker",
-    input: source("logos", "ieee-vr-2027-koala.png"),
-    sticker: {},
-    outputs: [
-      { path: output("logos/ieee-vr-27-mascot-sticker.webp"), format: "webp", options: { lossless: true } },
-    ],
-  },
-  {
-    name: "ISMAR logo sticker",
-    // Official source: https://www.ieeeismar.net/assets/2026/img/static.png
-    input: source("logos", "ismar-2026-rooster.png"),
-    sticker: {},
-    outputs: [
-      { path: output("logos/ismar-2026-logo-sticker.webp"), format: "webp", options: { lossless: true } },
-    ],
-  },
-  {
-    name: "MMSys logo sticker",
-    input: path.join(root, "public/files/logos/MMSys 26 Logo.png"),
-    sticker: { recolor: 90 },
-    outputs: [
-      { path: output("logos/mmsys-2026-logo-sticker.webp"), format: "webp", options: { lossless: true } },
-    ],
-  },
-  {
     name: "SCUT logo",
     input: source("logos", "SCUT Logo Only.png"),
     outputs: [
@@ -150,35 +104,27 @@ const tasks = [
   },
 ];
 
-const rows = [];
-for (const task of tasks) {
-  const inputBytes = await getSize(task.input);
-  for (const target of task.outputs) {
-    const result = await writeImage({
-      input: task.input,
-      outputPath: target.path,
-      width: target.width,
-      format: target.format,
-      options: target.options,
-      sticker: task.sticker,
-    });
-    rows.push({
-      source: task.name,
-      input: path.relative(root, task.input),
-      inputBytes,
-      output: path.relative(root, result.outputPath),
-      outputBytes: result.bytes,
-      ratio: result.bytes / inputBytes,
-    });
+if (!process.argv.includes("--stickers")) {
+  for (const task of tasks) {
+    const inputBytes = await getSize(task.input);
+    for (const target of task.outputs) {
+      const image = imagePipeline(task.input, target);
+      await writeImage(target.path, (file) => image.toFile(file), inputBytes);
+    }
   }
+}
+
+for await (const { name, inputBytes, paper, material } of stickerImages()) {
+  await writeImage(output("logos", `${name}.webp`), (file) => fs.writeFile(file, paper), inputBytes);
+  await writeImage(output("logos", `${name}.material.webp`), (file) => fs.writeFile(file, material));
 }
 
 const formatKb = (bytes) => `${(bytes / 1024).toFixed(1)} KB`;
 
 console.log("Optimized images:");
-for (const row of rows) {
-  const percent = `${Math.round((1 - row.ratio) * 100)}% smaller`;
-  console.log(
-    `- ${row.output}: ${formatKb(row.outputBytes)} (${percent} vs ${formatKb(row.inputBytes)})`
-  );
+for (const { output, outputBytes, inputBytes } of rows) {
+  const comparison = inputBytes
+    ? ` (${Math.round((1 - outputBytes / inputBytes) * 100)}% smaller vs ${formatKb(inputBytes)})`
+    : "";
+  console.log(`- ${output}: ${formatKb(outputBytes)}${comparison}`);
 }

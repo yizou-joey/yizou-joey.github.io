@@ -61,6 +61,8 @@ for (const file of pageFiles) {
   assert.equal((head.match(/data-dynamic-favicon/g) || []).length, 1);
   assert(!/fonts\.(googleapis|gstatic)\.com/.test(head));
   assert.match(head, /rel="preload"[^>]*href="\/files\/fonts\/site\/noto-serif-sc\.woff2"/);
+  assert.equal(head.includes("/files/fonts/site/folio-study-01-italic.woff2"), html.includes('class="publication-authors-serif"'),
+    `${file}: only preload the byline subset where it is used`);
   assert.equal(head.includes("https://www.youtube-nocookie.com"), projects.includes(file));
   const bootstrap = [...head.matchAll(/<script\b([^>]*data-theme-bootstrap[^>]*)>([\s\S]*?)<\/script>/g)];
   assert.equal(bootstrap.length, 1);

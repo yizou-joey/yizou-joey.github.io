@@ -2,6 +2,7 @@
 // Placements protect the active paper and guide navigation; other content is a soft preference.
 import { canShowPublicationPreview, placePublicationPreview } from "./publication-preview-layout.js";
 import { INTENT_DELAY_MS, LEAVE_GRACE_MS } from "./preview-timing.js";
+import { canWarmPreviews, warmNearby } from "@site/components/shared/preview-loading";
 
 /**
  * Enhance a static publication list once; call the returned disposer on unmount.
@@ -59,6 +60,7 @@ export function initializePublicationPreview(root = globalThis.document) {
       frame.className = "publication-preview-frame";
       const image = sources[index].content.querySelector("img").cloneNode(true);
       image.draggable = false;
+      image.fetchPriority = "low";
       frame.append(image);
       preview.append(frame);
       images.set(index, image);
@@ -81,7 +83,7 @@ export function initializePublicationPreview(root = globalThis.document) {
     return decoded.get(index).promise;
   };
   const warmImages = () => {
-    if (disposed || !eligible) return;
+    if (disposed || !eligible || !canWarmPreviews()) return;
     sources.forEach((source, index) => {
       if (source) decodeImage(index).catch(() => {});
     });
@@ -329,6 +331,11 @@ export function initializePublicationPreview(root = globalThis.document) {
     eligible = canShowPublicationPreview(layout);
   };
   updateLayout();
+  const stopWarming = warmNearby(entries, entry => {
+    if (disposed || !eligible || !finePointer.matches) return;
+    const index = entries.indexOf(entry);
+    if (sources[index]) decodeImage(index).catch(() => {});
+  });
   const observer = new window.ResizeObserver(updateLayout);
   [preview, header, ...groups, ...entries].filter(Boolean).forEach((element) => observer.observe(element));
   document.fonts.ready.then(updateLayout).catch(() => {});
@@ -349,6 +356,7 @@ export function initializePublicationPreview(root = globalThis.document) {
     clearTimeout(leaveTimer);
     listeners.splice(0).forEach((remove) => remove());
     observer.disconnect();
+    stopWarming?.();
     placement?.cancel();
     // Cancel CSS transitions on owned floating frames as well as WAAPI placement.
     preview.getAnimations({ subtree: true }).forEach((animation) => animation.cancel());

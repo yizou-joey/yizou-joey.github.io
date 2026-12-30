@@ -65,6 +65,7 @@ export function EntryMedia({ label, sticker, alt, caption, note, certificate, ph
               className={hasPhotos ? undefined : isSticker ? "entry-sticker" : "entry-certificate"}
               data-caption={item.caption}
               loading="lazy"
+              fetchPriority="low"
               decoding="async"
               draggable={false}
               width={hasPhotos ? 60 : isSticker ? 80 : 113}

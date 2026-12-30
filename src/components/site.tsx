@@ -10,6 +10,7 @@ export interface SiteDocumentProps {
   children: ReactNode;
   head?: ReactNode;
   scripts: string[];
+  preloadByline?: boolean;
   bootstrap: { theme: string; transition: string; criticalCss: string };
   analytics?: boolean;
 }
@@ -50,7 +51,8 @@ export function SiteFooter({ pageType }: { pageType: PageType }) {
   </footer>;
 }
 
-export function SiteDocument({ pageType, title, description, children, head, scripts, bootstrap, analytics = false }: SiteDocumentProps) {
+export function SiteDocument({ pageType, title, description, children, head, scripts, bootstrap, analytics = false,
+  preloadByline = pageType === "home" || pageType === "project" }: SiteDocumentProps) {
   return <html lang="en">
     <head>
       <meta charSet="UTF-8" />
@@ -70,6 +72,8 @@ export function SiteDocument({ pageType, title, description, children, head, scr
         data-active-dark-icon="/files/favicon-light.svg" data-idle-dark-icon="/files/favicon-idle-light.svg" />
       {pageType === "project" && <link rel="preconnect" href="https://www.youtube-nocookie.com" />}
       <link rel="preload" href="/files/fonts/site/noto-serif-sc.woff2" as="font" type="font/woff2" crossOrigin="" />
+      {preloadByline && <link rel="preload" href="/files/fonts/site/folio-study-01-italic.woff2" as="font"
+        type="font/woff2" crossOrigin="" fetchPriority="low" />}
       <link rel="stylesheet" href="/src/styles.css" />
       <script type="speculationrules" dangerouslySetInnerHTML={{ __html: JSON.stringify({
         prerender: [{ where: { and: [{ href_matches: "/*" }, { not: { href_matches: "/files/*" } }, { not: { href_matches: "/DESIGN.md" } }] }, eagerness: "moderate" }],

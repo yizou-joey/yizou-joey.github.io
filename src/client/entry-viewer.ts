@@ -1,4 +1,6 @@
 import { measureEntry, placePreview } from "./entry-preview-layout";
+import { focusSticker, warmPrint } from "./entry-sticker";
+import { clearWarmImages, takeImage } from "./preview-images";
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -17,6 +19,7 @@ function copyImg(src: HTMLImageElement, focused = false): HTMLImageElement {
   img.removeAttribute("width");
   img.removeAttribute("height");
   img.loading = "eager";
+  img.removeAttribute("fetchpriority");
   if (!img.src && src.dataset.previewSrc) img.src = src.dataset.previewSrc;
   if (focused) img.classList.add("entry-focus-media");
   // Gallery tiles use thumbnails, including when keyboard activation precedes decoding.
@@ -25,8 +28,7 @@ function copyImg(src: HTMLImageElement, focused = false): HTMLImageElement {
   if (src.naturalWidth) {
     // Keep the thumbnail in the flight until the original is ready. Failed
     // upgrades leave the usable image intact, and detached views stay inert.
-    const original = new Image();
-    original.src = full;
+    const original = takeImage(full);
     original.decode().then(() => {
       if (!img.isConnected) return;
       img.src = original.src;
@@ -53,7 +55,8 @@ function orientation(style: CSSStyleDeclaration) {
   return pose;
 }
 
-async function landImage(image: HTMLImageElement, target: HTMLElement, flight: KeyframeAnimationOptions) {
+async function landImage(image: HTMLElement, target: HTMLElement, flight: KeyframeAnimationOptions,
+  onLand?: (animation: Animation) => void) {
   // Capture an interrupted opening before measuring the untransformed image.
   const start = getComputedStyle(image).transform;
   cancelAnims(image);
@@ -74,7 +77,9 @@ async function landImage(image: HTMLImageElement, target: HTMLElement, flight: K
       end.borderRadius = unscale(pose.borderRadius);
     }
   }
-  await finished(image.animate([{ transform: start }, end], { ...flight, fill: "forwards" }));
+  const animation = image.animate([{ transform: start }, end], { ...flight, fill: "forwards" });
+  onLand?.(animation);
+  await finished(animation);
 }
 
 type GalleryItem = { print: HTMLButtonElement; thumbnail: HTMLImageElement };
@@ -131,12 +136,20 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
   let originRow: HTMLElement | null = null;
   let originBias = 0;
   let layoutChanged = false;
-  let closing = false;
+  // A forced native close can interrupt a flight and allow an immediate reopen.
+  let closing: symbol | undefined;
   let note = "";
   const flight = { duration: 0, easing: "cubic-bezier(0.22, 1, 0.36, 1)" };
 
   let items: GalleryItem[] = [];
   let singleSource: HTMLImageElement | undefined;
+  let sticker: ReturnType<typeof focusSticker>;
+
+  const clearFocus = () => {
+    sticker?.dispose();
+    sticker = undefined;
+    focus.replaceChildren();
+  };
 
   const flyGallery = (pairs: GalleryItem[], returning = false) => {
     // Preserve an interrupted opening. Batch reads before starting any animation.
@@ -156,7 +169,7 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
     return frames.map(({ print, keys }) => print.animate(keys, options));
   };
 
-  const openImage = (image: HTMLImageElement, origin?: DOMRect) => {
+  const openImage = (image: HTMLElement, origin?: DOMRect) => {
     if (!origin?.width || !origin.height || reduced()) return;
     const base = image.getBoundingClientRect();
     if (!base.width || !base.height) return;
@@ -165,13 +178,15 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
     image.animate([{ transform }, { transform: "none" }], { ...flight, fill: "backwards" });
   };
 
-  const renderFocus = (src?: HTMLImageElement): HTMLImageElement | null => {
+  const renderFocus = (src?: HTMLImageElement): HTMLElement | null => {
+    clearFocus();
     const media = src && copyImg(src, true);
     const cap = src?.dataset.caption?.trim() || (src?.classList.contains("entry-sticker") ? src.alt.trim() : "");
     const nodes: Node[] = [];
     if (media) {
       if (media.alt.trim() === cap) media.alt = "";
-      nodes.push(media);
+      if (media.classList.contains("entry-sticker")) sticker = focusSticker(dialog, media, cap);
+      nodes.push(sticker?.button ?? media);
     }
     const context = note ? el("p", "news-note", note) : null;
     if (cap) {
@@ -180,7 +195,7 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
       nodes.push(caption);
     } else if (context) nodes.push(context);
     focus.replaceChildren(...nodes);
-    return media ?? null;
+    return sticker?.button ?? media ?? null;
   };
 
   const resetViewer = (): void => {
@@ -195,92 +210,120 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
     gallery.scrollTop = 0;
     dialog.classList.remove("is-closing", "is-landing");
     delete dialog.dataset.view;
+    delete dialog.dataset.backdropReady;
     gallery.inert = false;
     grid.replaceChildren();
-    focus.replaceChildren();
+    clearFocus();
+    clearWarmImages();
     activePrint = null;
     items = [];
     singleSource = undefined;
     originRow = null;
-    closing = false;
+    closing = undefined;
     const target = trigger;
     trigger = null;
     target?.focus({ preventScroll: true });
   };
 
+  const unavailable = () => {
+    renderFocus();
+    if (!note) focus.append(el("figcaption", "", el("span", "", "Image unavailable")));
+    closeBtn.focus({ preventScroll: true });
+  };
+
+  function discardFailedPrints() {
+    const lostSelection = activePrint?.disabled;
+    items = items.filter(({ print }) => {
+      if (!print.disabled) return true;
+      print.remove();
+      return false;
+    });
+    if (lostSelection) {
+      activePrint = null;
+      gallery.inert = false;
+      closeBtn.setAttribute("aria-label", "Close viewer");
+      clearFocus();
+      dialog.dataset.view = "gallery";
+      closeBtn.focus({ preventScroll: true });
+    }
+    if (items.length > 1) return;
+    const survivor = items.pop();
+    singleSource = survivor?.thumbnail;
+    grid.replaceChildren();
+    dialog.dataset.view = "focus";
+    closeBtn.setAttribute("aria-label", "Close viewer");
+    if (activePrint) {
+      // The other image failed. Keep the selected face and its focus intact.
+      activePrint = null;
+      gallery.inert = false;
+    } else if (survivor) {
+      renderFocus(survivor.print.querySelector("img")!);
+      (sticker?.button ?? closeBtn).focus({ preventScroll: true });
+    } else unavailable();
+  }
+
   // Images from the template load only after opening. Never leave a failed
   // print selectable or a blank focused image in the dialog.
   dialog.addEventListener("error", (event) => {
     const img = event.target;
-    if (!(img instanceof HTMLImageElement) || !dialog.open || closing) return;
+    if (!(img instanceof HTMLImageElement) || !dialog.open) return;
     if (img.dataset.fullSrc) {
       img.src = img.dataset.fullSrc;
       delete img.dataset.fullSrc;
       return;
     }
-    const print = img.closest(".memory-print");
+    const print = img.closest<HTMLButtonElement>(".memory-print");
     if (print) {
-      if (print === activePrint) {
-        activePrint = null;
-        gallery.inert = false;
-        closeBtn.setAttribute("aria-label", "Close viewer");
-        focus.replaceChildren();
-        dialog.dataset.view = "gallery";
-      }
-      print.remove();
-      items = items.filter(item => item.print !== print);
-      if (activePrint || items.length > 1) return;
-      const survivor = items.pop();
-      singleSource = survivor?.thumbnail;
-      const remaining = survivor?.print.querySelector("img");
-      grid.replaceChildren();
-      dialog.dataset.view = "focus";
-      closeBtn.focus({ preventScroll: true });
-      if (remaining) {
-        renderFocus(remaining);
-        return;
-      }
-    }
-    renderFocus();
-    if (!note) focus.append(el("figcaption", "", el("span", "", "Image unavailable")));
+      // Removing a tile during a flight would shift the landing position.
+      print.disabled = true;
+      if (!closing) discardFailedPrints();
+    } else if (!closing) unavailable();
   }, { capture: true, signal });
 
   const returnToGallery = async (print: HTMLButtonElement) => {
-    const image = focus.querySelector("img");
+    const exit = closing;
+    const image = focus.querySelector<HTMLElement>(".entry-focus-media");
     if (image && !reduced()) {
       // Restore the gallery during the flight, keeping the destination hidden until landing.
       dialog.dataset.view = "returning";
-      await landImage(image, print, flight);
+      await landImage(image, print, flight, sticker?.leave);
     }
-    if (signal.aborted || !dialog.open) return;
+    if (signal.aborted || !dialog.open || exit !== closing) return;
     gallery.inert = false;
     dialog.dataset.view = "gallery";
     print.classList.remove("is-source-hidden");
-    focus.replaceChildren();
+    clearFocus();
     activePrint = null;
-    closing = false;
+    closing = undefined;
     closeBtn.setAttribute("aria-label", "Close viewer");
-    print.focus({ preventScroll: true });
+    if (items.some(item => item.print.disabled)) {
+      discardFailedPrints();
+      if (!items.length) return;
+    }
+    (print.disabled ? closeBtn : print).focus({ preventScroll: true });
   };
 
   const returnToEntry = async () => {
+    const exit = closing;
     dialog.classList.add("is-closing");
     const row = originRow;
     let peek = row?.querySelector<HTMLElement>(".entry-preview");
     if (row && peek && layoutChanged && !placePreview(measureEntry(row), peek, originBias, true)) peek = null;
     if (!reduced()) {
-      const hero = focus.querySelector("img");
+      const hero = focus.querySelector<HTMLElement>(".entry-focus-media");
       const source = singleSource;
       if (peek && (items.length || (hero && source && peek.contains(source) && !source.hidden))) {
         dialog.classList.add("is-landing");
         peek.classList.add("is-instant", "is-visible", "is-landing");
-        if (hero && source) await landImage(hero, source, flight);
+        if (hero && source) await landImage(hero, source, flight, sticker?.leave);
         else await Promise.all(flyGallery(items, true).map(finished));
-        peek.classList.remove("is-landing");
       } else {
+        sticker?.leave();
         await Promise.all(dialog.getAnimations().map(finished));
-        peek?.classList.add("is-instant", "is-visible");
       }
+      if (exit !== closing) return;
+      peek?.classList.remove("is-landing");
+      peek?.classList.add("is-instant", "is-visible");
     }
     if (signal.aborted) {
       peek?.classList.remove("is-visible");
@@ -292,19 +335,35 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
 
   const stepOut = () => {
     if (!dialog.open || closing) return;
-    closing = true;
+    closing = Symbol();
     return activePrint ? returnToGallery(activePrint) : returnToEntry();
   };
 
   const invalidateOrigin = () => { if (dialog.open) layoutChanged = true; };
   window.addEventListener("resize", invalidateOrigin, { signal });
   document.fonts.addEventListener("loadingdone", invalidateOrigin, { signal });
+  dialog.addEventListener("animationend", event => {
+    // WebKit can report an empty pseudoElement for ::backdrop. The caption
+    // uses the same fade but its event bubbles from a child of the dialog.
+    if (event.target === dialog && event.animationName === "memory-paper-in" && dialog.open) {
+      dialog.dataset.backdropReady = "";
+    }
+  }, { signal });
   dialog.addEventListener("pointerdown", () => dialog.setAttribute("data-pointer", ""), { signal });
   dialog.addEventListener("keydown", (event) => {
-    if (["Tab", "Enter", " "].includes(event.key)) dialog.removeAttribute("data-pointer");
+    if (["Tab", "Enter", " "].includes(event.key) || (event.defaultPrevented && event.target === sticker?.button)) {
+      dialog.removeAttribute("data-pointer");
+    }
   }, { signal });
   closeBtn.addEventListener("click", () => void stepOut(), { signal });
   dialog.addEventListener("cancel", (e) => {
+    // Repeated Escape or Back can bypass preventDefault. Release the viewer
+    // now, before another row can open, even if a previous exit is in flight.
+    if (!e.cancelable) {
+      originRow?.querySelector(".entry-preview.is-landing")?.classList.remove("is-landing", "is-visible");
+      resetViewer();
+      return;
+    }
     e.preventDefault();
     void stepOut();
   }, { signal });
@@ -323,10 +382,12 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
     const media = renderFocus(srcImg);
     dialog.dataset.view = "focus";
     closeBtn.setAttribute("aria-label", "Back to gallery");
-    closeBtn.focus({ preventScroll: true });
+    (sticker?.button ?? closeBtn).focus({ preventScroll: true });
     if (media) openImage(media, fromRect);
   }, { signal });
   signal.addEventListener("abort", () => {
+    clearFocus();
+    clearWarmImages();
     if (dialog.open) dialog.close();
     dialog.remove();
   }, { once: true });
@@ -370,6 +431,9 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
     grid.replaceChildren(...items.map(item => item.print));
     dialog.dataset.view = "gallery";
     dialog.showModal();
+    // Opening the pair is an explicit request to inspect the prints. Avoid
+    // downloading the large certificate for a passing hover over its row.
+    if (grid.querySelector(".entry-certificate")) grid.querySelectorAll("img").forEach(warmPrint);
     if (originRow && !reduced()) flyGallery(items);
   };
 

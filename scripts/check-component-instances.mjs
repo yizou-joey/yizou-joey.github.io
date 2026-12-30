@@ -187,8 +187,9 @@ try {
   const photo = panel(0).locator(".news-entry").last();
   await photo.locator(".entry-trigger").focus();
   await photo.locator(".entry-preview.is-visible img").waitFor();
-  assert(await requested("?thumb=first") && !await requested("?original="),
-    "Revealing a history photo fetches only its thumbnail");
+  await page.waitForFunction(() => performance.getEntriesByType("resource").some(e => e.name.includes("?original=first")));
+  assert(await requested("?thumb=first") && !await requested("?original=second"),
+    "Only the revealed photo warms its original before activation");
   await page.keyboard.press("Enter");
   await viewer.waitFor();
   await page.waitForFunction(() => document.querySelector("dialog[open] img")?.currentSrc.includes("?original=first"));

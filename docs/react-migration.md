@@ -59,8 +59,9 @@ when checking bootstrap timing and asset scope.
 
 - The browser's `template.content` is an inert document fragment, not ordinary
   React child nodes. Publication preview templates use a narrowly escaped image
-  payload through `dangerouslySetInnerHTML`, avoiding React preloads of images
-  that should warm on interaction. The final list stays outside hydration:
+  payload through `dangerouslySetInnerHTML`, allowing the controller to prepare
+  nearby images only when hover previews fit. Direct interaction also starts
+  decoding if needed. The final list stays outside hydration:
   `PublicationSection` renders the list and a hidden sibling controller boundary.
   Native `pagereveal` may mark titles before the controller mounts without an
   attribute-ownership conflict. No hydration warnings are suppressed.

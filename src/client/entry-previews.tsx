@@ -1,6 +1,8 @@
 import { useEffect } from "react";
 import { INTENT_DELAY_MS, LEAVE_GRACE_MS } from "../../js/preview-timing.js";
+import { warmNearby } from "@site/components/shared/preview-loading";
 import { type EntryArea, measureEntry, placePreview } from "./entry-preview-layout";
+import { warmPrint } from "./entry-sticker";
 import { createEntryViewer } from "./entry-viewer";
 
 const ROW_SELECTOR = ".news-entry, .editorial-service-row";
@@ -48,6 +50,20 @@ function initialize() {
   const fine = matchMedia("(hover: hover) and (pointer: fine)");
 
   document.documentElement.setAttribute("data-entry-previews", "");
+
+  // Prepare the shared dependencies as the reader approaches the first
+  // relevant row. No viewer, graphics context or material map is created here.
+  let notesReady = false, stickersReady = false;
+  const stopWarming = warmNearby(document.querySelectorAll(ROW_SELECTOR), row => {
+    if (!notesReady && row.querySelector(".news-note")) {
+      notesReady = true;
+      void document.fonts.load('400 1rem "Local Shantell Sans"').catch(() => {});
+    }
+    if (!stickersReady && row.querySelector(".entry-sticker")) {
+      stickersReady = true;
+      void import("./sticker-view").catch(() => {});
+    }
+  });
 
   let active: HTMLElement | null = null;
   let activeBias = 0;
@@ -161,6 +177,7 @@ function initialize() {
     activeBias = bias;
     peek.classList.toggle("is-instant", !newsHover && row.matches(":focus-within"));
     peek.classList.add("is-visible");
+    if (images.length === 1 && ready[0]) warmPrint(images[0]);
   }
 
   function request(area: EntryArea, source: PreviewRequest["source"], x?: number) {
@@ -389,6 +406,7 @@ function initialize() {
   return () => {
     cancelFocus();
     controller.abort();
+    stopWarming?.();
     hide(true);
     document.documentElement.removeAttribute("data-entry-previews");
   };

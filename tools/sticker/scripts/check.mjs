@@ -123,10 +123,28 @@ const { createHash } = await import("node:crypto");
 const cleanBytes = Buffer.from(examples.roosterPrint, "base64");
 assert.equal(createHash("sha256").update(cleanBytes).digest("hex"), "623cfb64b525ec9a74f2fd42faab862521fcae3b2fe21f2321926593ee90582e");
 const clean = await sharp(cleanBytes).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+// A window in the ink should show paper; a notch open to the outside stays transparent.
+const ring = new Uint8ClampedArray(80 * 80 * 4);
+for (let y = 8; y < 72; y++) for (let x = 8; x < 72; x++) {
+  if (x < 20 || x >= 60 || y < 20 || y >= 60) ring[(y * 80 + x) * 4 + 3] = 255;
+}
+const windowPixel = 200 * 400 + 200;
+const closed = prepare({ data: ring, width: 80, height: 80 });
+assert.equal(closed.alpha[windowPixel], 255);
+assert.equal(closed.art[windowPixel * 4 + 3], 0);
+assert.equal(closed.heights[windowPixel], 0);
+for (let y = 8; y < 20; y++) ring.fill(0, (y * 80 + 26) * 4, (y * 80 + 54) * 4);
+assert.equal(prepare({ data: ring, width: 80, height: 80 }).alpha[windowPixel], 0);
 for (const id of ["koala", "otter", "vr", "rooster", "bridge"]) {
   const bytes = examples[id];
   const { data, info } = await sharp(Buffer.from(bytes, "base64")).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   const sample = materials.prepare(id, { data, ...info }, id === "rooster" ? { data: clean.data, ...clean.info } : undefined);
+  if (id === "rooster") {
+    for (let y = 131; y <= 153; y++) for (let x = 163; x <= 185; x++) {
+      assert.equal(sample.printed[(y * sample.width + x) * 4 + 3], 255, "transparent hole in the rooster backing");
+    }
+    assert.equal(sample.printed[3], 0);
+  }
   const sum = (array) => array.reduce((s, n) => s + n, 0);
   assert.ok(sum(sample.spot) > 500 && sum(sample.spot) < sum(sample.ink), `${id}: varnish coverage`);
   let previous = sample.original;

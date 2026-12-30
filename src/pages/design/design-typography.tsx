@@ -27,8 +27,8 @@ export default function DesignTypographyPage() {
       <TypeSample className="type-title-hero-sub">A Thoughtful Practice</TypeSample>
       <TypeSample className="article-title">Article Template</TypeSample>
       <TypeSample className="type-heading-lg" usage="Article chapters and endnotes">Section Heading</TypeSample>
-      <TypeSample className="type-heading-md" usage="Homepage sections and article subsections">Selected Projects</TypeSample>
-      <TypeSample className="type-heading-sm" usage="Project sections, guide groups and component headings">Research Resources</TypeSample>
+      <TypeSample className="type-heading-md" usage="Homepage and project sections, article subsections">Selected Projects</TypeSample>
+      <TypeSample className="type-heading-sm" usage="Project subsections, guide groups and component headings">Research Resources</TypeSample>
       <p className="design-caption">All three sizes use weight 500. Add <code>.text-muted</code> to distinguish a secondary group. Choose the HTML heading level by its place in the document.</p>
       <TypeSample className="type-body-bio" usage="Narrative prose · articles, biography, project abstracts, and error copy">
         I explore how interactive systems can help people navigate complex situations. My research brings together human-computer interaction, extended reality, and adaptive interfaces to support thoughtful experiences in context.

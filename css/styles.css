@@ -298,6 +298,10 @@
   --type-display-secondary-line-height: calc(37 / 36);
   --type-display-secondary-tracking: calc(-0.96em / 36);
 
+  /* Section headings */
+  --type-heading-md-size: 1.25rem;
+  --type-heading-md-line-height: 1.3;
+
   /* Body */
   --type-body-size: 1rem;
   --type-body-weight: 400;
@@ -1217,7 +1221,7 @@ a {
 }
 
 .type-heading-lg { font-size: 1.5rem; line-height: 1.25; }
-.type-heading-md { font-size: 1.25rem; line-height: 1.3; }
+.type-heading-md { font-size: var(--type-heading-md-size); line-height: var(--type-heading-md-line-height); }
 .type-heading-sm { font-size: 1rem; line-height: 1.25; }
 
 .type-body {
@@ -3765,9 +3769,10 @@ html.navigation-progress::before {
   .project-page .article-figure[data-width="wide"] { margin-inline-end: calc((var(--article-side) + var(--space-32)) / 2); }
   .project-copy { grid-column: 1; }
   .project-media { grid-column: 2; grid-row: 1; width: var(--article-side); justify-self: end; }
-  /* Clear the 20px Abstract heading and 16px paragraph gap, then align
-     with the lowercase ink 12px below the paragraph's line box. */
-  .project-figure { padding-top: calc(var(--space-20) + var(--space-16) + var(--space-12)); }
+  /* Align with the lowercase ink 12px into the first line of the abstract. */
+  .project-figure {
+    padding-top: calc(var(--type-heading-md-size) * var(--type-heading-md-line-height) + var(--space-16) + var(--space-12));
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }

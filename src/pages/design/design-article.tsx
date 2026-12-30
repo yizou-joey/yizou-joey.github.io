@@ -16,7 +16,7 @@ export default function ArticleGuide() {
       <ul className="design-characteristics">
         <li><strong className="type-heading-sm">Body</strong><span>Align the title and prose within a centered 708px column. Keep the 18px narrative type used in project abstracts.</span></li>
         <li><strong className="type-heading-sm">Date</strong><span>Place the publication date alone on a line below the description.</span></li>
-        <li><strong className="type-heading-sm">Headings</strong><span>The serif title grows from 28px to 32px on wide screens. Chapters and subsections use the large (24px) and medium (20px) sizes from the <a className="inline-link" href="/design-typography.html#type">shared heading scale</a>. Project sections use the small size (16px).</span></li>
+        <li><strong className="type-heading-sm">Headings</strong><span>The serif title grows from 28px to 32px on wide screens. Chapters and subsections use the large (24px) and medium (20px) sizes from the <a className="inline-link" href="/design-typography.html#type">shared heading scale</a>. Project pages use 20px for sections and 16px for subsections.</span></li>
         <li><strong className="type-heading-sm">Wide</strong><span>Extend diagrams up to 88px beyond each edge of the text, for a width of 884px.</span></li>
         <li><strong className="type-heading-sm">Page</strong><span>Use the full 1060px width for a sequence or a large comparison.</span></li>
         <li><strong className="type-heading-sm">Notes and References</strong><span>Place each entry beside its first marker in the right margin, with the number on its own line. On narrow screens or without JavaScript, keep one list at the end.</span></li>

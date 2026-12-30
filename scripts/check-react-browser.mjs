@@ -784,7 +784,11 @@ async function checkArticle(page, enabled, touch) {
     };
   });
   assert.deepEqual([type.prose.fontSize, type.prose.lineHeight, type.prose.fontWeight], ["18px", "29px", "400"]);
-  assert.deepEqual(type.title, { ...type.prose, fontSize: type.large ? "32px" : "28px", lineHeight: type.large ? "38px" : "34px" });
+  // Minifying calc(34 / 28) to 1.21429 yields a computed 34.0001px.
+  const lineHeight = type.title.lineHeight;
+  assert(lineHeight.endsWith("px") && Math.abs(parseFloat(lineHeight) - (type.large ? 38 : 34)) < 0.001,
+    `Unexpected article title line height: ${lineHeight}`);
+  assert.deepEqual(type.title, { ...type.prose, fontSize: type.large ? "32px" : "28px", lineHeight });
   const layout = await page.locator(".article-page > article").evaluate((article) => {
     const box = (selector) => article.querySelector(selector).getBoundingClientRect();
     const bounds = article.getBoundingClientRect();

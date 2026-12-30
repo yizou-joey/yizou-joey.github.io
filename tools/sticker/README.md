@@ -6,7 +6,7 @@
 
 ### 双面交互
 
-打开 [interaction.html](./interaction.html)，点任意一枚贴纸进入大图。五枚的正面都是纸质压凸；点按翻到专属材质，再点翻回。背面的轮廓和图案随纸张水平镜像，光标移回中心时仍保持背面朝向。IEEE VR 字标模拟双面印刷：「2026」随纸边移至右上方，三行文字都保持正读。切换贴纸或重新打开时回到纸面。图注与手记取自首页，贴纸宽度沿用大图的 `min(46vmin, 320px)`。这是独立试验，主站的缩略图、照片、证书及大图交互都保持原样。
+打开 [interaction.html](./interaction.html)，点任意一枚贴纸进入大图。五枚的正面都是纸质压凸；点按翻到专属材质，再点翻回。背面的轮廓和图案随纸张水平镜像，光标移回中心时仍保持背面朝向。IEEE VR 字标模拟双面印刷：「2026」随纸边移至右上方，三行文字都保持正读。切换贴纸或重新打开时回到纸面。图注与手记取自首页，贴纸宽度沿用大图的 `min(46vmin, 320px)`。主站的单张贴纸大图共用此页的默认交互。参数调节、切换样品与耗时读数仅在此页提供。
 
 - 鼠标在大图窗口内移动，或按住贴纸拖动。触屏轻点翻面，拖动超过 6px 只看光影，松手回正。系统启用减少动态效果时关闭跟随和旋转，点按直接换面。
 - 左右键换图。贴纸获得焦点时，Enter 或空格直接换面，Shift 加方向键调整姿态，Home 回正。Esc 先收起调节面板，再关闭大图。
@@ -18,15 +18,15 @@
 
 ### 材质试样
 
-打开 [materials.html](./materials.html)，或从制作台顶部进入。五行对应首页五张贴纸。每行从左到右是当前原色浮雕、纸质压凸、局部光油、专属材质和轻量静态版。切换「网页尺寸」检查小字与桥索；「展示」可以单独查看某一列。原版保留现有配方，新试样按源像素覆盖面积进行预乘透明度缩放，减少细线丢失。
+打开 [materials.html](./materials.html)，或从制作台顶部进入。五行对应首页五张贴纸。每行从左到右是旧版原色浮雕、纸质压凸、局部光油、专属材质和轻量静态版。切换「网页尺寸」检查小字与桥索；「展示」可以单独查看某一列。原版保留旧配方，新试样按源像素覆盖面积进行预乘透明度缩放，减少细线丢失。
 
 点开试样后切换材质可保留光位。移动鼠标、拖动或聚焦图案后使用方向键可调光；系统开启减少动态效果时需主动按下或使用键盘。切换检视内容可看法线、高度与光泽遮罩，下载当前画面为 PNG。高度显示未乘强度的基础起伏，法线含纸纹，遮罩显示光油或特殊反射覆盖范围。耗时仅计 JavaScript 像素计算和 Canvas 写入，未测屏幕合成。停止输入后不持续绘制。
 
 按「选用这款」为每张贴纸保存一套参数。「我的搭配」显示选中的版本和光位，未选的以原版填入；对照页保留初始参数。选择只保存在当前浏览器的本地存储中，禁用存储时只在本页有效。
 
-专属效果是独立试验：考拉的变色镜片、水獭的珠光浪花和护目镜、字标的蓝色烫箔、公鸡的陶瓷釉面、MMSys 的拉丝银。程序根据透明度、色块范围和距离场估算表面，反射带模拟柔光箱。固定光照的轻量版降低起伏与高光，去除随机纸纹以控制体积；按浏览器 WebP 质量 0.98 有损编码，缺少编码支持时回退 PNG。预览重新解码下载文件，页面显示实际字节大小。原版体积是本轮主站无损 WebP 的基准值。两种静态列均不随指针重绘。
+专属效果包括考拉的变色镜片、水獭的珠光浪花和护目镜、字标的蓝色烫箔、公鸡的陶瓷釉面、MMSys 的拉丝银。程序根据透明度、色块范围和距离场估算表面，反射带模拟柔光箱。固定光照的轻量版降低起伏与高光，去除随机纸纹以控制体积；按浏览器 WebP 质量 0.98 有损编码，缺少编码支持时回退 PNG。预览重新解码下载文件，页面显示实际字节大小。原版体积是主站更换纸面之前的无损 WebP 基准值。两种静态列均不随指针重绘。
 
-`js/material-originals.js` 仅在两张试样页加载，包含考拉、MMSys 和两版公鸡的未加工 PNG。公鸡原版沿用官网 `static.png`；其余四款及双面交互取自 [官方资源页](https://www.ieeeismar.net/2026/resources/conference-logo/) 的 [1080px 透明插画](https://www.ieeeismar.net/2026/resources/logos/Rooster.png)，图案占比与白底形状有所变化。官方要求保持原设计，材质处理仅作内部试样，公开使用前需核对规范。MMSys 原图与官网相同，沿用网站中性灰。两页都不请求外部资源。
+`js/material-originals.js` 供两张试样页和主站离线构建读取，包含考拉、MMSys 和两版公鸡的未加工 PNG。公鸡原版沿用官网 `static.png`；其余四款及双面交互取自 [官方资源页](https://www.ieeeismar.net/2026/resources/conference-logo/) 的 [1080px 透明插画](https://www.ieeeismar.net/2026/resources/logos/Rooster.png)，图案占比与白底形状有所变化。官方要求保持原设计，公开使用材质效果前需确认许可。MMSys 原图与官网相同，沿用网站中性灰。两页都不请求外部资源。
 
 ### 制作与导出
 
@@ -45,12 +45,12 @@
 - `js/core.js`：唯一的纯像素算法工厂 `Sticker.createCore()`；`Sticker.core` 提供 `recipe`、`prepare`、`finish`。无 DOM、文件操作或素材依赖。
 - `js/input.js`：输入类型校验；`js/processor.js`：各效果及过程图组合。
 - `js/app.js`：读取文件、Blob Worker、显式兼容模式、Canvas 编码、交互与下载。
-- `js/materials.js`：材质试验使用的抗锯齿、法线、遮罩与光照算法。`js/samples.js`：两页共用的样品、原图解码与 Worker，无法创建 Worker 时在主线程生成。
-- `js/material-study.js`：对照页、缓存、选样与下载。`js/interaction.js`：大图和输入控制。`js/flip.js`：阻尼翻转、光照投影和字标背面排布。`js/sticker-renderer.js`：WebGL 2 与 Canvas 2D 渲染。手记复用主站的 Shantell Sans 字体，许可见 [OFL](./shantell-sans-OFL.txt)。
+- `js/materials.js`：离线抗锯齿、压凸和遮罩。`js/samples.js`：两页共用的样品、原图解码与 Worker，无法创建 Worker 时在主线程生成。
+- `js/material-study.js`：对照页、缓存、选样与下载。`js/interaction.js`：独立查看器、导航和调节。主站与试样共用 `js/sheet.js`（手势和逐帧更新）、`js/flip.js`（阻尼、光照投影和字标背面排布）、`js/lighting.js`（纸纹和像素光照）和 `js/sticker-renderer.js`（WebGL 2 与 Canvas 2D 渲染）。手记复用主站的 Shantell Sans 字体，许可见 [OFL](./shantell-sans-OFL.txt)。
 - `styles.css`：仅工具样式与基础变量，不加载主站 CSS。
 - `notes.html`：轻量研究说明；历史图片不在本目录。
 
-沿用 `sticker-1` 配方。白底修复对现有五张主站 WebP 的生成结果逐字节无影响，有封闭空洞的其他原图重新导出时会补上纸底。Worker 将同一份工厂函数序列化，Node 适配器在独立 VM 中加载同一脚本。制作台预览直接显示编码后的下载 Blob。
+制作台沿用 `sticker-1` 配方。Worker 将同一份工厂函数序列化，Node 适配器在独立 VM 中加载同一脚本。制作台预览直接显示编码后的下载 Blob。
 
 ## 可选维护命令
 
@@ -62,7 +62,7 @@ npm run preview:stickers -- input.png recipe.json output.png
 npm run preview:stickers -- input.png recipe.json output.webp
 ```
 
-无参数导出命令只显示用法。测试图片在临时目录生成并自动清理。主站 `npm run check` 不执行贴纸测试；Vite 不构建或部署此目录。浏览器 WebP quality=0.95，CLI WebP 为无损编码，文件字节不要求相同。
+无参数导出命令只显示用法。测试图片在临时目录生成并自动清理。主站 `npm run check` 验证生成资源，独立工具测试需单独执行；Vite 只打包共用的渲染和交互脚本。浏览器 WebP quality=0.95，CLI WebP 为无损编码，文件字节不要求相同。
 
 可选浏览器测试：先通过 HTTP 提供本目录，将 `BASE_URL` 设为该目录的完整地址（以 `/` 结尾），从仓库根目录执行 `node tools/sticker/scripts/check-interaction.mjs`。`BROWSER` 可设为 `chromium`（默认）、`firefox`、`webkit`，需安装对应 Playwright 浏览器。检查五对材质与朝向、慢放轨迹、快速反转、缩回、恢复默认、跟随方式、拖动与点按区分、键盘、减少动态和窄屏调节；支持 WebGL 2 时还会将正视与掠射光下的像素与 Canvas 参考算法对比。
 

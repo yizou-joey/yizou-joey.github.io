@@ -174,11 +174,15 @@ Document-level enhancements remain:
 
 `NewsSection` is static. Native `details` exposes older rows without JavaScript;
 the no-script fallback preserves access to the first image. `entryPreviews`
-  keeps thumbnails local to the hovered row, including links. Services reserve
-  the connector side for the full name. The same-page `entry-viewer.ts` opens
-  a modal dialog with theme-tinted backdrop blur, focus return and scroll lock.
-  Only the current entry supplies its images and handwriting. The scrolling controller and
-fixed sticker stage are only used by the archived spatial study.
+keeps thumbnails local to the hovered row, including links. Services reserve
+the connector side for the full name. The same-page `entry-viewer.ts` opens
+a modal dialog with theme-tinted backdrop blur, focus return and scroll lock.
+The [preview loading policy](component-contracts.md) lets nearby rows prepare
+the note font and `sticker-view.ts`. Opening one of the
+[five paper stickers](sticker-preview.md) can reuse the material request
+from its thumbnail or gallery. `entry-sticker.ts` keeps the static image
+available until the first rendered frame. The archived spatial study has its
+own scrolling controller and fixed sticker stage.
 
 GoatCounter is loaded asynchronously for visitor analytics. None of these
 scripts is required for reading the page content.

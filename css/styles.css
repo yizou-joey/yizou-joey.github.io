@@ -219,6 +219,7 @@
   --preview-ease: cubic-bezier(0.32, 0.72, 0, 1);
   --preview-duration: 200ms;
   --entry-flight-ms: 340;
+  --entry-viewer-blur: blur(7px);
   --preview-rise: 4px;
   --publication-motion-ease: var(--preview-ease);
   --navigation-fade-duration: 200ms;
@@ -374,6 +375,9 @@
   --sticker-shadow-base:
     drop-shadow(0.5px 1px 0.8px rgba(36, 32, 28, 0.28))
     drop-shadow(1px 2px 2px rgba(36, 32, 28, 0.05));
+  --sticker-focus-contact: drop-shadow(0.5px 1px 0.8px rgb(36 32 28 / 28%));
+  --sticker-focus-shadow: rgb(36 32 28 / 12%);
+  --sticker-paper-edge: #fff7e9;
 
   /* Hover shadow: logo hover state - slightly larger, softer lift, rightward fall */
   --sticker-shadow-hover:
@@ -410,6 +414,8 @@
   --sticker-shadow-base:
     drop-shadow(0.5px 1px 0.8px rgba(0, 0, 0, 0.4))
     drop-shadow(1px 2px 2px rgba(0, 0, 0, 0.12));
+  --sticker-focus-contact: drop-shadow(0.5px 1px 0.8px rgb(0 0 0 / 45%));
+  --sticker-focus-shadow: rgb(0 0 0 / 24%);
 }
 
 /* === Base: document and shared interaction === */
@@ -2102,9 +2108,20 @@ html:has(dialog.entry-viewer[open]) { overflow: hidden; scrollbar-gutter: stable
 .entry-viewer [hidden] { display: none; }
 .entry-viewer::backdrop {
   background: color-mix(in srgb, var(--color-page-bg) 50%, transparent);
-  -webkit-backdrop-filter: blur(7px);
-  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: var(--entry-viewer-blur);
+  backdrop-filter: var(--entry-viewer-blur);
   animation: memory-paper-in 240ms ease;
+}
+/* Once the backdrop fades in, blur the resting sections independently. A live
+   backdrop filter otherwise resamples the entire viewport on every tilt. */
+@media (prefers-reduced-motion: no-preference) {
+  body:has(> .entry-viewer[open][data-backdrop-ready][data-view="focus"]:not(.is-closing) .entry-sticker-sheet) {
+    & > .entry-viewer::backdrop {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+    & :is(.site-header, .site-shell > main > *, .site-footer) { filter: var(--entry-viewer-blur); }
+  }
 }
 @keyframes memory-paper-in { from { opacity: 0; } }
 .entry-gallery {
@@ -2113,7 +2130,7 @@ html:has(dialog.entry-viewer[open]) { overflow: hidden; scrollbar-gutter: stable
   transition: filter 240ms ease, opacity 240ms ease;
 }
 .entry-viewer[data-view="focus"] .entry-gallery {
-  filter: blur(7px); opacity: 0.28; pointer-events: none; user-select: none;
+  filter: var(--entry-viewer-blur); opacity: 0.28; pointer-events: none; user-select: none;
 }
 .entry-gallery-grid {
   margin: auto; display: grid; grid-template-columns: repeat(3, auto);
@@ -2140,8 +2157,9 @@ html:has(dialog.entry-viewer[open]) { overflow: hidden; scrollbar-gutter: stable
 .memory-print:hover,
 .entry-viewer:not([data-pointer]) .memory-print:focus-visible { scale: 1.045; z-index: 2; box-shadow: 0 16px 36px rgb(0 0 0 / 0.24); }
 .memory-print:focus-visible,
+.entry-sticker-turn:focus-visible,
 .memory-close:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 4px; }
-.entry-viewer[data-pointer] :is(.memory-close, .memory-print):focus-visible { outline: none; }
+.entry-viewer[data-pointer] :is(.memory-close, .memory-print, .entry-sticker-turn):focus-visible { outline: none; }
 /* Size both tracks before image decoding; intrinsic artwork widths must not widen the dialog. */
 .entry-gallery-grid:has(.entry-certificate) {
   --pair-height: min(30vw, 30dvh, 300px);
@@ -2179,9 +2197,49 @@ html:has(dialog.entry-viewer[open]) { overflow: hidden; scrollbar-gutter: stable
   object-fit: contain; border-radius: clamp(12px, 4vmin, 32px);
 }
 .entry-focus-media.entry-certificate { width: min(90vw, 860px, 90dvh); }
-.entry-focus-media.entry-sticker {
+.entry-focus-media:is(.entry-sticker, .entry-sticker-turn) {
   width: min(46vmin, 320px); background: transparent; border-radius: 0;
   box-shadow: none; filter: var(--sticker-shadow-base);
+}
+/* Keep the flight and hit area stable while the inner sheet turns edge-on. */
+.entry-sticker-turn {
+  position: relative;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  cursor: pointer;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.entry-sticker-turn:disabled { cursor: default; touch-action: auto; }
+.entry-sticker-turn > img, .entry-sticker-sheet canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+.entry-focus-media.entry-sticker-turn:has(.entry-sticker-sheet) {
+  filter: var(--sticker-focus-contact)
+    drop-shadow(var(--shadow-x, 1px) var(--shadow-y, 2px) 2px var(--sticker-focus-shadow));
+}
+.entry-sticker-turn:has(.entry-sticker-sheet) > img { visibility: hidden; }
+.entry-sticker-sheet {
+  position: absolute;
+  inset: 0;
+  backface-visibility: visible;
+  pointer-events: none;
+}
+.entry-sticker-edge {
+  position: absolute;
+  left: calc(50% - 0.5px);
+  width: 1px;
+  border-radius: 1px;
+  background: var(--sticker-paper-edge);
+  opacity: 0;
+  pointer-events: none;
 }
 .entry-focus figcaption {
   display: flex; flex-direction: column; align-items: center; gap: inherit; margin: 0;

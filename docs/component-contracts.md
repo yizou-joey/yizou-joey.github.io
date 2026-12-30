@@ -62,6 +62,8 @@ An intentional wrapper must not duplicate a component's own rail.
   image; recheck after an asynchronous decode. Idle scroll resets invalidate
   placement without toggling every entry's classes. Guide navigation is a
   hard placement boundary, both in the side rail and above the article.
+  On eligible fine-pointer layouts prepare nearby previews at low priority,
+  using the same decoded image on activation. Loading never marks a row active.
 - Entry previews: mount one hidden `entryPreviews` island with empty props on
   home, Components and Links. `src/client/entry-previews.tsx` delegates to rows
   including newly disclosed history, with no per-row hydration in News. Never
@@ -82,6 +84,10 @@ An intentional wrapper must not duplicate a component's own rail.
   Keep `-webkit-backdrop-filter` before `backdrop-filter` on the viewer:
   reversing them drops the unprefixed blur from minified CSS. Verify the built
   page as well as the development preview when changing either motion or blur.
+  The backdrop's entrance completion enables `data-backdrop-ready`. During
+  sticker motion the stationary sections carry the same 7px blur independently,
+  avoiding a full-viewport blur on each pointer update. Closing restores the
+  original backdrop fade. Reduced motion keeps the backdrop throughout.
   Each request owns its input source and entry bias; sharing image decode work never grants
   an invalidated request permission to change the DOM.
   The service controller alone owns the full-name connector. `entry-viewer.ts`
@@ -89,8 +95,14 @@ An intentional wrapper must not duplicate a component's own rail.
   and the optional note. Optional `thumbnail` sources keep the originals out
   of the initial request set. A failed original can reuse a working thumbnail.
   News uses native lazy loading, including inside closed history. After hydration
-  Services warms deferred logos within 160px of the viewport; direct activation
-  also resolves the source without waiting for the observer.
+  `@site/components/shared/preview-loading` gives service thumbnails, the note
+  font, the sticker module and eligible project previews a 320px head start.
+  With a hidden tab, data saving or a reported connection of 3G or slower,
+  skip speculative requests. Direct activation resolves all its own resources.
+  A visible single preview prepares its material or original, and opening
+  the certificate gallery prepares both. `preview-images.ts` retains at most
+  two such same-origin images, hands them to the viewer and releases unused
+  ones on exit. Only a focused sticker allocates a rendering context.
   A caption and its note share the final `figcaption`;
   an identical caption replaces duplicate alt text only on the focused copy.
   One native dialog keeps the same circular button

@@ -6,13 +6,28 @@
 
 ## 正式网站素材
 
-`npm run optimize:images` 复用 `tools/sticker/js/core.js` 的默认配方（ink、4px 白边、80px 原图画布、4×），生成无损 WebP 到 `public/files/generated/logos/`。IEEE VR 2026 水獭和字标使用工具内的透明原图，2027 考拉使用透明 PNG，ISMAR 使用公鸡标志；MMSys 使用现有透明原图，并保留中性灰 `recolor: 90`。不再压缩历史烘焙贴纸作为正式素材，也不在网页运行生成算法。
+`npm run optimize:images -- --stickers` 可单独生成贴纸。常规开发和构建也会执行这一步。`scripts/sticker-images.mjs` 复用独立试样的原图、纸底、压凸和光照配方。水獭和字标使用工具内的透明原图，考拉使用透明 PNG，公鸡使用高清印刷版，MMSys 保留中性灰 `recolor: 90`。`js/sticker-prints.js` 记录五张成品的路径、尺寸和材质。输出目录为 `public/files/generated/logos/`：
+
+- `*-sticker.webp`：400px 宽的纸质正面，WebP 质量 95，保留无损透明度。缩略图、图库、无脚本链接和动态加载前的首帧都使用同一张图。
+- `*-sticker.material.webp`：每张贴纸各一份。无损 WebP 上半为未打光的印刷图，下半 RG 两通道按高低字节存储 12 位高度，B 存储专属材质遮罩。构建时逐像素复核轮廓和编码。纸纹由固定种子生成，避免下载随机纹理。浏览器无需解码原始 PNG 或计算距离场。
+
+## 单张贴纸大图
+
+直接打开贴纸或在图库选中贴纸，始终从纸质压凸开始。点击或轻触切换正反面，移动鼠标或按住拖动调整倾角和光照，超过 6px 的拖动不翻面。Enter 和空格直接换面，Shift 加方向键调整倾角，Home 回正。减少动态效果时只保留直接切面。背面分别是考拉变色镜片、水獭珠光浪花与护目镜、IEEE VR 蓝色烫箔、公鸡陶瓷釉面和 MMSys 拉丝银。镜像轮廓保持不变，字标的年份移到右上，文字正读。
+
+主站沿用原有的原生对话框与 340ms 返回动画。与[独立试样](../tools/sticker/README.md)共用阻尼、投光和手势处理，调节面板仅留在试样中。优先 WebGL 2，初始化失败或上下文丢失时使用 Canvas 2D；材质或模块无法加载时保留纸面。首次绘制时分开处理贴图解码和着色器编译。保留可点击的纸面，逐帧检查 GPU 是否完成绘制，等待预算为 160ms，期间可以翻面或关闭。静止和页面隐藏时停帧；关闭后释放纹理、像素数据和监听器，保留可复用的上下文。
+
+页面可见且网络允许时，距相关行 320px 开始准备手记字体、渲染模块和 Services 小图。单张缩略图出现后才取该张材质或照片原图；点开 ISMAR 图库后才取公鸡材质与证书大图。这样既能利用点选前的时间，也避免路过配对缩略图就下载 442 KiB 证书。浏览器报告省流或 3G 及以下时，直接打开仍可按需加载。只有聚焦贴纸才会准备像素和创建绘图上下文。
+
+贴纸连续转动时，对话框入场结束后由静止的各页面区块分别承担 7px 模糊。整页实时背景滤镜在软件渲染下会随每帧重新采样，去掉模糊又会让正文干扰贴纸。分区处理保留纸张背景与可辨认的页面轮廓。退出、浏览照片或证书、减少动态效果时沿用原来的背景滤镜。
+
+主站浏览器回归：先提供主站预览，将 `BASE_URL` 指向网站根目录，执行 `npm run check:sticker-viewer`。`BROWSER` 支持 `chromium`、`firefox` 和 `webkit`。独立工具另有像素和阻尼测试。
 
 ## Sources and credits
 
 News 与 Services 的悬浮小图和原页查看交互受 [Danny Williams 的 About 页面](https://dannyjpwilliams.com/about/) 启发。
 
-- ISMAR 2026 的公鸡取自[官方静态图](https://www.ieeeismar.net/assets/2026/img/static.png)。[视觉识别说明](https://www.ieeeismar.net/2026/visual-identity/)将其描述为源自 Puglia 陶瓷的传统图案，象征好运与新生。悬浮和完整查看都使用静态贴纸，无需加载官网动画。
+- ISMAR 2026 的公鸡取自[官方高清插画](https://www.ieeeismar.net/2026/resources/logos/Rooster.png)。[视觉识别说明](https://www.ieeeismar.net/2026/visual-identity/)将其描述为源自 Puglia 陶瓷的传统图案，象征好运与新生。[官方资源页](https://www.ieeeismar.net/2026/resources/conference-logo/)要求保持素材原样；公开发布带镜像和釉面效果的版本前应确认使用许可。
 - [IEEE VR 2026 的说明](https://ieeevr.org/2026/attend/On-siteServices/)介绍了水獭吉祥物与当地生态恢复的联系。图注先写会议、年份和素材类型，再补充名字或图案，个人手记另列。
 - IEEE VR 2027 的[考拉吉祥物](https://github.com/ieeevr/2027/commit/0587855559ac1f4110e305f78780e0e4667581ab)和字标取自[官方赞助手册](https://ieeevr.org/2027/assets/documents/ieee-vr-2027-sponsorship-exhibition-prospectus.pdf)封面。`assets/original-images/files/logos/ieee-vr-2027-koala.png` 保留头显渐变和高光。备用字标 `ieee-vr-2027-wordmark.svg` 保留原字形和配色，将年份移到第二行居中。
 

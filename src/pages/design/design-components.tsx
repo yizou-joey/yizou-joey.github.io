@@ -6,6 +6,7 @@ import { Island } from "../../components/island";
 import { PublicationSection } from "../../components/publications";
 
 export const metadata = {
+  preloadByline: true,
   title: "Academic Components | Design Guide | Yi Zou",
   description: "Academic Components in the design guide of Yi Zou's academic website.",
 };

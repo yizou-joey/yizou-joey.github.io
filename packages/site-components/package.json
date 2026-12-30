@@ -19,6 +19,7 @@
     "./publication/render": "./src/publication/render.js",
     "./shared/render": "./src/shared/render.js",
     "./shared/asset": "./src/shared/asset.js",
+    "./shared/preview-loading": "./src/shared/preview-loading.js",
     "./shared/date": "./src/shared/date.js",
     "./service/render": "./src/service/render.js",
     "./service/behavior": "./src/service/behavior.js"

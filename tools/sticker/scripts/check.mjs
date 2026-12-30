@@ -87,7 +87,7 @@ try {
   for (const name of Object.keys(direct.variants)) assert.equal(Buffer.compare(Buffer.from(result.variants[name].data), Buffer.from(direct.variants[name].data)), 0);
 } finally { await thread.terminate(); }
 // Every HTML resource resolves inside the standalone directory, without imports or URLs to the main site.
-for (const page of ["index.html", "notes.html", "materials.html"]) {
+for (const page of ["index.html", "notes.html", "materials.html", "interaction.html"]) {
   const html = await fs.readFile(new URL(`../${page}`, import.meta.url), "utf8");
   assert.ok(!html.includes('type="module"'));
   for (const [, url] of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
@@ -95,6 +95,9 @@ for (const page of ["index.html", "notes.html", "materials.html"]) {
     if (url.startsWith("./")) await fs.access(new URL(`../${url.split("#")[0]}`, import.meta.url));
   }
 }
+assert.deepEqual(await fs.readFile(new URL("../shantell-sans.woff2", import.meta.url)), await fs.readFile("public/files/fonts/site/shantell-sans.woff2"));
+const licenseText = async path => (await fs.readFile(path, "utf8")).replace(/[ \t]+$/gm, "");
+assert.equal(await licenseText(new URL("../shantell-sans-OFL.txt", import.meta.url)), await licenseText("public/files/fonts/site/shantell-sans-OFL.txt"));
 console.log("Serialized worker / compatibility parity and standalone resource checks passed.");
 
 // Embedded originals must remain byte-identical to the source PNGs.
@@ -108,10 +111,11 @@ for (const [id, filename] of [["otter", "vr-otter.png"], ["vr", "vr-logo-transpa
 }
 console.log("Embedded examples match original PNGs exactly.");
 
-for (const file of ["material-originals", "materials"]) {
+for (const file of ["material-originals", "materials", "samples"]) {
   vm.runInContext(await fs.readFile(new URL(`../js/${file}.js`, import.meta.url), "utf8"), examplesContext);
 }
-const { examples, createMaterials } = examplesContext.Sticker;
+const { examples, createMaterials, samples } = examplesContext.Sticker;
+assert.deepEqual(Array.from(samples, item => item.id), ["koala", "otter", "vr", "rooster", "bridge"]);
 for (const [id, filename] of Object.entries({
   koala: "assets/original-images/files/logos/ieee-vr-2027-koala.png",
   rooster: "assets/original-images/files/logos/ismar-2026-rooster.png",
@@ -135,10 +139,15 @@ assert.equal(closed.art[windowPixel * 4 + 3], 0);
 assert.equal(closed.heights[windowPixel], 0);
 for (let y = 8; y < 20; y++) ring.fill(0, (y * 80 + 26) * 4, (y * 80 + 54) * 4);
 assert.equal(prepare({ data: ring, width: 80, height: 80 }).alpha[windowPixel], 0);
-for (const id of ["koala", "otter", "vr", "rooster", "bridge"]) {
+for (const { id } of samples) {
   const bytes = examples[id];
   const { data, info } = await sharp(Buffer.from(bytes, "base64")).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   const sample = materials.prepare(id, { data, ...info }, id === "rooster" ? { data: clean.data, ...clean.info } : undefined);
+  const interactive = materials.prepare(id, id === "rooster" ? { data: clean.data, ...clean.info } : { data, ...info }, undefined, false);
+  assert.equal(interactive.original, null);
+  for (const field of ["printed", "surface", "noise", "ink", "spot"]) {
+    assert.deepEqual(interactive[field], sample[field], `${id}: ${field} differs between the studies`);
+  }
   if (id === "rooster") {
     for (let y = 131; y <= 153; y++) for (let x = 163; x <= 185; x++) {
       assert.equal(sample.printed[(y * sample.width + x) * 4 + 3], 255, "transparent hole in the rooster backing");

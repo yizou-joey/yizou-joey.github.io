@@ -2,15 +2,9 @@
   "use strict";
   const $ = id => document.getElementById(id);
   const materials = Sticker.createMaterials(Sticker.core);
-  const stickers = [
-    ["koala", "考拉", "IEEE VR 2027", "变色镜片", "蓝色镜片", "镜片模拟多层镀膜，转动光源可见蓝紫色偏移。"],
-    ["otter", "水獭", "IEEE VR 2026", "珠光浪花", "绿色浪花和镜片", "浪花和护目镜共用珠光油墨，绿色随光线泛出青蓝与珍珠白。"],
-    ["vr", "会议字标", "IEEE VR 2026", "蓝色烫箔", "中间一行 IEEE VR 字样", "整组文字用深蓝烫箔，观察反光经过小字时的可读性。"],
-    ["rooster", "公鸡", "ISMAR 2026", "陶瓷釉面", "红黄暖色块", "彩色笔画模拟圆润的上釉陶瓷，亮点随表面曲率移动。"],
-    ["bridge", "香港天际线", "MMSys 2026", "拉丝银", "中间一组高楼", "灰色天际线换成银色横向拉丝，细桥索保留原有轮廓。"]
-  ].map(([id, name, venue, special, region, note]) => ({
-    id, name, venue, note, region,
-    labels: { original: "原版浮雕", paper: "纸质压凸", gloss: "局部光油", special, web: "轻量静态版" },
+  const stickers = Sticker.samples.map(item => ({
+    ...item,
+    labels: { original: "原版浮雕", paper: "纸质压凸", gloss: "局部光油", special: item.special, web: "轻量静态版" },
     tiles: {}
   }));
   const panel = $("inspector"), pad = $("light-pad"), preview = $("preview");
@@ -281,65 +275,17 @@
     light(settings.x + step[0], settings.y + step[1]);
   });
 
-  // Generate one row at a time. Don't require a server, OffscreenCanvas or a GPU.
-  function workerMain(createCore, createMaterials) {
-    const engine = createMaterials(createCore());
-    self.onmessage = ({ data }) => {
-      const sample = engine.prepare(data.id, data.source, data.cleanSource);
-      const buffers = Object.values(sample).filter(ArrayBuffer.isView).map(array => array.buffer);
-      self.postMessage(sample, buffers);
-    };
-  }
-  async function decode(id) {
-    const image = new Image();
-    image.src = `data:image/png;base64,${Sticker.examples[id]}`;
-    await image.decode();
-    const canvas = element("canvas");
-    canvas.width = image.naturalWidth;
-    canvas.height = image.naturalHeight;
-    const context = canvas.getContext("2d");
-    context.drawImage(image, 0, 0);
-    const { data, width, height } = context.getImageData(0, 0, canvas.width, canvas.height);
-    return { data, width, height };
-  }
   async function load() {
-    let worker, url;
-    try {
-      const code = `(${workerMain})(${Sticker.createCore}, ${Sticker.createMaterials});`;
-      url = URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
-      worker = new Worker(url);
-    } catch { /* Restricted offline viewers can prepare locally. */ }
     let done = 0;
-    for (const sticker of stickers) {
-      try {
-        const source = await decode(sticker.id);
-        const cleanSource = sticker.id === "rooster" ? await decode("roosterPrint") : undefined;
-        let sample;
-        if (worker) {
-          try {
-            sample = await new Promise((resolve, reject) => {
-              worker.onmessage = event => resolve(event.data);
-              worker.onerror = worker.onmessageerror = reject;
-              worker.postMessage({ id: sticker.id, source, cleanSource });
-            });
-          } catch {
-            worker.terminate();
-            worker = null;
-          }
-        }
-        sample ??= materials.prepare(sticker.id, source, cleanSource);
-        sample.web = await bake(sample);
-        sticker.sample = sample;
-        sticker.tiles.web.button.querySelector(".caption").textContent = `${sample.web.format} · ${kib(sample.web.blob.size)}`;
-        updateSheet();
-        done++;
-      } catch (error) {
-        console.error(sticker.id, error);
-        for (const { button } of Object.values(sticker.tiles)) button.textContent = "试样生成失败";
-      }
-    }
-    worker?.terminate();
-    if (url) URL.revokeObjectURL(url);
+    await Sticker.loadSamples(stickers, materials, async (sticker, sample) => {
+      sample.web = await bake(sample);
+      sticker.sample = sample;
+      sticker.tiles.web.button.querySelector(".caption").textContent = `${sample.web.format} · ${kib(sample.web.blob.size)}`;
+      updateSheet();
+      done++;
+    }, sticker => {
+      for (const { button } of Object.values(sticker.tiles)) button.textContent = "试样生成失败";
+    });
     if (done < stickers.length) $("progress").textContent = "部分试样未能生成，请检查离线文件或刷新重试。";
     else {
       if (!$("progress").textContent.startsWith("已选用")) {

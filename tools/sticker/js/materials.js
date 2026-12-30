@@ -51,9 +51,9 @@ Sticker.createMaterials = function createMaterials(core) {
     return { data, width, height };
   }
 
-  function prepare(id, source, cleanSource) {
+  function prepare(id, source, cleanSource, includeOriginal = true) {
     const options = core.recipe({ recolor: id === "bridge" ? 90 : null });
-    const original = core.finish(core.prepare(source, options), options).data;
+    const original = includeOriginal ? core.finish(core.prepare(source, options), options).data : null;
     const base = core.prepare(reduce(cleanSource || source), options);
     const { width, height, art, printed, heights } = base;
     const size = width * height;

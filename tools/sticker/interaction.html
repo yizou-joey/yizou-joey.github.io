@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>双面贴纸 · Sticker workshop</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./interaction.css" />
+  <script defer src="./js/core.js"></script>
+  <script defer src="./js/examples.js"></script>
+  <script defer src="./js/material-originals.js"></script>
+  <script defer src="./js/materials.js"></script>
+  <script defer src="./js/samples.js"></script>
+  <script defer src="./js/sticker-renderer.js"></script>
+  <script defer src="./js/interaction.js"></script>
+</head>
+<body class="sticker-study flip-study" data-theme="dark">
+  <main class="study-shell">
+    <header class="study-header workshop-links">
+      <a href="./index.html">← 贴纸制作台</a>
+      <a href="./materials.html">材质对照 ↗</a>
+      <button id="theme" type="button" aria-label="切换浅色和深色背景">浅色背景</button>
+    </header>
+    <section class="flip-intro">
+      <p class="study-kicker">STICKER WORKSHOP &nbsp;/&nbsp; 03</p>
+      <h1>双面贴纸</h1>
+      <p>选一枚贴纸放大，移动光标或拖动观察光影。点按翻面，再点一次回到纸面。</p>
+    </section>
+    <div id="collection" role="group" aria-label="选择贴纸"></div>
+    <p id="load-status" role="status">正在制作纸质正面…</p>
+    <noscript>请启用 JavaScript 以查看交互试样。</noscript>
+    <section id="bench" aria-label="交互参数">
+      <form id="tuning" autocomplete="off">
+        <header>
+          <h2>交互设置</h2>
+          <button type="reset">恢复默认</button>
+        </header>
+        <fieldset>
+          <legend>跟随方式</legend>
+          <label><input type="radio" name="mode" value="both" checked />角度与光照</label>
+          <label><input type="radio" name="mode" value="tilt" />仅角度</label>
+          <label><input type="radio" name="mode" value="light" />仅光照</label>
+        </fieldset>
+        <div class="tuning-ranges">
+          <label>倾斜幅度<input id="angle" type="range" min="2" max="20" value="10" /><output for="angle"></output></label>
+          <label>跟随平滑度<input id="damping" type="range" min="0" max="100" value="40" /><output for="damping"></output></label>
+          <label>光照变化<input id="intensity" type="range" min="0" max="200" value="100" step="5" /><output for="intensity"></output></label>
+          <label>翻面时长<input id="duration" type="range" min="160" max="600" value="280" step="20" /><output for="duration"></output></label>
+        </div>
+        <div class="renderer-line">
+          <label>渲染方式 <select id="engine"><option value="auto">优先 WebGL 2</option><option value="cpu">Canvas 2D</option><option value="static">静态双面</option></select></label>
+          <span id="metrics">打开大图后测量</span>
+        </div>
+        <p id="reduced" hidden>已启用减少动态效果，贴纸保持正视，点按直接切换材质。</p>
+      </form>
+    </section>
+    <footer class="study-footer">
+      <span>正面 · 纸质压凸 &nbsp; / &nbsp; 背面 · 专属材质</span>
+      <span>← → 换图 &nbsp; · &nbsp; Shift + 方向键调光 &nbsp; · &nbsp; Enter 翻面 &nbsp; · &nbsp; Esc 关闭</span>
+    </footer>
+  </main>
+
+  <dialog id="viewer" aria-labelledby="caption" aria-describedby="instructions">
+    <details id="adjust">
+      <summary>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>
+        调节
+      </summary>
+    </details>
+    <figure class="entry-focus">
+      <button type="button" id="sticker" autofocus aria-describedby="instructions" aria-pressed="false">
+        <span id="flight"><span id="surface"></span></span>
+      </button>
+      <figcaption>
+        <span id="caption"></span>
+        <span class="news-note" id="note"></span>
+      </figcaption>
+    </figure>
+    <p id="instructions" class="visually-hidden">点按、回车或空格翻面，拖动或按 Shift 加方向键观察光影，Home 归位，左右键切换贴纸。</p>
+    <span class="visually-hidden" id="announcement" aria-live="polite"></span>
+    <button class="adjacent previous" id="previous" aria-label="上一枚贴纸" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button class="adjacent next" id="next" aria-label="下一枚贴纸" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+    <button class="memory-close" id="dismiss" aria-label="关闭大图" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 4.5L15.5 15.5M15.5 4.5L4.5 15.5"/></svg></button>
+  </dialog>
+</body>
+</html>

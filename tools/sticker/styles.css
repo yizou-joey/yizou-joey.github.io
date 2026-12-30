@@ -6,6 +6,8 @@ a { color: inherit; }
 .study-shell { width: min(1120px, calc(100% - 48px)); margin: auto; }
 .study-header, .study-footer, .study-section-title { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
 .study-header { padding: 28px 0; border-bottom: 1px solid var(--color-border-warm); }
+.workshop-links { flex-wrap: wrap; gap: 12px 18px; }
+.workshop-links a:first-child { margin-right: auto; }
 .study-header a, .study-footer a { color: inherit; text-decoration: none; }
 .study-kicker, .study-footer { font-size: 11px; letter-spacing: 0.12em; color: var(--color-muted); }
 .study-section-title { margin-bottom: 20px; }

@@ -11,6 +11,7 @@
     precision highp float;
     uniform highp sampler2D art, field;
     uniform vec2 light;
+    uniform float grazing;
     uniform int finish;
     out vec4 color;
 
@@ -61,7 +62,8 @@
           rgb = mix(rgb, vec3(255.), clamp(spec * shine * mask * (ceramic ? 1.2 : .85), 0., 1.));
         }
       }
-      color = vec4(clamp(rgb/255., 0., 1.) * pixel.a, pixel.a);
+      float sheen = grazing * (.08 + .14 * mask + .2 * (1. - n.z));
+      color = vec4(clamp(mix(rgb/255., vec3(1.), sheen), 0., 1.) * pixel.a, pixel.a);
     }`;
 
   function createGL(canvas) {
@@ -82,9 +84,10 @@
       throw new Error(message);
     }
     gl.useProgram(program);
-    gl.uniform1i(gl.getUniformLocation(program, "art"), 0);
-    gl.uniform1i(gl.getUniformLocation(program, "field"), 1);
+    const art = gl.getUniformLocation(program, "art");
+    const field = gl.getUniformLocation(program, "field");
     const light = gl.getUniformLocation(program, "light");
+    const grazing = gl.getUniformLocation(program, "grazing");
     const finish = gl.getUniformLocation(program, "finish");
     const types = { koala: 1, otter: 2, rooster: 3, vr: 4, bridge: 5 };
     const textures = [];
@@ -101,24 +104,32 @@
       for (const texture of textures) gl.deleteTexture(texture);
       textures.length = 0;
     }
+    function uploadPrint(sample, unit) {
+      upload(unit, gl.RGBA8, gl.UNSIGNED_BYTE, sample.printed);
+      const data = new Float32Array(sample.printed.length);
+      for (let i = 0; i < sample.surface.length; i++) {
+        data[4 * i] = sample.surface[i];
+        data[4 * i + 1] = sample.noise[i];
+        data[4 * i + 2] = sample.ink[i];
+        data[4 * i + 3] = sample.spot[i];
+      }
+      upload(unit + 1, gl.RGBA16F, gl.FLOAT, data);
+    }
     return {
       clear,
       bind(sample) {
         clear();
         gl.viewport(0, 0, canvas.width, canvas.height);
-        upload(0, gl.RGBA8, gl.UNSIGNED_BYTE, sample.printed);
-        const field = new Float32Array(sample.printed.length);
-        for (let i = 0; i < sample.surface.length; i++) {
-          field[4 * i] = sample.surface[i];
-          field[4 * i + 1] = sample.noise[i];
-          field[4 * i + 2] = sample.ink[i];
-          field[4 * i + 3] = sample.spot[i];
-        }
-        upload(1, gl.RGBA16F, gl.FLOAT, field);
+        uploadPrint(sample, 0);
+        if (sample.backPrint) uploadPrint(sample.backPrint, 2);
         if (gl.getError() !== gl.NO_ERROR) throw new Error("材质上传失败");
       },
-      draw(sample, back, x, y) {
+      draw(sample, back, x, y, sheen) {
+        const unit = back && sample.backPrint ? 2 : 0;
+        gl.uniform1i(art, unit);
+        gl.uniform1i(field, unit + 1);
         gl.uniform2f(light, x, y);
+        gl.uniform1f(grazing, sheen);
         gl.uniform1i(finish, back ? types[sample.id] : 0);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       }
@@ -166,14 +177,15 @@
       host.append(current);
       return mode === "static" ? "静态双面" : current === gpu ? "WebGL 2" : "Canvas 2D";
     }
-    function draw(back, x, y) {
-      if (last && last.back === back && last.x === x && last.y === y) return;
-      last = { back, x, y };
+    function draw(back, x, y, grazing = 0) {
+      if (last && last.back === back && last.x === x && last.y === y && last.grazing === grazing) return;
+      last = { back, x, y, grazing };
       const start = performance.now();
-      if (current === gpu) gl.draw(scene, back, x, y);
+      if (current === gpu) gl.draw(scene, back, x, y, grazing);
       else {
-        const settings = { ...materials.defaults, x: x * 100, y: y * 100 };
-        const data = materials.render(scene, back ? "special" : "paper", settings);
+        const settings = { ...materials.defaults, x: x * 100, y: y * 100, grazing };
+        const print = back && scene.backPrint ? scene.backPrint : scene;
+        const data = materials.render(print, back ? "special" : "paper", settings);
         cpu.getContext("2d").putImageData(new ImageData(data, scene.width, scene.height), 0, 0);
       }
       return performance.now() - start;

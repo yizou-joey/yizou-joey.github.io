@@ -111,10 +111,10 @@ for (const [id, filename] of [["otter", "vr-otter.png"], ["vr", "vr-logo-transpa
 }
 console.log("Embedded examples match original PNGs exactly.");
 
-for (const file of ["material-originals", "materials", "samples"]) {
+for (const file of ["material-originals", "materials", "samples", "flip"]) {
   vm.runInContext(await fs.readFile(new URL(`../js/${file}.js`, import.meta.url), "utf8"), examplesContext);
 }
-const { examples, createMaterials, samples } = examplesContext.Sticker;
+const { examples, createMaterials, samples, createTurn, sheetLight, vrBackPrint } = examplesContext.Sticker;
 assert.deepEqual(Array.from(samples, item => item.id), ["koala", "otter", "vr", "rooster", "bridge"]);
 for (const [id, filename] of Object.entries({
   koala: "assets/original-images/files/logos/ieee-vr-2027-koala.png",
@@ -148,6 +148,21 @@ for (const { id } of samples) {
   for (const field of ["printed", "surface", "noise", "ink", "spot"]) {
     assert.deepEqual(interactive[field], sample[field], `${id}: ${field} differs between the studies`);
   }
+  if (id === "vr") {
+    const back = vrBackPrint(interactive);
+    const { width, printed, ink } = sample;
+    assert.notDeepEqual(back.ink, ink);
+    for (let i = 0; i < ink.length; i++) {
+      const x = i % width, y = Math.floor(i / width);
+      assert.equal(back.printed[4 * i + 3], printed[4 * i + 3], "VR backing changed");
+      if (back.ink[i]) assert.equal(printed[4 * i + 3], 255, "back lettering crossed the paper edge");
+      if (!ink[i]) continue;
+      // On screen, the year moves from the left tab to the right. Both
+      // full-width lines keep their original reading order and position.
+      const screenX = y < 68 ? x + 221 : x;
+      assert.equal(back.ink[y * width + width - 1 - screenX], ink[i]);
+    }
+  }
   if (id === "rooster") {
     for (let y = 131; y <= 153; y++) for (let x = 163; x <= 185; x++) {
       assert.equal(sample.printed[(y * sample.width + x) * 4 + 3], 255, "transparent hole in the rooster backing");
@@ -169,3 +184,47 @@ for (const { id } of samples) {
   }
 }
 console.log("All material finishes respond to light and preserve sticker alpha.");
+
+// Track the same turn at high refresh rates and in coarse frames. Changing
+// duration stretches the motion without altering its overshoot.
+for (const duration of [160, 260, 600]) {
+  for (const frame of [1000 / 120, 1000 / 60, 50]) {
+    const turn = createTurn();
+    turn.reverse();
+    let elapsed = 0;
+    for (const [time, low, high] of [[100, 85, 87], [108, 93, 95], [220, 180.8, 181.2], [262, 180, 180]]) {
+      const end = time * duration / 260;
+      while (elapsed < end) {
+        const next = Math.min(end, elapsed + frame);
+        turn.advance(next - elapsed, duration);
+        elapsed = next;
+      }
+      assert.ok(turn.angle >= low && turn.angle <= high, `${duration}ms turn, ${frame}ms frame at ${end}ms: ${turn.angle}°`);
+    }
+    assert.equal(turn.moving, false);
+    turn.reverse();
+    turn.advance(80, duration);
+    const angle = turn.angle;
+    turn.reverse();
+    assert.equal(turn.angle, angle);
+    turn.advance(4, duration);
+    assert.ok(turn.angle < angle, "reversing lost incoming velocity");
+    turn.advance(duration * 0.3, duration);
+    assert.ok(turn.angle > angle, "reversal did not brake and turn back");
+    turn.settle();
+    assert.equal(turn.angle, 180);
+    turn.reverse(true);
+    assert.equal(turn.angle, 0);
+    assert.equal(turn.moving, false);
+  }
+}
+for (const yaw of [-12, 0, 12]) {
+  const light = spin => sheetLight(spin, yaw, 6, 1, -0.45, -0.55);
+  const before = light(90 - yaw - 0.01), after = light(90 - yaw + 0.01);
+  for (const key of ["x", "y", "shadowX", "shadowY", "grazing"]) {
+    assert.ok(Math.abs(after[key] - before[key]) < 0.001, `${key} jumped at the edge`);
+  }
+  assert.ok(before.grazing > 0.99);
+  assert.ok(Math.abs(light(0).shadowX - light(180).shadowX) < 1e-6);
+}
+console.log("Damped turn, retargeting, two-sided lettering and continuous lighting passed.");

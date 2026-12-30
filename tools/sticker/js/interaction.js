@@ -2,19 +2,23 @@
   "use strict";
   const $ = id => document.getElementById(id);
   const viewer = $("viewer"), sticker = $("sticker"), surface = $("surface"), flight = $("flight");
+  const edge = $("paper-edge"), turn = Sticker.createTurn();
   const tuning = $("tuning"), adjust = $("adjust");
   const materials = Sticker.createMaterials(Sticker.core);
   const lightX = materials.defaults.x / 100, lightY = materials.defaults.y / 100;
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
   const items = Sticker.samples;
   const renderer = Sticker.createRenderer(surface, materials, () => {
-    if (active && !closing) bind();
+    if (!active) return;
+    bind();
+    // A context can also be lost during the flight back to the thumbnail.
+    if (closing) pose(0);
   });
   const flightOptions = { duration: 340, easing: "cubic-bezier(0.22, 1, 0.36, 1)" };
   const clamp = v => Math.max(-1, Math.min(1, v));
   const neutral = () => ({ x: 0, y: 0 });
   let active, bounds, drag, suppressClick, opening, closing, landing, frame = 0, lastTime = 0;
-  let position = neutral(), target = neutral(), back = false, intendedBack = false, turn = 0;
+  let position = neutral(), target = neutral(), back = false;
   let backend, mode, angle, gain, smoothing, duration, follow;
   let drawMs = 0, drawCount = 0;
 
@@ -36,44 +40,43 @@
     }
   }
   function schedule() {
-    if (!frame && active && !closing && !document.hidden) frame = requestAnimationFrame(tick);
+    if (frame || !active || closing || document.hidden) return;
+    if (!lastTime) {
+      lastTime = performance.now();
+      $("metrics").textContent = `${backend} · 更新中`;
+    }
+    frame = requestAnimationFrame(tick);
   }
   function face(value) {
     back = value;
-    const name = back ? active.special : "纸质压凸";
     sticker.dataset.side = back ? "special" : "paper";
     sticker.setAttribute("aria-pressed", String(back));
-    $("announcement").textContent = `${active.name} · ${name}`;
+    if (!closing) $("announcement").textContent = `${active.name} · ${back ? active.special : "纸质压凸"}`;
   }
   function flip(instant) {
     if (!active || closing) return;
-    intendedBack = !intendedBack;
-    if (instant || reduce.matches) turn = +intendedBack;
+    turn.reverse(instant || reduce.matches);
     schedule();
   }
-  // Drive rotation, visible side and shading from the same frame. A second tap
-  // reverses from the current angle, including when the tilt shifts the edge.
-  function pose(dt) {
-    turn = intendedBack ? Math.min(1, turn + dt / duration) : Math.max(0, turn - dt / duration);
-    const spin = 180 * turn * turn * (3 - 2 * turn);
+  // The canvas stays on the same plane throughout the turn. Only its ink and
+  // finish change at the edge, so the silhouette naturally mirrors on the back.
+  function pose(dt, period = duration) {
+    turn.advance(dt, period);
     const yaw = position.x * angle, pitch = -position.y * angle * 0.8;
-    const visualYaw = spin + (mode === "light" ? 0 : yaw);
+    const visualYaw = turn.angle + (mode === "light" ? 0 : yaw);
     const visualPitch = mode === "light" ? 0 : pitch;
-    if (back !== (visualYaw >= 90)) face(visualYaw >= 90);
-    const visibleYaw = visualYaw - 180 * Number(back);
-    surface.style.transform = visibleYaw || visualPitch
-      ? `perspective(1000px) rotateX(${visualPitch}deg) rotateY(${visibleYaw}deg)` : "";
+    const facing = Math.cos(visualYaw * Math.PI / 180);
+    if (back !== (facing < 0)) face(facing < 0);
+    surface.style.transform = visualYaw || visualPitch
+      ? `perspective(1000px) rotateX(${visualPitch}deg) rotateY(${visualYaw}deg)` : "";
+    edge.style.opacity = Math.max(0, 1 - 14 * Math.abs(facing));
 
-    // A fixed upper-left light in the moving paper's local axes. The light-only
-    // study uses the same virtual pose without tilting the image.
-    const response = follow && mode !== "tilt" ? gain : 0;
-    const ax = pitch * Math.PI / 180, ay = (yaw + spin - 180 * Number(back)) * Math.PI / 180;
-    const z = Math.cos(ax) - lightY * Math.sin(ax);
-    const dx = (lightX * Math.cos(ay) - z * Math.sin(ay) - lightX) * response * 2;
-    const dy = (lightY * Math.cos(ax) + Math.sin(ax) - lightY) * response * 2;
-    flight.style.setProperty("--shadow-x", `${1 - 3 * clamp(dx)}px`);
-    flight.style.setProperty("--shadow-y", `${2 - 3 * clamp(dy)}px`);
-    const cost = renderer.draw(back, lightX + dx, lightY + dy);
+    const light = follow && mode !== "tilt" && gain
+      ? Sticker.sheetLight(turn.angle, yaw, pitch, gain, lightX, lightY)
+      : { x: back ? -lightX : lightX, y: lightY, shadowX: 0, shadowY: 0, grazing: 0 };
+    flight.style.setProperty("--shadow-x", `${1 - 3 * clamp(light.shadowX)}px`);
+    flight.style.setProperty("--shadow-y", `${2 - 3 * clamp(light.shadowY)}px`);
+    const cost = renderer.draw(back, light.x, light.y, light.grazing);
     if (cost !== undefined) {
       drawMs += cost;
       drawCount++;
@@ -90,9 +93,8 @@
   function tick(now) {
     frame = 0;
     if (!active || closing) return;
-    if (!lastTime) $("metrics").textContent = `${backend} · 更新中`;
-    const dt = lastTime ? Math.min(50, now - lastTime) : 16;
-    lastTime = now;
+    const dt = Math.max(0, Math.min(50, now - lastTime));
+    lastTime = Math.max(lastTime, now);
     const fraction = smoothing ? 1 - Math.exp(-dt / (smoothing * 1.5)) : 1;
     for (const key of ["x", "y"]) {
       if (!follow) position[key] = target[key] = 0;
@@ -100,12 +102,11 @@
       position[key] = Math.abs(delta) < 0.0015 ? target[key] : position[key] + delta * fraction;
     }
     pose(dt);
-    if (turn !== +intendedBack || position.x !== target.x || position.y !== target.y) schedule();
+    if (turn.moving || position.x !== target.x || position.y !== target.y) schedule();
     else stopped();
   }
   function bind() {
-    turn = +intendedBack;
-    face(intendedBack);
+    if (reduce.matches) turn.settle();
     drawMs = drawCount = 0;
     backend = renderer.bind(active.sample, follow ? $("engine").value : "static");
     schedule();
@@ -151,13 +152,15 @@
     item.button.setAttribute("aria-expanded", "true");
     drag = null;
     suppressClick = false;
-    intendedBack = false;
+    turn.settle(false);
+    face(false);
     position = neutral();
     target = neutral();
     $("caption").textContent = item.caption;
     $("note").textContent = item.message || "";
     sticker.setAttribute("aria-label", `${item.name} · 翻面，正面纸质压凸，背面${item.special}`);
     sticker.style.aspectRatio = `${item.sample.width} / ${item.sample.height}`;
+    edge.style.insetBlock = item.edgeInsets;
     const entering = !viewer.open;
     if (entering) {
       viewer.classList.toggle("from-pointer", fromPointer);
@@ -183,12 +186,29 @@
     const index = (available.indexOf(active) + step + available.length) % available.length;
     show(available[index], false);
   }
+  function returnToThumbnail() {
+    // A crossfade between mirrored silhouettes would show two drawings.
+    // Let a resting back shrink first; brake an ongoing turn immediately.
+    const start = position, period = Math.min(duration, turn.referenceDuration);
+    const delay = turn.moving ? 0 : flightOptions.duration - period;
+    turn.returnToFront();
+    let elapsed = 0;
+    function land() {
+      const time = landing.currentTime ?? 0;
+      const tilt = Math.max(0, 1 - time / 160) ** 3;
+      position = { x: start.x * tilt, y: start.y * tilt };
+      const nextTime = Math.max(0, time - delay);
+      pose(nextTime - elapsed, period);
+      elapsed = nextTime;
+      if (turn.moving || position.x || position.y) frame = requestAnimationFrame(land);
+    }
+    frame = requestAnimationFrame(land);
+  }
   async function close(animate) {
     if (!active || closing) return;
     closing = true;
     cancelAnimationFrame(frame);
     frame = 0;
-    stopped();
     const startPose = getComputedStyle(flight).transform;
     opening?.cancel();
     opening = drag = null;
@@ -197,26 +217,23 @@
       measure();
       const destination = active.thumb.getBoundingClientRect();
       const visible = destination.bottom > 0 && destination.top < innerHeight;
-      // Fade the current side into the same paper pixels as the landing thumbnail.
-      const paper = active.thumb.cloneNode(false);
-      paper.getContext("2d").drawImage(active.thumb, 0, 0);
-      surface.append(paper);
-      paper.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, fill: "both" });
-      const settle = surface.animate([{ transform: surface.style.transform || "none" }, { transform: "none" }],
-        { duration: 160, easing: "ease-out", fill: "both" });
-      flight.style.removeProperty("--shadow-x");
-      flight.style.removeProperty("--shadow-y");
       landing = flight.animate([{ transform: startPose }, visible ? { transform: originPose() } : { opacity: 0 }], flightOptions);
+      if (visible) returnToThumbnail();
       await landing.finished.catch(() => {});
+      cancelAnimationFrame(frame);
+      frame = 0;
       landing = null;
-      settle.cancel();
     }
+    stopped();
     active.button.removeAttribute("aria-expanded");
     viewer.close();
     adjust.open = false;
     viewer.classList.remove("is-closing");
     renderer.clear();
     surface.style.transform = "";
+    edge.style.opacity = 0;
+    flight.style.removeProperty("--shadow-x");
+    flight.style.removeProperty("--shadow-y");
     $("bench").append(tuning);
     $("bench").style.minHeight = "";
     active = null;
@@ -309,6 +326,8 @@
   });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
+      // Stop the flight together with its frame-driven turn.
+      landing?.cancel();
       cancelAnimationFrame(frame);
       frame = lastTime = 0;
     } else center();
@@ -331,7 +350,13 @@
   }
   Sticker.loadSamples(items, materials, (item, sample) => {
     item.sample = sample;
-    const { width, height } = sample;
+    if (item.id === "vr") sample.backPrint = Sticker.vrBackPrint(sample);
+    const { width, height, printed } = sample;
+    // Measure the paper, excluding the transparent padding around each design.
+    const opaque = (value, i) => i % 4 === 3 && value >= 128;
+    const top = Math.floor(printed.findIndex(opaque) / (4 * width));
+    const bottom = Math.floor(printed.findLastIndex(opaque) / (4 * width)) + 1;
+    item.edgeInsets = `${100 * top / height}% ${100 * (height - bottom) / height}%`;
     item.thumb.width = width;
     item.thumb.height = height;
     item.thumb.getContext("2d").putImageData(new ImageData(materials.render(sample, "paper"), width, height), 0, 0);

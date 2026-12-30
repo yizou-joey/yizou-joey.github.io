@@ -103,6 +103,7 @@ Sticker.createMaterials = function createMaterials(core) {
     const rough = settings.roughness / 100, strength = settings.shine / 100;
     const slope = settings.depth / 100 * (ceramic ? 6.5 : 3.8);
     const lx = settings.x / 100, ly = settings.y / 100;
+    const grazing = settings.grazing || 0;
     const light = 1 / Math.sqrt(1 + lx * lx + ly * ly);
     const band = 0.67 + lx * 0.42 + ly * 0.12;
     for (let y = 0; y < height; y++) {
@@ -164,6 +165,12 @@ Sticker.createMaterials = function createMaterials(core) {
             green += (255 - green) * shineMix;
             blue += (255 - blue) * shineMix;
           }
+        }
+        if (grazing) {
+          const sheen = grazing * (0.08 + 0.14 * mask + 0.2 * (1 - nz));
+          red += (255 - red) * sheen;
+          green += (255 - green) * sheen;
+          blue += (255 - blue) * sheen;
         }
         result[p] = red;
         result[p + 1] = green;

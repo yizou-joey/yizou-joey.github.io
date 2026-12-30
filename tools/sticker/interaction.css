@@ -138,8 +138,16 @@ html:has(#viewer.preserve-gutter[open]) { scrollbar-gutter: stable; }
   -webkit-tap-highlight-color: transparent;
 }
 #flight, #surface, #surface canvas { display: block; width: 100%; height: 100%; pointer-events: none; }
-#surface { position: relative; }
-#surface canvas + canvas { position: absolute; inset: 0; }
+#flight, #surface { position: relative; }
+#surface { backface-visibility: visible; }
+#paper-edge {
+  position: absolute;
+  left: calc(50% - 0.5px);
+  width: 1px;
+  background: #fff7e9;
+  border-radius: 1px;
+  opacity: 0;
+}
 #viewer figcaption { display: grid; justify-items: center; gap: 12px; text-align: center; max-width: 52ch; max-height: 32dvh; overflow-y: auto; flex: none; }
 #caption { font-size: .875rem; line-height: 1.45; color: var(--color-muted); }
 .news-note { max-width: 42ch; font: .84375rem/1.35 "Local Shantell Sans", cursive; }

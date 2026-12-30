@@ -14,7 +14,17 @@ try {
   await page.waitForFunction(() => document.querySelectorAll("#collection button:enabled").length === 5);
   const side = () => page.locator("#sticker").getAttribute("data-side");
   const tilt = () => page.locator("#surface").evaluate(el => el.style.transform);
+  const facing = () => page.locator("#surface").evaluate(el => {
+    const transform = getComputedStyle(el).transform;
+    return transform === "none" ? 1 : new DOMMatrixReadOnly(transform).m11;
+  });
   const pixels = () => page.locator("#surface canvas").evaluate(el => el.toDataURL());
+  const defaults = async () => {
+    assert.equal(await page.locator("#engine").inputValue(), "auto");
+    assert.equal(await page.locator("input[name=mode]:checked").inputValue(), "both");
+    assert.deepEqual(await page.locator("#tuning output").allTextContents(), ["12°", "50%", "100%", "260 ms"]);
+  };
+  await defaults();
   const settle = async () => {
     await page.evaluate(async () => {
       await Promise.all(document.getAnimations().map(animation => animation.finished.catch(() => {})));
@@ -34,10 +44,11 @@ try {
       if (renderer.bind(sample, "auto") !== "WebGL 2") return null;
       const gl = host.firstChild.getContext("webgl2");
       const pixels = new Uint8Array(width * height * 4);
-      for (const back of [false, true]) {
-        renderer.draw(back, -0.29, -0.44);
+      for (const [back, grazing] of [[false, 0], [false, 0.95], [true, 0.95], [true, 0]]) {
+        renderer.draw(back, -0.29, -0.44, grazing);
         gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
-        const cpu = materials.render(sample, back ? "special" : "paper", { ...materials.defaults, x: -29, y: -44 });
+        const print = back && sample.backPrint ? sample.backPrint : sample;
+        const cpu = materials.render(print, back ? "special" : "paper", { ...materials.defaults, x: -29, y: -44, grazing });
         let total = 0, channels = 0;
         for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
           const i = (y * width + x) * 4, j = ((height - y - 1) * width + x) * 4;
@@ -63,10 +74,23 @@ try {
   for (const id of ["koala", "otter", "vr", "rooster", "bridge"]) {
     assert.equal(await page.locator("#collection [aria-expanded=true]").getAttribute("data-id"), id);
     assert.equal(await side(), "paper");
+    assert.equal(await facing(), 1);
     assert.equal(await page.locator("#surface canvas").count(), 1);
     await page.click("#sticker");
     await settle();
     assert.equal(await side(), "special");
+    assert.ok(await facing() < -0.95, `${id}: back lost its mirror orientation`);
+    if (id === "otter") {
+      for (const x of [400, 960, 680]) {
+        await page.mouse.move(x, 400);
+        await settle();
+        assert.ok(await facing() < -0.95, "moving across the centre flipped the drawing back");
+        assert.equal(await side(), "special");
+      }
+      await page.keyboard.press("Home");
+      await settle();
+      assert.equal(await facing(), -1);
+    }
     await page.keyboard.press("ArrowRight");
     await settle();
   }
@@ -95,6 +119,9 @@ try {
   // Isolate geometry and pixel changes, with no interpolation obscuring the comparison.
   await page.selectOption("#engine", "cpu");
   await page.fill("#damping", "0");
+  await page.fill("#angle", "18");
+  await page.fill("#intensity", "150");
+  await page.fill("#duration", "600");
   for (const mode of ["tilt", "light", "both"]) {
     await page.check(`input[value=${mode}]`);
     await page.locator("[data-id=vr]").press("Enter");
@@ -109,9 +136,50 @@ try {
     await page.keyboard.press("Escape");
     assert.equal(await page.evaluate(() => document.activeElement.dataset.id), "vr");
   }
+  // Inspect the actual slow turn, including the edge and the settling frames.
+  await page.locator("[data-id=otter]").press("Enter");
+  await settle();
+  const frames = await page.evaluate(async () => {
+    const sticker = document.getElementById("sticker"), surface = document.getElementById("surface");
+    const frames = [];
+    sticker.dispatchEvent(new MouseEvent("click", { detail: 1 }));
+    do {
+      await new Promise(requestAnimationFrame);
+      const angle = Number(surface.style.transform.match(/rotateY\(([^d]+)deg\)/)?.[1] || 0);
+      frames.push({ angle, side: sticker.dataset.side });
+    } while (frames.length < 300 && !document.getElementById("metrics").textContent.endsWith("已停帧"));
+    return frames;
+  });
+  let lastAngle = 0;
+  for (const { angle, side } of frames) {
+    assert.ok(Math.abs(angle - lastAngle) < 24, `unexpected angle jump: ${lastAngle}° to ${angle}°`);
+    if (Math.abs(angle - 90) > 0.01) assert.equal(side, angle > 90 ? "special" : "paper");
+    lastAngle = angle;
+  }
+  assert.equal(lastAngle, 180);
+  assert.ok(frames.some(frame => frame.angle > 180.5), "missing damped overshoot");
+  const landing = await page.evaluate(async () => {
+    document.getElementById("dismiss").dispatchEvent(new MouseEvent("click", { detail: 1 }));
+    const flight = document.getElementById("flight");
+    const [animation] = flight.getAnimations();
+    animation.pause();
+    const samples = [];
+    for (const time of [60, 160, 280]) {
+      animation.currentTime = time;
+      await new Promise(requestAnimationFrame);
+      samples.push([flight.querySelectorAll("canvas").length, document.getElementById("sticker").dataset.side]);
+    }
+    animation.finish();
+    return samples;
+  });
+  assert.deepEqual(landing, [[1, "special"], [1, "special"], [1, "paper"]], "closing must use the same sheet");
+  await page.locator("#viewer").waitFor({ state: "hidden" });
+  assert.equal(await page.locator("#flight canvas").count(), 0);
+  await page.check("input[value=tilt]");
   await page.selectOption("#engine", "static");
   await page.click("#tuning button[type=reset]");
-  await page.waitForFunction(() => document.querySelector("output[for=damping]").value === "40%");
+  await page.waitForFunction(() => document.querySelector("output[for=damping]").value === "50%");
+  await defaults();
   assert.equal(await page.locator("#angle").isEnabled(), true);
   await page.click("#theme");
   await page.setViewportSize({ width: 390, height: 844 });
@@ -120,6 +188,7 @@ try {
   await page.tap("#sticker");
   await settle();
   assert.equal(await side(), "special");
+  assert.ok(await facing() < -0.95);
   await page.tap("#adjust summary");
   for (const [width, height] of [[390, 844], [320, 568], [844, 390]]) {
     await page.setViewportSize({ width, height });
@@ -133,6 +202,8 @@ try {
   await page.keyboard.press("Escape");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await settle();
+  assert.equal(await facing(), -1);
+  assert.equal(await page.locator("#duration").isDisabled(), true);
   await page.tap("#sticker");
   await settle();
   assert.equal(await side(), "paper");
@@ -149,7 +220,7 @@ try {
   await page.locator("#viewer").waitFor({ state: "hidden" });
   assert.match(await page.locator("#metrics").textContent(), /已停帧/);
   assert.deepEqual(errors, []);
-  console.log(`${engine}: five pairs, isolated tilt/light, keyboard, settings, touch and reduced motion passed.`);
+  console.log(`${engine}: five mirrored pairs, spring, retargeting, tilt/light, keyboard, settings, touch and reduced motion passed.`);
 } finally {
   await browser.close();
 }

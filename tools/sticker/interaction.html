@@ -11,6 +11,7 @@
   <script defer src="./js/material-originals.js"></script>
   <script defer src="./js/materials.js"></script>
   <script defer src="./js/samples.js"></script>
+  <script defer src="./js/flip.js"></script>
   <script defer src="./js/sticker-renderer.js"></script>
   <script defer src="./js/interaction.js"></script>
 </head>
@@ -42,10 +43,10 @@
           <label><input type="radio" name="mode" value="light" />仅光照</label>
         </fieldset>
         <div class="tuning-ranges">
-          <label>倾斜幅度<input id="angle" type="range" min="2" max="20" value="10" /><output for="angle"></output></label>
-          <label>跟随平滑度<input id="damping" type="range" min="0" max="100" value="40" /><output for="damping"></output></label>
+          <label>倾斜幅度<input id="angle" type="range" min="2" max="20" value="12" /><output for="angle"></output></label>
+          <label>跟随平滑度<input id="damping" type="range" min="0" max="100" value="50" /><output for="damping"></output></label>
           <label>光照变化<input id="intensity" type="range" min="0" max="200" value="100" step="5" /><output for="intensity"></output></label>
-          <label>翻面时长<input id="duration" type="range" min="160" max="600" value="280" step="20" /><output for="duration"></output></label>
+          <label>翻面时长<input id="duration" type="range" min="160" max="600" value="260" step="20" /><output for="duration"></output></label>
         </div>
         <div class="renderer-line">
           <label>渲染方式 <select id="engine"><option value="auto">优先 WebGL 2</option><option value="cpu">Canvas 2D</option><option value="static">静态双面</option></select></label>
@@ -69,7 +70,7 @@
     </details>
     <figure class="entry-focus">
       <button type="button" id="sticker" autofocus aria-describedby="instructions" aria-pressed="false">
-        <span id="flight"><span id="surface"></span></span>
+        <span id="flight"><span id="paper-edge" aria-hidden="true"></span><span id="surface"></span></span>
       </button>
       <figcaption>
         <span id="caption"></span>

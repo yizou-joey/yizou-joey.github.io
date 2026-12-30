@@ -20,7 +20,7 @@ for (const file of pageFiles) {
   const html = await renderPage(file);
   assert.equal(html.includes('name="robots" content="noindex"'), file === templateFile);
   if (file === templateFile) {
-    assert.match(html, /<link rel="canonical" href="https:\/\/yizou-joey\.github\.io\/blog\/article-template\/"/);
+    assert.match(html, /<link rel="canonical" href="https:\/\/yizou\.info\/blog\/article-template\/"/);
     assert.match(html, /<h1 class="article-title">Article Template<\/h1>/);
     assert.match(html, /<p class="article-byline type-nav"><time datetime="2026-12-25">December 25, 2026<\/time><\/p>/i);
     assert.match(html, /<figure class="article-figure"[^>]*><svg [^>]*aria-hidden="true"/);
@@ -30,6 +30,11 @@ for (const file of pageFiles) {
   }
   const head = html.match(/<head>([\s\S]*?)<\/head>/)?.[1];
   assert(head, `${file}: a complete document head`);
+  if (file === "index.html" || projects.includes(file)) {
+    const canonical = `https://yizou.info/${file === "index.html" ? "" : file}`;
+    assert(head.includes(`<link rel="canonical" href="${canonical}"`), `${file}: canonical URL`);
+    assert(head.includes(`<meta property="og:url" content="${canonical}"`), `${file}: sharing URL`);
+  }
   assert(html.startsWith('<!DOCTYPE html><html lang="en">'));
   assert(!/<!--\s*site:|\{\{\w+\}\}/.test(html), `${file}: no template slots`);
   const headers = [...html.matchAll(/<header\b[^>]*\bclass="site-header"[^>]*>[\s\S]*?<\/header>/g)];

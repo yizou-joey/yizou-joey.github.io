@@ -8,6 +8,7 @@ import teaching from "../../contents/teaching.js";
 import { Bio, newestFirst, NewsSection, TeachingItem } from "../components/content";
 import { Island } from "../components/island";
 import { PublicationSection } from "../components/publications";
+import { siteOrigin } from "../components/site";
 
 export const homeMetadata = {
   title: "Yi Zou",
@@ -15,17 +16,18 @@ export const homeMetadata = {
 };
 
 export function HomeHead() {
+  const canonical = `${siteOrigin}/`;
   return <>
     <meta name="author" content="Yi Zou (Joey)" />
     <meta name="keywords" content="Yi Zou, Joey Zou, Zou Yi, Yizou Joey, HKUST Guangzhou, academic homepage, HCI, human-computer interaction, XR, extended reality, adaptive user interfaces, context-aware systems, computational media and art" />
-    <link rel="canonical" href="https://yizou-joey.github.io/" />
+    <link rel="canonical" href={canonical} />
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({
       "@context": "https://schema.org",
       "@type": "ProfilePage",
-      url: "https://yizou-joey.github.io/",
+      url: canonical,
       mainEntity: {
         "@type": "Person",
-        "@id": "https://yizou-joey.github.io/#person",
+        "@id": `${canonical}#person`,
         name: "Yi Zou",
         alternateName: ["邹一", "Joey"],
         description: "PhD student at HKUST(GZ), researching human-computer interaction (HCI), mixed reality, and context-aware adaptive user interfaces.",
@@ -40,7 +42,7 @@ export function HomeHead() {
     }) }} />
     <meta name="google-site-verification" content="mXlA4ZfyJgMSfTaaWP-c-G6PWju08kdNWCh7r_-6zgI" />
     <meta property="og:site_name" content="Yi Zou" />
-    <meta property="og:url" content="https://yizou-joey.github.io/" />
+    <meta property="og:url" content={canonical} />
     <meta property="og:title" content="Yi Zou" />
     <meta property="og:description" content="Research, publications, teaching, and updates from Yi Zou (Joey), a first-year PhD student at HKUST (Guangzhou) working on HCI, XR, and adaptive user interfaces." />
     <meta property="og:type" content="website" />

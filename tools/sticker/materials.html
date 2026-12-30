@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>贴纸材质试样 · Sticker workshop</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./materials.css" />
+  <script defer src="./js/core.js"></script>
+  <script defer src="./js/examples.js"></script>
+  <script defer src="./js/material-originals.js"></script>
+  <script defer src="./js/materials.js"></script>
+  <script defer src="./js/material-study.js"></script>
+</head>
+<body class="sticker-study">
+<main class="study-shell workshop material-study">
+  <header class="study-header"><a href="./index.html">← 贴纸制作台</a><a href="./notes.html">研究说明 ↗</a></header>
+  <section class="sample-intro">
+    <div>
+      <p class="study-kicker">STICKER WORKSHOP &nbsp;/&nbsp; 02</p>
+      <h1>贴纸材质试样</h1>
+      <p id="guide">点击试样放大、调光。为每张贴纸选一款，在「我的搭配」里一起看。</p>
+    </div>
+    <div class="sample-actions">
+      <label>展示
+        <select id="layout">
+          <option value="all">全部试样</option>
+          <option value="original">统一原版</option>
+          <option value="paper">统一压凸</option>
+          <option value="gloss">统一光油</option>
+          <option value="special">各自专属</option>
+          <option value="web">轻量静态版</option>
+          <option value="picks">我的搭配</option>
+        </select>
+      </label>
+      <label>尺寸
+        <select id="size"><option value="large">放大</option><option value="actual">网页尺寸</option></select>
+      </label>
+      <button id="picks" type="button" aria-pressed="false">我的搭配 <span id="count">0/5</span></button>
+    </div>
+  </section>
+  <div class="sheet" id="sheet" data-layout="all" data-size="large">
+    <div class="columns" aria-hidden="true">
+      <span>图案 / 05</span><span><i class="chip base"></i>原版浮雕</span><span><i class="chip paper"></i>纸质压凸</span>
+      <span><i class="chip gloss"></i>局部光油</span><span><i class="chip special"></i>专属材质</span>
+      <span>轻量静态版</span>
+    </div>
+    <div id="samples"></div>
+  </div>
+  <p id="progress" role="status">正在从五张原图生成试样…</p>
+  <p class="study-footnote" id="budget"></p>
+  <noscript>需要启用 JavaScript 才能在本机计算材质。</noscript>
+  <footer class="study-footer"><span>4× &nbsp; / &nbsp; 400 PX &nbsp; · &nbsp; 本机计算</span><a href="./index.html">返回制作台 ↗</a></footer>
+
+  <dialog id="inspector" closedby="any" aria-labelledby="sticker-name">
+    <header>
+      <h1 id="sticker-name"></h1>
+      <button type="button" id="close" aria-label="关闭试样" autofocus>×</button>
+    </header>
+    <div class="inspection">
+      <div class="viewer">
+        <div class="sample-actions">
+          <select aria-label="检视内容" id="map">
+            <option value="print">成品</option><option value="normal">法线图</option>
+            <option value="height">高度图</option><option value="mask">光泽遮罩</option>
+          </select>
+          <select aria-label="检视背景" id="backdrop"><option value="light">浅底</option><option value="dark">深底</option></select>
+        </div>
+        <div id="light-pad" tabindex="0" role="group" aria-label="光源方向" aria-describedby="light-help">
+          <canvas id="preview" role="img"></canvas>
+        </div>
+        <p id="light-help"></p>
+      </div>
+      <div class="sample-settings">
+        <div id="finishes" role="group" aria-label="表面处理"></div>
+        <p id="description"></p>
+        <div id="controls">
+          <label>浮雕强度 <input id="depth" type="range" min="0" max="200" /><output for="depth"></output></label>
+          <label>纸纹强度 <input id="grain" type="range" min="0" max="100" /><output for="grain"></output></label>
+          <label>粗糙度 <input id="roughness" type="range" min="0" max="100" /><output for="roughness"></output></label>
+          <label>高光强度 <input id="shine" type="range" min="0" max="200" /><output for="shine"></output></label>
+          <label>左右光位 <input id="x" type="range" min="-100" max="100" /><output for="x"></output></label>
+          <label>上下光位 <input id="y" type="range" min="-100" max="100" /><output for="y"></output></label>
+        </div>
+        <div class="meter"><span id="timing"></span><button type="button" id="reset">重置参数</button></div>
+        <div class="sample-actions">
+          <button type="button" id="choose" class="workshop-button">选用这款</button>
+          <button type="button" id="save">下载 PNG</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+</main>
+</body>
+</html>

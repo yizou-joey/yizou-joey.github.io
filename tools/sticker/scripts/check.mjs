@@ -87,7 +87,7 @@ try {
   for (const name of Object.keys(direct.variants)) assert.equal(Buffer.compare(Buffer.from(result.variants[name].data), Buffer.from(direct.variants[name].data)), 0);
 } finally { await thread.terminate(); }
 // Every HTML resource resolves inside the standalone directory, without imports or URLs to the main site.
-for (const page of ["index.html", "notes.html"]) {
+for (const page of ["index.html", "notes.html", "materials.html"]) {
   const html = await fs.readFile(new URL(`../${page}`, import.meta.url), "utf8");
   assert.ok(!html.includes('type="module"'));
   for (const [, url] of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
@@ -99,7 +99,7 @@ console.log("Serialized worker / compatibility parity and standalone resource ch
 
 // Embedded originals must remain byte-identical to the source PNGs.
 const vm = await import("node:vm");
-const examplesContext = vm.createContext({ Sticker: {} });
+const examplesContext = vm.createContext({ Sticker: {}, Math, Uint8ClampedArray, Uint8Array, Float32Array });
 vm.runInContext(await fs.readFile(new URL("../js/examples.js", import.meta.url), "utf8"), examplesContext);
 for (const [id, filename] of [["otter", "vr-otter.png"], ["vr", "vr-logo-transparent.png"]]) {
   const embedded = Buffer.from(examplesContext.Sticker.examples[id], "base64");
@@ -107,3 +107,38 @@ for (const [id, filename] of [["otter", "vr-otter.png"], ["vr", "vr-logo-transpa
   assert.equal(inspectInput(new Uint8Array(embedded)), "image/png");
 }
 console.log("Embedded examples match original PNGs exactly.");
+
+for (const file of ["material-originals", "materials"]) {
+  vm.runInContext(await fs.readFile(new URL(`../js/${file}.js`, import.meta.url), "utf8"), examplesContext);
+}
+const { examples, createMaterials } = examplesContext.Sticker;
+for (const [id, filename] of Object.entries({
+  koala: "assets/original-images/files/logos/ieee-vr-2027-koala.png",
+  rooster: "assets/original-images/files/logos/ismar-2026-rooster.png",
+  bridge: "public/files/logos/MMSys 26 Logo.png",
+})) assert.deepEqual(Buffer.from(examples[id], "base64"), await fs.readFile(filename));
+
+const materials = createMaterials(createCore());
+const { createHash } = await import("node:crypto");
+const cleanBytes = Buffer.from(examples.roosterPrint, "base64");
+assert.equal(createHash("sha256").update(cleanBytes).digest("hex"), "623cfb64b525ec9a74f2fd42faab862521fcae3b2fe21f2321926593ee90582e");
+const clean = await sharp(cleanBytes).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+for (const id of ["koala", "otter", "vr", "rooster", "bridge"]) {
+  const bytes = examples[id];
+  const { data, info } = await sharp(Buffer.from(bytes, "base64")).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const sample = materials.prepare(id, { data, ...info }, id === "rooster" ? { data: clean.data, ...clean.info } : undefined);
+  const sum = (array) => array.reduce((s, n) => s + n, 0);
+  assert.ok(sum(sample.spot) > 500 && sum(sample.spot) < sum(sample.ink), `${id}: varnish coverage`);
+  let previous = sample.original;
+  for (const effect of ["paper", "gloss", "special"]) {
+    const output = materials.render(sample, effect);
+    assert.ok(output.some((v, i) => v !== previous[i]), `${id}: ${effect} matches previous finish`);
+    const relit = materials.render(sample, effect, { ...materials.defaults, x: 70 });
+    assert.ok(output.some((v, i) => v !== relit[i]), `${id}: ${effect} did not react to light`);
+    for (const pixels of [output, ...["mask", "height", "normal"].map(view => materials.render(sample, effect, materials.defaults, view))]) {
+      for (let i = 3; i < pixels.length; i += 4) assert.equal(pixels[i], sample.printed[i]);
+    }
+    previous = output;
+  }
+}
+console.log("All material finishes respond to light and preserve sticker alpha.");

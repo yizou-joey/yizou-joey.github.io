@@ -110,6 +110,9 @@ An intentional wrapper must not duplicate a component's own rail.
   for a selected print; the centered SVG is decorative.
   On final dismissal the viewer hands the original visible thumbnail back to
   the row controller, which owns hover retention and the cancellable fade.
+  Repeated platform dismissals can produce a non-cancelable `cancel` event.
+  Release the dialog immediately in that case. An interrupted flight must
+  never close a new selection or leave its old thumbnail hidden.
   During the return hold, `data-entry-return` suppresses incidental pointer
   motion for both row and publication previews until deliberate movement.
   If a resize or font load invalidates a landing, recompute it once on close;

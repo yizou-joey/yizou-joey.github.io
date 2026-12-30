@@ -118,6 +118,30 @@ async function checkLoading(page, escape) {
   await escape();
 }
 
+async function checkForcedClose(page, escape) {
+  const triggers = page.locator(".news-entry:has(.entry-sticker) .entry-trigger");
+  await triggers.first().press("Enter");
+  await page.locator(`${sheet} canvas`).waitFor();
+  const state = await triggers.nth(1).evaluate(async next => {
+    const dialog = document.querySelector("dialog.entry-viewer");
+    dialog.querySelector(".memory-close").click();
+    const flights = dialog.getAnimations({ subtree: true }).map(a => a.finished);
+    // A second platform dismissal may no longer be cancelable. Model the
+    // browser's default close, then activate another row in the same task.
+    dialog.dispatchEvent(new Event("cancel", { cancelable: false }));
+    if (dialog.open) dialog.close();
+    next.click();
+    const reopened = dialog.open;
+    await Promise.allSettled(flights);
+    return { reopened, samePrint: dialog.querySelector(".entry-focus img")?.src === next.querySelector("img").src,
+      landing: !!document.querySelector(".entry-preview.is-landing") };
+  });
+  assert.deepEqual(state, { reopened: true, samePrint: true, landing: false },
+    "An interrupted return cannot block or dismiss the next print");
+  await page.locator(`${sheet} canvas`).waitFor();
+  await escape();
+}
+
 async function check(page, touch) {
   page.setDefaultTimeout(15000);
   const requests = [];
@@ -249,10 +273,11 @@ async function check(page, touch) {
     assert(mirrored, "Reduced motion shows the back on the first frame");
     await escape();
   } else {
+    await checkForcedClose(page, escape);
     if (engine === "chromium") {
       await checkLoading(page, escape);
-      requests.length = 0;
     }
+    requests.length = 0;
     await visit("/design-components.html");
     await page.locator("#photo-preview .entry-trigger").press("Enter");
     await dialog.locator(".entry-focus img").waitFor();

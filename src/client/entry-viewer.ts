@@ -136,7 +136,8 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
   let originRow: HTMLElement | null = null;
   let originBias = 0;
   let layoutChanged = false;
-  let closing = false;
+  // A forced native close can interrupt a flight and allow an immediate reopen.
+  let closing: symbol | undefined;
   let note = "";
   const flight = { duration: 0, easing: "cubic-bezier(0.22, 1, 0.36, 1)" };
 
@@ -218,7 +219,7 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
     items = [];
     singleSource = undefined;
     originRow = null;
-    closing = false;
+    closing = undefined;
     const target = trigger;
     trigger = null;
     target?.focus({ preventScroll: true });
@@ -280,19 +281,20 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
   }, { capture: true, signal });
 
   const returnToGallery = async (print: HTMLButtonElement) => {
+    const exit = closing;
     const image = focus.querySelector<HTMLElement>(".entry-focus-media");
     if (image && !reduced()) {
       // Restore the gallery during the flight, keeping the destination hidden until landing.
       dialog.dataset.view = "returning";
       await landImage(image, print, flight, sticker?.leave);
     }
-    if (signal.aborted || !dialog.open) return;
+    if (signal.aborted || !dialog.open || exit !== closing) return;
     gallery.inert = false;
     dialog.dataset.view = "gallery";
     print.classList.remove("is-source-hidden");
     clearFocus();
     activePrint = null;
-    closing = false;
+    closing = undefined;
     closeBtn.setAttribute("aria-label", "Close viewer");
     if (items.some(item => item.print.disabled)) {
       discardFailedPrints();
@@ -302,6 +304,7 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
   };
 
   const returnToEntry = async () => {
+    const exit = closing;
     dialog.classList.add("is-closing");
     const row = originRow;
     let peek = row?.querySelector<HTMLElement>(".entry-preview");
@@ -314,12 +317,13 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
         peek.classList.add("is-instant", "is-visible", "is-landing");
         if (hero && source) await landImage(hero, source, flight, sticker?.leave);
         else await Promise.all(flyGallery(items, true).map(finished));
-        peek.classList.remove("is-landing");
       } else {
         sticker?.leave();
         await Promise.all(dialog.getAnimations().map(finished));
-        peek?.classList.add("is-instant", "is-visible");
       }
+      if (exit !== closing) return;
+      peek?.classList.remove("is-landing");
+      peek?.classList.add("is-instant", "is-visible");
     }
     if (signal.aborted) {
       peek?.classList.remove("is-visible");
@@ -331,7 +335,7 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
 
   const stepOut = () => {
     if (!dialog.open || closing) return;
-    closing = true;
+    closing = Symbol();
     return activePrint ? returnToGallery(activePrint) : returnToEntry();
   };
 
@@ -353,6 +357,13 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
   }, { signal });
   closeBtn.addEventListener("click", () => void stepOut(), { signal });
   dialog.addEventListener("cancel", (e) => {
+    // Repeated Escape or Back can bypass preventDefault. Release the viewer
+    // now, before another row can open, even if a previous exit is in flight.
+    if (!e.cancelable) {
+      originRow?.querySelector(".entry-preview.is-landing")?.classList.remove("is-landing", "is-visible");
+      resetViewer();
+      return;
+    }
     e.preventDefault();
     void stepOut();
   }, { signal });

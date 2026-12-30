@@ -16,8 +16,8 @@
     id, name, venue, special, region, note, caption, message
   }));
 
-  function workerMain(createCore, createMaterials) {
-    const engine = createMaterials(createCore());
+  function workerMain(createCore, createMaterials, createLighting) {
+    const engine = createMaterials(createCore(), createLighting());
     self.onmessage = ({ data }) => {
       const sample = engine.prepare(...data);
       const buffers = Object.values(sample).filter(ArrayBuffer.isView).map(array => array.buffer);
@@ -41,7 +41,7 @@
   Sticker.loadSamples = async function loadSamples(items, materials, ready, failed, includeOriginal = true) {
     let worker, url;
     try {
-      const code = `(${workerMain})(${Sticker.createCore}, ${Sticker.createMaterials});`;
+      const code = `(${workerMain})(${Sticker.createCore}, ${Sticker.createMaterials}, ${Sticker.createLighting});`;
       url = URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
       worker = new Worker(url);
     } catch { /* Prepare locally when workers are blocked. */ }

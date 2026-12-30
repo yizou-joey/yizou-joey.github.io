@@ -138,7 +138,7 @@
 
   Sticker.createRenderer = function createRenderer(host, materials, onLoss) {
     const gpu = document.createElement("canvas"), cpu = document.createElement("canvas");
-    let gl, scene, current, last;
+    let gl, scene, current, last, bitmap;
     gpu.addEventListener("webglcontextlost", event => {
       event.preventDefault();
       gl = null;
@@ -148,7 +148,7 @@
 
     function clear() {
       gl?.clear();
-      scene = current = last = null;
+      scene = current = last = bitmap = null;
       host.replaceChildren();
     }
     function bind(sample, mode) {
@@ -172,6 +172,7 @@
       if (!current) {
         cpu.width = scene.width;
         cpu.height = scene.height;
+        bitmap = new ImageData(scene.width, scene.height);
         current = cpu;
       }
       host.append(current);
@@ -185,8 +186,8 @@
       else {
         const settings = { ...materials.defaults, x: x * 100, y: y * 100, grazing };
         const print = back && scene.backPrint ? scene.backPrint : scene;
-        const data = materials.render(print, back ? "special" : "paper", settings);
-        cpu.getContext("2d").putImageData(new ImageData(data, scene.width, scene.height), 0, 0);
+        materials.render(print, back ? "special" : "paper", settings, "print", bitmap.data);
+        cpu.getContext("2d").putImageData(bitmap, 0, 0);
       }
       return performance.now() - start;
     }

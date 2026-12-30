@@ -111,7 +111,7 @@ for (const [id, filename] of [["otter", "vr-otter.png"], ["vr", "vr-logo-transpa
 }
 console.log("Embedded examples match original PNGs exactly.");
 
-for (const file of ["material-originals", "materials", "samples", "flip"]) {
+for (const file of ["material-originals", "lighting", "materials", "samples", "flip"]) {
   vm.runInContext(await fs.readFile(new URL(`../js/${file}.js`, import.meta.url), "utf8"), examplesContext);
 }
 const { examples, createMaterials, samples, createTurn, sheetLight, vrBackPrint } = examplesContext.Sticker;
@@ -123,6 +123,16 @@ for (const [id, filename] of Object.entries({
 })) assert.deepEqual(Buffer.from(examples[id], "base64"), await fs.readFile(filename));
 
 const materials = createMaterials(createCore());
+// The browser's fixed nine-tap filter must reproduce the original seeded paper.
+const grain = new Float32Array(400 * 304);
+let seed = 341;
+for (let i = 0; i < grain.length; i++) {
+  seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+  grain[i] = seed / 2147483648 - 1;
+}
+const smoothed = createCore().blur(grain, 400, 304, 1.1);
+const expectedGrain = grain.map((v, i) => v * 0.5 + smoothed[i] + 0.35 * (smoothed[i - 2] || 0));
+assert.deepEqual(materials.fibres(400, 304), expectedGrain);
 const { createHash } = await import("node:crypto");
 const cleanBytes = Buffer.from(examples.roosterPrint, "base64");
 assert.equal(createHash("sha256").update(cleanBytes).digest("hex"), "623cfb64b525ec9a74f2fd42faab862521fcae3b2fe21f2321926593ee90582e");

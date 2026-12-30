@@ -282,19 +282,19 @@ For example, the details module could contain:
 ```js
 export default `
   <section aria-labelledby="project-method">
-    <h2 id="project-method" class="type-heading-sm">Method</h2>
+    <h2 id="project-method" class="type-heading-md">Method</h2>
     <p>Describe this project's method here.</p>
   </section>
   <section aria-labelledby="project-results">
-    <h2 id="project-results" class="type-heading-sm">Results</h2>
+    <h2 id="project-results" class="type-heading-md">Results</h2>
     <p>Report the evidence and its limitations here.</p>
   </section>
 `;
 ```
 
 The shared `.project-details` container provides reading width, body typography,
-section spacing, and responsive images/video. Use existing semantic classes for
-headings and links. Use unique heading IDs, descriptive image alt text, and
+section spacing, and responsive images/video. Use `.type-heading-md` for `h2`
+and `.type-heading-sm` for `h3`. Use unique heading IDs, descriptive image alt text, and
 public-relative asset paths. Details HTML is trusted repository-authored markup;
 do not insert untrusted HTML. Metadata and abstract text remain escaped.
 

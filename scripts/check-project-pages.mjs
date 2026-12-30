@@ -143,12 +143,12 @@ try {
   const article = await render(entry);
   assert(article.includes("article-body") && article.includes("data-footnote-ref") && article.includes("article-notes.ts"));
   assert(article.includes("project-image") && article.includes("project-citation"));
-  assert.match(article, /<h2 [^>]*class="type-heading-sm">Section Heading<\/h2>/);
-  assert.match(article, /<h3 [^>]*class="type-heading-sm text-muted">Subsection Heading<\/h3>/);
+  assert.match(article, /<h2 [^>]*class="type-heading-md">Section Heading<\/h2>/);
+  assert.match(article, /<h3 [^>]*class="type-heading-sm">Subsection Heading<\/h3>/);
   assert.doesNotMatch(article, /name="robots" content="noindex"/);
   assert.equal((article.match(/<h1\b/g) || []).length, 1);
   delete entry.project.detailsMdx;
-  const details = '<section aria-labelledby="method"><h2 id="method" class="type-heading-sm">Method</h2><p>Text with <em>emphasis</em> &amp; a figure.</p></section>';
+  const details = '<section aria-labelledby="method"><h2 id="method" class="type-heading-md">Method</h2><p>Text with <em>emphasis</em> &amp; a figure.</p></section>';
   entry.project.detailsHtml = details;
   const extended = await render(entry);
   assert(extended.includes(details), "Authored details retain semantic markup");
@@ -167,6 +167,9 @@ try {
 
 for (const project of projects) {
   const html = await render(project);
+  for (const id of ["project-overview", "project-video-title", "project-citation-title"]) {
+    assert(html.includes(`<h2 id="${id}" class="type-heading-md">`), `${project.projectUrl}: ${id} uses the medium heading`);
+  }
   const heading = html.slice(html.indexOf('id="project-heading"'), html.indexOf('<section class="project-intro"'));
   assert(heading.includes('aria-label="Project resources"'), "Paper resources belong to the project heading");
   const resourcesStart = html.indexOf('aria-label="Project resources"');

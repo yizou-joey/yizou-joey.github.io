@@ -127,5 +127,5 @@ export function ProjectVideo({ entry }: EntryProps) {
     if (Number.isSafeInteger(seconds) && seconds > 0) embed.searchParams.set("start", String(seconds));
   }
   const label = entry.youtubeLabel?.trim() || "Video";
-  return <section className="project-section project-video-section" aria-labelledby="project-video-title"><h2 id="project-video-title" className="type-heading-sm">{label}</h2><div className="project-video project-section-content"><iframe src={embed.href} title={`${entry.project?.name || ""} — ${label}`} width="770" height="433" loading="eager" referrerPolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen /></div></section>;
+  return <section className="project-section project-video-section" aria-labelledby="project-video-title"><h2 id="project-video-title" className="type-heading-md">{label}</h2><div className="project-video project-section-content"><iframe src={embed.href} title={`${entry.project?.name || ""} — ${label}`} width="770" height="433" loading="eager" referrerPolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen /></div></section>;
 }

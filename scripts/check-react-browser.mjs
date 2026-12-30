@@ -87,6 +87,13 @@ async function checkStructure(page, javaScriptEnabled) {
   }
   if (await page.locator(".project-title").count()) {
     assert(await page.locator(".project-resources a[href]").count() > 0, "project resources available without JavaScript");
+    const gap = await page.evaluate(() => {
+      const abstract = document.querySelector(".project-copy p").getBoundingClientRect();
+      const image = document.querySelector("#project-image").getBoundingClientRect();
+      const wide = matchMedia("(min-width: 60em)").matches;
+      return { wide, offset: image.top - (wide ? abstract.top : abstract.bottom) };
+    });
+    assert.equal(gap.offset, gap.wide ? 12 : 24, "Project image aligns with the first line or follows the abstract");
   }
   for (const button of await page.locator(".project-citation-copy").all()) {
     assert.equal(await button.getAttribute("hidden") !== null, !javaScriptEnabled, "copy control tracks hydration readiness");
@@ -739,12 +746,12 @@ async function checkHeadings(page, route) {
     const expectedClass = (el) => {
       if (samples.includes(el)) return el.parentElement.querySelector("code").textContent.slice(1);
       if (el.matches(".article-page h2")) return "type-heading-lg";
-      if (el.matches(".article-page h3, .page-content-stack .section-heading-row > h2")) return "type-heading-md";
+      if (el.matches(".article-page h3, .project-page h2, .page-content-stack .section-heading-row > h2")) return "type-heading-md";
       return "type-heading-sm";
     };
     const headings = [...structural, ...samples].map((el) => {
       const style = getComputedStyle(el);
-      const secondary = el.matches(".design-space-heading h3, .design-interaction > h3, .design-implementation h3, .project-page .article-body h3");
+      const secondary = el.matches(".design-space-heading h3, .design-interaction > h3, .design-implementation h3");
       return {
         text: el.textContent,
         expected: expectedClass(el),

@@ -126,6 +126,7 @@ Sticker.mountSheet = function mountSheet(options) {
   }
   const observer = new ResizeObserver(measure);
   observer.observe(viewer.querySelector("figure"));
+  viewer.addEventListener("scroll", measure, { signal, passive: true });
   measure();
   opening?.finished.then(measure, () => {});
 

@@ -4,6 +4,7 @@
   font-display: swap;
 }
 .flip-study {
+  --entry-caption-color: #65635e;
   --accent: #8b4222;
   --ground: #eeede8;
   --color-muted: #65635d;
@@ -12,6 +13,7 @@
   --cast-shadow: rgb(36 32 28 / 12%);
 }
 .flip-study[data-theme="dark"] {
+  --entry-caption-color: #a6a39e;
   color-scheme: dark;
   --color-page-bg: #191919;
   --color-ink: #e7e5e2;
@@ -138,6 +140,7 @@ html:has(#viewer.preserve-gutter[open]) { scrollbar-gutter: stable; }
   -webkit-tap-highlight-color: transparent;
 }
 #flight, #surface, #surface canvas { display: block; width: 100%; height: 100%; pointer-events: none; }
+#surface canvas { object-fit: contain; }
 #flight, #surface { position: relative; }
 #surface { backface-visibility: visible; }
 #paper-edge {
@@ -148,13 +151,34 @@ html:has(#viewer.preserve-gutter[open]) { scrollbar-gutter: stable; }
   border-radius: 1px;
   opacity: 0;
 }
-#viewer figcaption { display: grid; justify-items: center; gap: 12px; text-align: center; max-width: 52ch; max-height: 32dvh; overflow-y: auto; flex: none; }
-#caption { font-size: .875rem; line-height: 1.45; color: var(--color-muted); }
+#viewer figcaption { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; max-width: 100%; flex: none; }
+#caption {
+  display: grid;
+  flex: none;
+  align-items: center;
+  max-width: 52ch;
+  min-width: 0;
+  font-size: .875rem;
+  line-height: 1.45;
+  color: var(--entry-caption-color);
+  text-wrap: balance;
+}
+/* The study compares finishes. Reserve both labels so turning never moves the sheet. */
+#caption > span { grid-area: 1 / 1; }
+#sticker[data-side="special"] + figcaption #paper-caption,
+#sticker:not([data-side="special"]) + figcaption #special-caption { visibility: hidden; }
+/* Keep the credit below Adjust, or beside it in a short window. */
+#viewer .entry-sticker-credit { --credit-top: 60px; }
+@container sticker-viewer (height < 440px) and (width <= 42.5rem) {
+  #viewer .entry-sticker-credit { --credit-top: 24px; --credit-right: 100px; }
+}
+#adjust[open] ~ .entry-sticker-credit { display: none; }
 .news-note { max-width: 42ch; font: .84375rem/1.35 "Local Shantell Sans", cursive; }
 .news-note:empty { display: none; }
 #viewer svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 #viewer .memory-close, #viewer .adjacent {
   position: absolute;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
   display: grid;
   place-items: center;
   border-radius: 50%;
@@ -164,16 +188,15 @@ html:has(#viewer.preserve-gutter[open]) { scrollbar-gutter: stable; }
 #viewer .memory-close {
   inset-inline: 0;
   margin-inline: auto;
-  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
   background: var(--color-ink);
   color: var(--color-page-bg);
 }
 #viewer .memory-close:hover { background: color-mix(in srgb, var(--color-ink) 86%, var(--color-page-bg)); }
-#viewer .adjacent { top: calc(50% - 60px); color: var(--color-muted); }
+#viewer .adjacent { color: var(--color-muted); }
 #viewer .adjacent:disabled { visibility: hidden; }
 #viewer .adjacent:hover { background: var(--ground); color: var(--color-ink); }
-.previous { left: 3vw; }
-.next { right: 3vw; }
+.previous { left: calc(50% - 108px); }
+.next { right: calc(50% - 108px); }
 #adjust { position: absolute; right: 16px; top: 12px; z-index: 1; max-width: calc(100% - 32px); }
 #adjust summary {
   display: flex;
@@ -193,15 +216,12 @@ html:has(#viewer.preserve-gutter[open]) { scrollbar-gutter: stable; }
 #adjust legend { width: 100%; }
 #adjust fieldset { gap: 8px; }
 #adjust[open] { width: 330px; }
-#adjust[open] ~ .adjacent { top: auto; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
-#adjust[open] ~ .previous { left: calc(50% - 108px); }
-#adjust[open] ~ .next { right: calc(50% - 108px); }
 @media (prefers-reduced-motion: no-preference) {
-  #viewer[open]::backdrop, #viewer[open] figcaption { animation: appear 200ms ease; }
+  #viewer[open]::backdrop, #viewer[open] :is(figcaption, .entry-sticker-credit) { animation: appear 200ms ease; }
   #viewer .memory-close { transition: scale 120ms ease; animation: close-in 140ms ease; }
   #viewer .memory-close:active { scale: 0.94; }
   #viewer.is-closing::backdrop { animation: disappear 340ms ease both; }
-  #viewer.is-closing figcaption, #viewer.is-closing .adjacent, #viewer.is-closing details { animation: disappear 140ms ease both; }
+  #viewer.is-closing :is(figcaption, .entry-sticker-credit, .adjacent, details) { animation: disappear 140ms ease both; }
   #viewer.is-closing .memory-close { animation: close-out 140ms ease both; }
   @keyframes appear { from { opacity: 0; } }
   @keyframes disappear { to { opacity: 0; } }
@@ -214,7 +234,7 @@ html:has(#viewer.preserve-gutter[open]) { scrollbar-gutter: stable; }
 }
 /* Keep the image visible while tuning on a phone or in a narrow window. */
 @media (max-width: 1040px) and (min-height: 560px), (max-width: 540px) {
-  #viewer { --panel-height: min(46dvh, 380px); }
+  #viewer { --panel-height: min(46dvh, 380px, 100dvh - 152px - env(safe-area-inset-bottom, 0px)); }
   #adjust[open] form {
     position: fixed;
     inset-inline: 0;
@@ -226,7 +246,10 @@ html:has(#viewer.preserve-gutter[open]) { scrollbar-gutter: stable; }
   }
   #adjust[open] + .entry-focus { bottom: calc(var(--panel-height) + 76px + env(safe-area-inset-bottom, 0px)); }
   #adjust[open] + .entry-focus figcaption { display: none; }
-  #adjust[open] + .entry-focus #sticker { width: min(46vmin, 320px, 100dvh - var(--panel-height) - 108px); }
+  #adjust[open] + .entry-focus #sticker {
+    width: min(46vmin, 320px, 100dvh - var(--panel-height) - 108px - env(safe-area-inset-bottom, 0px));
+    min-height: 44px;
+  }
 }
 @media (min-width: 541px) and (max-width: 1040px) and (max-height: 559px) {
   #adjust[open] { width: min(42vw, 330px); }
@@ -250,7 +273,15 @@ html:has(#viewer.preserve-gutter[open]) { scrollbar-gutter: stable; }
   #tuning legend { width: 100%; }
   #tuning fieldset { column-gap: 10px; }
   .tuning-ranges { gap: 14px; }
-  #viewer .adjacent { top: auto; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
+}
+/* Side controls need room below Adjust. The open panel has no viewer
+   container, so it keeps the default controls beside Close. */
+@container sticker-viewer (width > 33.75rem) and (height >= 240px) {
+  #viewer .adjacent { top: calc(50% - 60px); bottom: auto; }
+  .previous { left: 3vw; }
+  .next { right: 3vw; }
+}
+@container sticker-viewer (width <= 33.75rem) {
   .previous { left: 18vw; }
   .next { right: 18vw; }
 }

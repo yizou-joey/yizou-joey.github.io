@@ -114,9 +114,9 @@ if (!process.argv.includes("--stickers")) {
   }
 }
 
-for await (const { name, inputBytes, paper, material } of stickerImages()) {
-  await writeImage(output("logos", `${name}.webp`), (file) => fs.writeFile(file, paper), inputBytes);
-  await writeImage(output("logos", `${name}.material.webp`), (file) => fs.writeFile(file, material));
+for await (const { src, materialSrc, inputBytes, paper, material } of stickerImages()) {
+  await writeImage(path.join(root, "public", src), (file) => fs.writeFile(file, paper), inputBytes);
+  await writeImage(path.join(root, "public", materialSrc), (file) => fs.writeFile(file, material));
 }
 
 const formatKb = (bytes) => `${(bytes / 1024).toFixed(1)} KB`;

@@ -2,16 +2,18 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 import sharp from "sharp";
+import news from "../contents/news.js";
+import services from "../contents/services.js";
 import { STICKER_PRINTS } from "../js/sticker-prints.js";
 import { createCore } from "../tools/sticker/scripts/core-adapter.mjs";
 
 // Run the standalone study's factories without installing Sticker on the Node global.
 const context = vm.createContext({ Sticker: { examples: {} } });
-for (const file of ["material-originals", "lighting", "materials"]) {
+for (const file of ["material-originals", "lighting", "materials", "samples"]) {
   const url = new URL(`../tools/sticker/js/${file}.js`, import.meta.url);
   vm.runInContext(await readFile(url, "utf8"), context, { filename: url.pathname });
 }
-const { examples, createMaterials } = context.Sticker;
+const { examples, createMaterials, samples } = context.Sticker;
 const materials = createMaterials(createCore());
 
 const originals = {
@@ -62,7 +64,20 @@ async function verifyPair({ id, width, height, printed, surface }, mask, paper, 
 }
 
 export async function* stickerImages() {
-  for (const { id, name, height } of STICKER_PRINTS) {
+  // The study must work when copied to disk without the site or a local server.
+  const captions = new Map(STICKER_PRINTS.map(({ id, src }) => {
+    const entry = news.find(item => item.mascot === src) ?? services.find(item => item.logo === src);
+    assert(entry, `No homepage entry for ${src}`);
+    return [id, [entry.mascotCaption ?? entry.logoCaption, entry.note]];
+  }));
+  assert.deepEqual(new Map(Array.from(samples, item => [item.id, [item.caption, item.message]])), captions,
+    "Keep offline sticker captions and notes in sync with News and Services");
+  const [site, offline] = await Promise.all([
+    readFile("public/files/fonts/site/shantell-sans.woff2"), readFile("tools/sticker/shantell-sans.woff2"),
+  ]);
+  assert(site.equals(offline), "The offline handwriting font differs from the site copy");
+
+  for (const { id, src, materialSrc, height } of STICKER_PRINTS) {
     const input = originals[id];
     const bytes = Buffer.isBuffer(input) ? input : await readFile(input);
     const sample = materials.prepare(id, await decode(bytes), undefined, false);
@@ -77,6 +92,6 @@ export async function* stickerImages() {
         .webp({ lossless: true, effort: 6 }).toBuffer(),
     ]);
     await verifyPair(sample, mask, paper, material);
-    yield { name, inputBytes: bytes.length, paper, material };
+    yield { src, materialSrc, inputBytes: bytes.length, paper, material };
   }
 }

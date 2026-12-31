@@ -14,8 +14,8 @@ export default [
       alt: "ISMAR 2026 certificate of appreciation for Yi Zou’s reviewing service",
       caption: "ISMAR 2026 · Reviewer Certificate",
     },
-    logoAlt: "ISMAR 2026 rooster logo",
-    logoCaption: "ISMAR 2026 Logo · Rooster",
+    logoAlt: "Rooster illustration for ISMAR 2026",
+    logoCaption: "ISMAR 2026 Rooster",
   },
   {
     date: "2026-04",
@@ -28,6 +28,5 @@ export default [
     logoAlt: "MMSys 2026 logo",
     wideLogo: true,
     logoCaption: "MMSys 2026 Logo",
-    logoLink: "https://2026.acmmmsys.org/",
   },
 ];

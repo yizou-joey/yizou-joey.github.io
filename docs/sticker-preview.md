@@ -15,7 +15,19 @@
 
 直接打开贴纸或在图库选中贴纸，始终从纸质压凸开始。点击或轻触切换正反面，移动鼠标或按住拖动调整倾角和光照，超过 6px 的拖动不翻面。Enter 和空格直接换面，Shift 加方向键调整倾角，Home 回正。减少动态效果时只保留直接切面。背面分别是考拉变色镜片、水獭珠光浪花与护目镜、IEEE VR 蓝色烫箔、公鸡陶瓷釉面和 MMSys 拉丝银。镜像轮廓保持不变，字标的年份移到右上，文字正读。
 
-主站沿用原有的原生对话框与 340ms 返回动画。与[独立试样](../tools/sticker/README.md)共用阻尼、投光和手势处理，调节面板仅留在试样中。优先 WebGL 2，初始化失败或上下文丢失时使用 Canvas 2D；材质或模块无法加载时保留纸面。首次绘制时分开处理贴图解码和着色器编译。保留可点击的纸面，逐帧检查 GPU 是否完成绘制，等待预算为 160ms，期间可以翻面或关闭。静止和页面隐藏时停帧；关闭后释放纹理、像素数据和监听器，保留可复用的上下文。
+主站大图中央只显示「会议、年份、素材名」和可选的个人手记。此前的星号气泡需要额外操作，措辞也容易让人把署名读成使用限制。五张贴纸现在统一在角落标注 `Sticker adaptation by Yi Zou`，只说明贴纸改编者。翻面时图注、手记与署名都保持原位，方便读者专注于画面。
+
+署名与图注同色，使用 12px 常规无衬线字体，距安全区域边缘 24px。桌面端放在右下角；查看器宽度不超过 42.5rem 或以触控为主时移到右上角，避开底部关闭键。顶行根据文字实际高度留空。署名随查看器淡入淡出，不接受焦点。图库、证书和照片不显示署名。
+
+通常按 Tab 从贴纸直接移至关闭键。长图注需要滚动时，Tab 会先停在图注上，方向键可逐行阅读，End 到末尾。若保留 44px 贴纸操作区和 12px 间隔后连一行文字都放不下，贴纸和图注一起滚动，关闭键固定在滚动区外。主站与试样共用 `tools/sticker/caption.css` 和 `tools/sticker/js/caption.js`。观察图注内各段的实际尺寸，覆盖字体加载后文字换行、外框尺寸不变的情况。
+
+主站与[独立试样](../tools/sticker/README.md)共用署名布局、阻尼、投光和手势处理。试样用于比对材质，保留调节面板和随可见面切换的材质名。纸面统一为 `Paper Relief`，背面依次为 `Iridescent Lenses`、`Pearlescent Ink`、`Blue Foil`、`Ceramic Glaze` 和 `Brushed Silver`。两面的图注在同一个网格内预留宽高，避免换面时贴纸或手记移位。
+
+已确认的默认设置为水平倾角 ±12°、平滑度 50%、光照变化 100%、翻面 260ms，优先 WebGL 2。鼠标经过图注、署名和控件时仍连续跟随。曾考虑把范围缩到图案内，因大倾角下越过边界会突然回正而放弃。试样调节面板内暂停接收跟随输入，保留当前姿态。
+
+本组件用垂直倾角 ±9.6°、1000px 透视和约 1px 暖白纸边维持薄纸观感。阻尼比 0.72、自然角频率 75 rad/s，便于在翻面途中保留当前速度并反向。固定时长的缓动曲线难以衔接中途反向的速度。这些参数以及署名、试样换图键的布局断点只适用于贴纸查看器。
+
+主站沿用原生对话框与 340ms 返回动画。优先 WebGL 2，初始化失败或上下文丢失时使用 Canvas 2D；材质或模块无法加载时保留纸面、图注和署名。首次绘制时分开处理贴图解码和着色器编译。保留可点击的纸面，逐帧检查 GPU 是否完成绘制，等待预算为 160ms，期间可以翻面或关闭。静止和页面隐藏时停帧；关闭后释放纹理、像素数据和监听器，保留可复用的上下文。
 
 页面可见且网络允许时，距相关行 320px 开始准备手记字体、渲染模块和 Services 小图。单张缩略图出现后才取该张材质或照片原图；点开 ISMAR 图库后才取公鸡材质与证书大图。这样既能利用点选前的时间，也避免路过配对缩略图就下载 442 KiB 证书。浏览器报告省流或 3G 及以下时，直接打开仍可按需加载。只有聚焦贴纸才会准备像素和创建绘图上下文。
 
@@ -27,8 +39,8 @@
 
 News 与 Services 的悬浮小图和原页查看交互受 [Danny Williams 的 About 页面](https://dannyjpwilliams.com/about/) 启发。
 
-- ISMAR 2026 的公鸡取自[官方高清插画](https://www.ieeeismar.net/2026/resources/logos/Rooster.png)。[视觉识别说明](https://www.ieeeismar.net/2026/visual-identity/)将其描述为源自 Puglia 陶瓷的传统图案，象征好运与新生。[官方资源页](https://www.ieeeismar.net/2026/resources/conference-logo/)要求保持素材原样；公开发布带镜像和釉面效果的版本前应确认使用许可。
-- [IEEE VR 2026 的说明](https://ieeevr.org/2026/attend/On-siteServices/)介绍了水獭吉祥物与当地生态恢复的联系。图注先写会议、年份和素材类型，再补充名字或图案，个人手记另列。
+- ISMAR 2026 的公鸡取自[官方高清插画](https://www.ieeeismar.net/2026/resources/logos/Rooster.png)。[视觉识别说明](https://www.ieeeismar.net/2026/visual-identity/)将其描述为源自 Puglia 陶瓷的传统图案，象征好运与新生。[官方资源页](https://www.ieeeismar.net/2026/resources/conference-logo/)要求保持素材原样；公开发布前应另行确认纸质压凸、镜像背面和陶瓷釉面的使用许可。角落署名仅标明贴纸改编者。
+- [IEEE VR 2026 的说明](https://ieeevr.org/2026/attend/On-siteServices/)介绍了水獭吉祥物 Sudal 与当地生态恢复的联系。图注使用名字，物种信息留在替代文本里。
 - IEEE VR 2027 的[考拉吉祥物](https://github.com/ieeevr/2027/commit/0587855559ac1f4110e305f78780e0e4667581ab)和字标取自[官方赞助手册](https://ieeevr.org/2027/assets/documents/ieee-vr-2027-sponsorship-exhibition-prospectus.pdf)封面。`assets/original-images/files/logos/ieee-vr-2027-koala.png` 保留头显渐变和高光。备用字标 `ieee-vr-2027-wordmark.svg` 保留原字形和配色，将年份移到第二行居中。
 
 ## Entry previews

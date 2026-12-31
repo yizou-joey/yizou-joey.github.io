@@ -1,0 +1,61 @@
+/* Equal space around the figure preserves its usual center. On short screens
+   the top row can grow to fit the credit, even with enlarged text. */
+dialog[open]:has(> .entry-sticker-credit):not(:has(> details[open])) {
+  --controls-height: calc(76px + env(safe-area-inset-bottom, 0px));
+  container: sticker-viewer / size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(max-content, 1fr) minmax(0, max-content) 1fr var(--controls-height);
+
+  & > .entry-focus {
+    position: relative;
+    inset: auto;
+    grid-row: 2;
+    height: 100%;
+    max-height: min(100%, calc(100dvh - 96px - env(safe-area-inset-bottom, 0px)));
+  }
+  /* Keep a 44px target and the 12px caption gap even in landscape. */
+  & figcaption {
+    max-height: calc(100% - 56px);
+    overflow-y: auto;
+  }
+  & figcaption:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 4px; }
+  & .news-note { max-height: none; overflow: visible; }
+
+  /* In a very short viewport the transparent border reserves the same footer
+     outside the scrollport. Keep the grid's figure track measurable on resize. */
+  &:is(.entry-viewer, #viewer)[data-scroll-print] {
+    grid-template-rows: minmax(max-content, 1fr) minmax(0, max-content) 1fr 0;
+    border-bottom: var(--controls-height) solid transparent;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: 6px;
+
+    & .entry-focus > button { flex: none; min-height: 44px; }
+    & figcaption { max-height: none; overflow: visible; }
+    & :is(.memory-close, .adjacent) { position: fixed; }
+  }
+}
+.entry-sticker-credit {
+  --credit-inset: var(--space-24, 24px);
+  grid-row: 1;
+  place-self: start end;
+  margin-block: calc(var(--credit-top, var(--credit-inset)) + env(safe-area-inset-top, 0px)) 12px;
+  margin-left: calc(var(--credit-inset) + env(safe-area-inset-left, 0px));
+  margin-right: calc(var(--credit-right, var(--credit-inset)) + env(safe-area-inset-right, 0px));
+  color: var(--entry-caption-color);
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1.45;
+  text-align: right;
+  text-wrap: balance;
+}
+@media not (pointer: coarse) {
+  @container sticker-viewer (width > 42.5rem) {
+    .entry-sticker-credit {
+      position: fixed;
+      inset: auto 0 0 auto;
+      margin-block: 0 calc(var(--credit-inset) + env(safe-area-inset-bottom, 0px));
+    }
+  }
+}

@@ -6,6 +6,7 @@
   <title>双面贴纸 · Sticker workshop</title>
   <link rel="stylesheet" href="./styles.css" />
   <link rel="stylesheet" href="./interaction.css" />
+  <link rel="stylesheet" href="./caption.css" />
   <script defer src="./js/core.js"></script>
   <script defer src="./js/examples.js"></script>
   <script defer src="./js/material-originals.js"></script>
@@ -15,6 +16,7 @@
   <script defer src="./js/flip.js"></script>
   <script defer src="./js/sheet.js"></script>
   <script defer src="./js/sticker-renderer.js"></script>
+  <script defer src="./js/caption.js"></script>
   <script defer src="./js/interaction.js"></script>
 </head>
 <body class="sticker-study flip-study" data-theme="dark">
@@ -63,7 +65,7 @@
     </footer>
   </main>
 
-  <dialog id="viewer" aria-labelledby="caption" aria-describedby="instructions">
+  <dialog id="viewer" aria-describedby="instructions">
     <details id="adjust">
       <summary>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>
@@ -74,11 +76,12 @@
       <button type="button" id="sticker" autofocus aria-describedby="instructions" aria-pressed="false">
         <span id="flight"><span id="paper-edge" aria-hidden="true"></span><span id="surface"></span></span>
       </button>
-      <figcaption>
-        <span id="caption"></span>
+      <figcaption lang="en">
+        <span id="caption"><span id="paper-caption"></span><span id="special-caption"></span></span>
         <span class="news-note" id="note"></span>
       </figcaption>
     </figure>
+    <small lang="en" class="entry-sticker-credit">Sticker adaptation by Yi Zou</small>
     <p id="instructions" class="visually-hidden">点按、回车或空格翻面，拖动或按 Shift 加方向键观察光影，Home 归位，左右键切换贴纸。</p>
     <span class="visually-hidden" id="announcement" aria-live="polite"></span>
     <button class="adjacent previous" id="previous" aria-label="上一枚贴纸" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>

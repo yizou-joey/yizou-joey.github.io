@@ -1,3 +1,5 @@
+import { trackPreviewPointer } from "../shared/preview-pointer.js";
+
 export function initializeServiceTooltip({
   document = globalThis.document,
   root = document,
@@ -12,7 +14,8 @@ export function initializeServiceTooltip({
 
   const finePointer = matchMedia("(hover: hover) and (pointer: fine)");
   const wideLayout = matchMedia("(min-width: 64em)");
-  const cleanups = [];
+  const pointer = trackPreviewPointer(document);
+  const cleanups = [pointer.release];
   const listen = (target, type, listener, options) => {
     target.addEventListener(type, listener, options);
     cleanups.push(() => target.removeEventListener(type, listener, options));
@@ -90,8 +93,8 @@ export function initializeServiceTooltip({
       // Keep the expanded connector until dragend (drop or cancellation).
       if (!entry.dragging) cancelPointerInteraction();
     });
-    listen(entry.link, "pointerenter", (event) => {
-      if (entry.dragging || event.pointerType === "touch" || !eligible()) return;
+    listen(entry.link, "pointermove", (event) => {
+      if (entry.pointer || entry.dragging || !pointer.moved || event.pointerType === "touch" || !eligible()) return;
       if (!occupied(entry)) entry.dismissed = false;
       entry.pointer = true;
       clearTimers();
@@ -131,32 +134,34 @@ export function initializeServiceTooltip({
     });
   });
 
-  const dismiss = () => {
+  const reset = () => {
+    cancelFocus();
+    entries.forEach((entry) => { entry.pointer = false; entry.overTooltip = false; });
+    hide(true);
+  };
+  listen(document, "keydown", (event) => {
+    // Explicit dismissal lasts until leave. A layout reset only needs a new move.
+    if (event.key !== "Escape") return;
     cancelFocus();
     entries.forEach((entry) => {
       if (occupied(entry)) entry.dismissed = true;
     });
     hide(true);
-  };
-  listen(document, "keydown", (event) => {
-    if (event.key === "Escape") dismiss();
   });
   listen(window, "scroll", () => {
     if (active?.dragging) return;
     if (focusFrame !== null) hide(true);
-    else dismiss();
+    else reset();
   }, { capture: true, passive: true });
-  listen(window, "resize", dismiss);
-  listen(window, "blur", () => {
-    dismiss();
-    entries.forEach((entry) => { entry.pointer = false; entry.overTooltip = false; });
-  });
-  listen(finePointer, "change", dismiss);
-  listen(wideLayout, "change", dismiss);
+  listen(window, "resize", reset);
+  listen(window, "blur", reset);
+  listen(window, "pagehide", reset);
+  listen(finePointer, "change", reset);
+  listen(wideLayout, "change", reset);
   return () => {
     cancelFocus();
     hide(true);
-    cleanups.forEach((cleanup) => cleanup());
+    cleanups.splice(0).forEach((cleanup) => cleanup());
     entries.forEach(({ tooltip }) => tooltip.classList.remove("is-open", "is-instant"));
   };
 }

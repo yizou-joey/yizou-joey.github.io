@@ -119,10 +119,16 @@ Optional fields determine the preview automatically:
   the conference link’s expanding underline.
 - `mascotCaption` (News) and `logoCaption` (Services): optional plain-text
   sticker captions in the viewer, falling back to the image description.
-  Use `Conference Year Type · Detail`, omitting the separator when there is
-  no detail. For example, `ISMAR 2026 Logo · Rooster` or `MMSys 2026 Logo`.
+  Write only `Conference Year Artwork`, e.g. `IEEE VR 2026 Sudal`,
+  `ISMAR 2026 Rooster` or `MMSys 2026 Logo`. The gallery uses that name.
+  The viewer keeps this caption on both sides and adds a separate corner
+  credit for the five adapted stickers. Finish names belong in the standalone study.
   Leave locations in the entry and personal reflections in `note`. Keep
   `mascotAlt` and `logoAlt` descriptive; they also label the native link.
+  For prints in `js/sticker-prints.js`, keep `caption` and `message` in
+  `tools/sticker/js/samples.js` aligned with the matching entry's caption and
+  note. The image build checks the offline copy by print ID. The Components
+  guide uses the `koala` and `otter` entries even after they move into history.
 - `certificate` (Services): `{ src, alt, caption?, thumbnail? }` pairs a landscape image with `logo`. Use a flattened public image with signatures and metadata removed. Keep the original PDF private.
 - `photos`: array of `{ src, alt, caption?, thumbnail? }` with public-relative sources.
   Entries with a blank source or alt are skipped. Valid photos replace the

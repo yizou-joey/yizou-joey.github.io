@@ -1,6 +1,9 @@
 import { measureEntry, placePreview } from "./entry-preview-layout";
 import { focusSticker, warmPrint } from "./entry-sticker";
 import { clearWarmImages, takeImage } from "./preview-images";
+import "../../tools/sticker/js/caption.js";
+
+declare const Sticker: { observeCaption(figure: HTMLElement): () => void };
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -106,13 +109,14 @@ function cancelAnims(target: Element): void {
   for (const a of target.getAnimations?.() ?? []) a.cancel();
 }
 
-export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLElement) => void): {
+export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLElement | null) => void): {
   open(row: HTMLElement, pointer: boolean, bias: number): void;
   isOpen: () => boolean;
 } {
   const grid = el("div", "entry-gallery-grid");
   const gallery = el("div", "entry-gallery", grid);
   const focus = el("figure", "entry-focus");
+  const credit = el("small", "entry-sticker-credit", "Sticker adaptation by Yi Zou");
   const svgNs = "http://www.w3.org/2000/svg";
   const closeSvg = document.createElementNS(svgNs, "svg");
   closeSvg.setAttribute("viewBox", "0 0 20 20");
@@ -144,10 +148,14 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
   let items: GalleryItem[] = [];
   let singleSource: HTMLImageElement | undefined;
   let sticker: ReturnType<typeof focusSticker>;
+  let stopCaption: (() => void) | undefined;
 
   const clearFocus = () => {
+    stopCaption?.();
+    stopCaption = undefined;
     sticker?.dispose();
     sticker = undefined;
+    credit.remove();
     focus.replaceChildren();
   };
 
@@ -195,10 +203,15 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
       nodes.push(caption);
     } else if (context) nodes.push(context);
     focus.replaceChildren(...nodes);
+    if (sticker) {
+      focus.after(credit);
+      if (cap) stopCaption = Sticker.observeCaption(focus);
+    }
     return sticker?.button ?? media ?? null;
   };
 
-  const resetViewer = (): void => {
+  const resetViewer = (landing: HTMLElement | null = null): void => {
+    if (!landing) originRow?.querySelector(".entry-preview.is-landing")?.classList.remove("is-landing", "is-visible");
     // Native close restores focus synchronously. Escape alone doesn't mean
     // the user switched from pointing to keyboard navigation.
     if (trigger && dialog.hasAttribute("data-pointer")) {
@@ -223,6 +236,7 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
     const target = trigger;
     trigger = null;
     target?.focus({ preventScroll: true });
+    onReturn(landing);
   };
 
   const unavailable = () => {
@@ -329,8 +343,7 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
       peek?.classList.remove("is-visible");
       return;
     }
-    resetViewer();
-    if (row && peek?.classList.contains("is-visible")) onReturn(row);
+    resetViewer(peek?.classList.contains("is-visible") ? row : null);
   };
 
   const stepOut = () => {
@@ -341,6 +354,11 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
 
   const invalidateOrigin = () => { if (dialog.open) layoutChanged = true; };
   window.addEventListener("resize", invalidateOrigin, { signal });
+  window.addEventListener("pagehide", () => {
+    // Finish a pending dismissal before freezing. A return to the gallery
+    // leaves the viewer open and has no thumbnail to hand back to the row.
+    if (closing && !activePrint) resetViewer();
+  }, { signal });
   document.fonts.addEventListener("loadingdone", invalidateOrigin, { signal });
   dialog.addEventListener("animationend", event => {
     // WebKit can report an empty pseudoElement for ::backdrop. The caption
@@ -359,11 +377,7 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
   dialog.addEventListener("cancel", (e) => {
     // Repeated Escape or Back can bypass preventDefault. Release the viewer
     // now, before another row can open, even if a previous exit is in flight.
-    if (!e.cancelable) {
-      originRow?.querySelector(".entry-preview.is-landing")?.classList.remove("is-landing", "is-visible");
-      resetViewer();
-      return;
-    }
+    if (!e.cancelable) return resetViewer();
     e.preventDefault();
     void stepOut();
   }, { signal });

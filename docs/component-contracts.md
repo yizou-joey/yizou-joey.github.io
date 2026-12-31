@@ -55,6 +55,15 @@ selection.
 an existing layout container.
 An intentional wrapper must not duplicate a component's own rail.
 
+- Hover input: `@site/components/shared/preview-pointer` samples non-touch
+  viewport coordinates once per document, including inside the dialog. Each
+  consumer releases its subscription on teardown. News, Services annotations
+  and Selected Projects keep separate display state. A boundary event can
+  cancel stale work; only movement can begin a hover. WebKit can send a
+  same-position move after scrolling, and a first real move can have zero
+  `movementX` and `movementY`. Preserve keyboard focus and explicit taps.
+  Clear entry previews and service annotations on `pagehide`: a page can
+  enter the back/forward cache without losing focus or scrolling.
 - Publications: `#publications-list` contains a static `PublicationList`; an
   adjacent hidden island mounts its controller using the list's `rootId`.
   Preserve selection props, row selectors, preview templates, and the native
@@ -108,8 +117,10 @@ An intentional wrapper must not duplicate a component's own rail.
   One native dialog keeps the same circular button
   throughout. Its accessible name changes from `Close viewer` to `Back to gallery`
   for a selected print; the centered SVG is decorative.
-  On final dismissal the viewer hands the original visible thumbnail back to
-  the row controller, which owns hover retention and the cancellable fade.
+  Every final dismissal restores trigger focus and calls the row controller
+  with the landing row or `null`. Only a visible landing gets the return hold.
+  Finish an in-flight dismissal on `pagehide` without a return hold. Keep
+  an open selection or a return to the gallery inside the viewer.
   Repeated platform dismissals can produce a non-cancelable `cancel` event.
   Release the dialog immediately in that case. An interrupted flight must
   never close a new selection or leave its old thumbnail hidden.
@@ -119,7 +130,10 @@ An intentional wrapper must not duplicate a component's own rail.
   fade out without scrolling if its row has left the viewport. Navigation keys,
   not modifiers or Escape, switch a pointer-opened viewer to keyboard focus.
   Omit failed prints, show one surviving image directly and retain notes when
-  no image remains. Short viewports reserve space for the fixed close button.
+  no image remains. `tools/sticker/js/caption.js` observes the figure and
+  caption contents, including changes from font loading. It adds a tab stop
+  only for overflow. With `data-scroll-print`, the dialog scrolls the whole
+  print above its reserved footer. Disconnect on selection change or dismissal.
   The `entrypreview` event cancels an outstanding publication preview.
 - Services: the island container encloses `ServiceList`, which supplies exactly
   one `.service-list` rail. Do not put the same class on both. Service inline

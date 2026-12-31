@@ -13,7 +13,7 @@ export default [
     note: "See you in Melbourne!",
     mascot: "files/generated/logos/ieee-vr-27-mascot-sticker.webp",
     mascotAlt: "The IEEE VR 2027 koala wearing a VR headset",
-    mascotCaption: "IEEE VR 2027 Mascot · Koala",
+    mascotCaption: "IEEE VR 2027 Koala",
   },
   {
     date: "2026-03-25",
@@ -24,8 +24,8 @@ export default [
     text: "Our **[DodgeUI](dodgeui.html)** poster won the Best Poster Award at IEEE VR 2026!",
     note: "Sincere thanks to all my collaborators! Appreciated everyone who came by and chatted :)",
     mascot: "files/generated/logos/ieee-vr-26-mascot-sticker.webp",
-    mascotAlt: "Sudal-E, the otter mascot of IEEE VR 2026",
-    mascotCaption: "IEEE VR 2026 Mascot · Sudal-E, the Otter",
+    mascotAlt: "Sudal, the otter mascot of IEEE VR 2026",
+    mascotCaption: "IEEE VR 2026 Sudal",
   },
   {
     date: "2026-01",
@@ -33,9 +33,9 @@ export default [
     venueText: "IEEE VR 2026",
     venueUrl: "https://ieeevr.org/2026/",
     text: "Our [NIDIT Workshop Paper](contextual-recovery.html) and one [Poster](dodgeui.html) were accepted to **IEEE VR 2026**!",
-    note: "See you at Daegu!",
+    note: "See you in Daegu!",
     mascot: "files/generated/logos/ieee-vr-26-logo-sticker.webp",
-    mascotAlt: "IEEE VR 2026 logo",
-    mascotCaption: "IEEE VR 2026 Logo",
+    mascotAlt: "IEEE VR 2026 wordmark with Daegu, Korea below",
+    mascotCaption: "IEEE VR 2026 Wordmark",
   },
 ];

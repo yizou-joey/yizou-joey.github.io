@@ -312,7 +312,9 @@ async function checkEntryPreviews(page, route, touch) {
     if (await sticker.count()) {
       const alt = await sticker.getAttribute("alt");
       const caption = await sticker.getAttribute("data-caption") || alt;
+      const adapted = await dialog.locator(".entry-sticker-turn").count();
       assert.equal(await dialog.locator("figcaption > span").innerText(), caption);
+      assert.equal(await dialog.locator(".entry-sticker-credit:visible").count(), adapted);
       assert.equal(await dialog.locator(".entry-focus img").getAttribute("alt"), caption === alt ? "" : alt);
     }
   };
@@ -556,6 +558,8 @@ async function checkEntryPreviews(page, route, touch) {
         const original = page.viewportSize();
         await page.setViewportSize({ ...original, width: 900 });
         for (const row of await page.locator("#design-news .news-entry:has(.entry-sticker)").all()) {
+          // Centering successive dates can put them at identical coordinates.
+          await page.mouse.move(4, 4);
           await center(row);
           await row.locator("time").hover({ position: { x: 6, y: 7 } });
           const peek = row.locator(".entry-preview.is-visible");

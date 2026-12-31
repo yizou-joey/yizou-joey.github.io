@@ -13,8 +13,8 @@ export default function DesignMaterialPage() {
     <section className="design-section" id="material">
       <div className="design-demo-grid design-material">
         <figure className="design-demo">
-          <img className="news-mascot-sticker" src="/files/generated/logos/ieee-vr-26-mascot-sticker.webp" width="80" height="80" alt="IEEE VR otter mascot sticker" />
-          <figcaption><strong>Sticker</strong><br />The paper front has a white edge and a soft shadow. <a className="inline-link" href="/design-components.html#design-news">Open the otter in News</a> and flip it to see the pearlescent waves.</figcaption>
+          <img className="news-mascot-sticker" src="/files/generated/logos/ieee-vr-26-mascot-sticker.webp" width="80" height="80" alt="Sudal, the otter mascot of IEEE VR 2026" />
+          <figcaption><strong>Sticker</strong><br />The paper front has a white edge and a soft shadow. <a className="inline-link" href="/design-components.html#design-news">Open Sudal in News</a> and flip the sticker to see the pearlescent waves.</figcaption>
         </figure>
         <figure className="design-demo"><img src="/files/generated/projects/dodgeui.webp" width="960" height="540" alt="Illustration of the DodgeUI research project" /><figcaption><strong>Research Image</strong><br />Imagery supports the research narrative</figcaption></figure>
         <div className="design-demo"><span className="design-award">Best Poster Award</span><p>Semantic emphasis, not a decorative accent.</p></div>

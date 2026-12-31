@@ -9,10 +9,10 @@
   const renderer = Sticker.createRenderer(surface, materials, () => {
     if (!active) return;
     bind();
-    if (closing) sheet.redraw();
+    if (landing) sheet.redraw();
   });
   const flightOptions = { duration: 340, easing: "cubic-bezier(0.22, 1, 0.36, 1)" };
-  let active, opening, closing, landing, sheet, settings, backend;
+  let active, opening, landing, sheet, settings, backend, stopCaption;
   let drawMs = 0, drawCount = 0;
 
   function readSettings() {
@@ -52,7 +52,7 @@
   }
   function changeSettings(rebind) {
     readSettings();
-    if (!active || closing) {
+    if (!active || landing) {
       if (rebind) $("metrics").textContent = "打开大图后测量";
       return;
     }
@@ -81,13 +81,19 @@
     $("previous").disabled = $("next").disabled = single;
   }
   function show(item, fromPointer) {
+    // The native close event can arrive after a new activation.
+    if (!viewer.open && active) resetViewer();
     opening?.cancel();
     opening = null;
+    stopCaption?.();
     sheet?.destroy();
     if (active) active.button.removeAttribute("aria-expanded");
     active = item;
     item.button.setAttribute("aria-expanded", "true");
-    $("caption").textContent = item.caption;
+    const caption = finish => `${item.caption} ·\u00a0${finish.replaceAll(" ", "\u00a0")}`;
+    $("paper-caption").textContent = caption("Paper Relief");
+    $("special-caption").textContent = caption(item.finish);
+    viewer.setAttribute("aria-label", item.caption);
     $("note").textContent = item.message || "";
     sticker.setAttribute("aria-label", `${item.name} · 翻面，正面纸质压凸，背面${item.special}`);
     sticker.style.aspectRatio = `${item.sample.width} / ${item.sample.height}`;
@@ -100,6 +106,7 @@
       viewer.showModal();
     }
     refreshNavigation();
+    stopCaption = Sticker.observeCaption(sticker.closest("figure"));
     if (entering && fromPointer && !reduce.matches) {
       opening = flight.animate([{ transform: originPose() }, { transform: "none" }], flightOptions);
     }
@@ -114,39 +121,44 @@
     bind();
   }
   function next(step) {
-    if (!active || closing) return;
+    if (!active || landing) return;
     const available = items.filter(item => item.sample);
     if (available.length < 2) return;
     const index = (available.indexOf(active) + step + available.length) % available.length;
     show(available[index], false);
   }
-  async function close(animate) {
-    if (!active || closing) return;
-    closing = true;
-    const startPose = getComputedStyle(flight).transform;
+  function resetViewer() {
+    if (!active) return;
     opening?.cancel();
-    opening = null;
-    if (animate && !reduce.matches) {
-      viewer.classList.add("is-closing");
-      const destination = active.thumb.getBoundingClientRect();
-      const visible = destination.bottom > 0 && destination.top < innerHeight;
-      landing = flight.animate([{ transform: startPose }, visible ? { transform: originPose() } : { opacity: 0 }], flightOptions);
-      sheet.leave(visible ? landing : null);
-      await landing.finished.catch(() => {});
-      landing = null;
-    }
+    landing?.cancel();
+    opening = landing = null;
+    stopCaption();
+    stopCaption = null;
     sheet.destroy();
     sheet = null;
     stopped();
     active.button.removeAttribute("aria-expanded");
-    viewer.close();
+    active = null;
+    if (viewer.open) viewer.close();
     adjust.open = false;
     viewer.classList.remove("is-closing");
     renderer.clear();
     $("bench").append(tuning);
     $("bench").style.minHeight = "";
-    active = null;
-    closing = false;
+  }
+  async function close(animate) {
+    if (!active || landing) return;
+    if (!animate || reduce.matches) return resetViewer();
+    const startPose = getComputedStyle(flight).transform;
+    opening?.cancel();
+    viewer.classList.add("is-closing");
+    const destination = active.thumb.getBoundingClientRect();
+    const visible = destination.bottom > 0 && destination.top < innerHeight;
+    const exit = flight.animate([{ transform: startPose }, visible ? { transform: originPose() } : { opacity: 0 }], flightOptions);
+    landing = exit;
+    sheet.leave(visible ? exit : null);
+    await exit.finished.catch(() => {});
+    if (landing === exit) resetViewer();
   }
 
   $("dismiss").addEventListener("click", e => close(e.detail > 0));
@@ -158,11 +170,15 @@
     event.currentTarget.textContent = dark ? "浅色背景" : "深色背景";
   });
   viewer.addEventListener("cancel", event => {
+    if (!event.cancelable) return resetViewer();
     event.preventDefault();
     if (adjust.open) {
       adjust.open = false;
       sticker.focus({ preventScroll: true });
     } else close(false);
+  });
+  viewer.addEventListener("close", () => {
+    if (!viewer.open) resetViewer();
   });
   viewer.addEventListener("click", event => {
     if (event.target !== viewer) return;

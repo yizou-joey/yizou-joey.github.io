@@ -12,7 +12,7 @@
     if (closing) sheet.redraw();
   });
   const flightOptions = { duration: 340, easing: "cubic-bezier(0.22, 1, 0.36, 1)" };
-  let active, opening, closing, landing, sheet, caption, settings, backend;
+  let active, opening, closing, landing, sheet, settings, backend;
   let drawMs = 0, drawCount = 0;
 
   function readSettings() {
@@ -87,8 +87,9 @@
     if (active) active.button.removeAttribute("aria-expanded");
     active = item;
     item.button.setAttribute("aria-expanded", "true");
-    caption?.destroy();
-    caption = Sticker.mountCaption($("caption"), item.id, item.caption);
+    const caption = finish => `${item.caption} ·\u00a0${finish.replaceAll(" ", "\u00a0")}`;
+    $("paper-caption").textContent = caption("Paper Relief");
+    $("special-caption").textContent = caption(item.finish);
     viewer.setAttribute("aria-label", item.caption);
     $("note").textContent = item.message || "";
     sticker.setAttribute("aria-label", `${item.name} · 翻面，正面纸质压凸，背面${item.special}`);
@@ -109,10 +110,7 @@
       button: sticker, flight, surface, edge: $("paper-edge"), viewer, sample: item.sample, draw,
       defaults: materials.defaults, reduced: reduce, opening,
       ignorePointer: event => adjust.contains(event.target),
-      onFace: back => {
-        caption.onFace(back);
-        $("announcement").textContent = `${item.name} · ${back ? item.special : "纸质压凸"}`;
-      },
+      onFace: back => { $("announcement").textContent = `${item.name} · ${back ? item.special : "纸质压凸"}`; },
       onStart: () => { $("metrics").textContent = `${backend} · 更新中`; },
       onStop: stopped
     });
@@ -128,7 +126,6 @@
   async function close(animate) {
     if (!active || closing) return;
     closing = true;
-    caption.destroy();
     const startPose = getComputedStyle(flight).transform;
     opening?.cancel();
     opening = null;

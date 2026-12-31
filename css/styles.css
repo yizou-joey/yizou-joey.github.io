@@ -2252,8 +2252,9 @@ html:has(dialog.entry-viewer[open]) { overflow: hidden; scrollbar-gutter: stable
 .entry-focus figcaption > span { max-width: 52ch; text-align: center; font-family: var(--font-sans); font-size: 0.875rem; line-height: 1.45; color: var(--entry-caption-color); }
 .entry-focus .news-note { margin: 0; max-width: 42ch; text-align: center; color: var(--color-ink); max-height: 24dvh; overflow-y: auto; }
 .entry-focus > .news-note:only-child { font-size: 1.125rem; max-height: 72dvh; }
-.entry-focus > :is(figcaption, .news-note) { animation: memory-paper-in 240ms 80ms backwards; }
-.entry-viewer[data-view="returning"] .entry-focus > :is(figcaption, .news-note) {
+.entry-focus > :is(figcaption, .news-note),
+.entry-viewer > .entry-sticker-credit { animation: memory-paper-in 240ms 80ms backwards; }
+.entry-viewer[data-view="returning"] :is(.entry-focus > figcaption, .entry-focus > .news-note, .entry-sticker-credit) {
   animation: none;
   opacity: 0;
   transition: opacity 140ms ease;
@@ -2284,7 +2285,7 @@ html:has(dialog.entry-viewer[open]) { overflow: hidden; scrollbar-gutter: stable
 .entry-viewer[open] .memory-close { animation: memory-close-in 140ms ease both; }
 .entry-viewer.is-closing { pointer-events: none; }
 .entry-viewer.is-closing:not(.is-landing),
-.entry-viewer.is-landing .entry-focus > :is(figcaption, .news-note),
+.entry-viewer.is-landing :is(.entry-focus > figcaption, .entry-focus > .news-note, .entry-sticker-credit),
 .entry-viewer.is-closing::backdrop { animation: memory-viewer-out calc(var(--entry-flight-ms) * 1ms) ease forwards; }
 .entry-viewer.is-closing .memory-close { animation: memory-close-out 140ms ease forwards; }
 @keyframes memory-close-in {

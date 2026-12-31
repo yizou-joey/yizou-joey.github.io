@@ -121,8 +121,8 @@ Optional fields determine the preview automatically:
   sticker captions in the viewer, falling back to the image description.
   Write only `Conference Year Artwork`, e.g. `IEEE VR 2026 Sudal`,
   `ISMAR 2026 Rooster` or `MMSys 2026 Logo`. The gallery uses that name.
-  For the five adapted prints, the focused viewer appends the visible finish
-  (e.g. ` · Paper Relief`) and supplies the adaptation note on both sides.
+  The viewer keeps this caption on both sides and adds a separate corner
+  credit for the five adapted stickers. Finish names belong in the standalone study.
   Leave locations in the entry and personal reflections in `note`. Keep
   `mascotAlt` and `logoAlt` descriptive; they also label the native link.
 - `certificate` (Services): `{ src, alt, caption?, thumbnail? }` pairs a landscape image with `logo`. Use a flattened public image with signatures and metadata removed. Keep the original PDF private.

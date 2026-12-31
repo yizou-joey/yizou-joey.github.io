@@ -4,6 +4,7 @@
   font-display: swap;
 }
 .flip-study {
+  --entry-caption-color: #65635e;
   --accent: #8b4222;
   --ground: #eeede8;
   --color-muted: #65635d;
@@ -12,6 +13,7 @@
   --cast-shadow: rgb(36 32 28 / 12%);
 }
 .flip-study[data-theme="dark"] {
+  --entry-caption-color: #a6a39e;
   color-scheme: dark;
   --color-page-bg: #191919;
   --color-ink: #e7e5e2;
@@ -138,6 +140,7 @@ html:has(#viewer.preserve-gutter[open]) { scrollbar-gutter: stable; }
   -webkit-tap-highlight-color: transparent;
 }
 #flight, #surface, #surface canvas { display: block; width: 100%; height: 100%; pointer-events: none; }
+#surface canvas { object-fit: contain; }
 #flight, #surface { position: relative; }
 #surface { backface-visibility: visible; }
 #paper-edge {
@@ -148,9 +151,28 @@ html:has(#viewer.preserve-gutter[open]) { scrollbar-gutter: stable; }
   border-radius: 1px;
   opacity: 0;
 }
-#viewer figcaption { display: grid; justify-items: center; gap: 12px; text-align: center; max-width: 100%; flex: none; }
-#caption { max-width: 52ch; font-size: .875rem; line-height: 1.45; color: #65635e; }
-[data-theme="dark"] #caption { color: #a6a39e; }
+#viewer figcaption { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; max-width: 100%; flex: none; }
+#caption {
+  display: grid;
+  flex: none;
+  align-items: center;
+  max-width: 52ch;
+  min-width: 0;
+  font-size: .875rem;
+  line-height: 1.45;
+  color: var(--entry-caption-color);
+  text-wrap: balance;
+}
+/* The study compares finishes. Reserve both labels so turning never moves the sheet. */
+#caption > span { grid-area: 1 / 1; }
+#sticker[data-side="special"] + figcaption #paper-caption,
+#sticker:not([data-side="special"]) + figcaption #special-caption { visibility: hidden; }
+/* Keep the credit below Adjust, or beside it in a short window. */
+#viewer .entry-sticker-credit { --credit-top: 60px; }
+@container sticker-viewer (height < 440px) and (width <= 42.5rem) {
+  #viewer .entry-sticker-credit { --credit-top: 24px; --credit-right: 100px; }
+}
+#adjust[open] ~ .entry-sticker-credit { display: none; }
 .news-note { max-width: 42ch; font: .84375rem/1.35 "Local Shantell Sans", cursive; }
 .news-note:empty { display: none; }
 #viewer svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
@@ -198,11 +220,11 @@ html:has(#viewer.preserve-gutter[open]) { scrollbar-gutter: stable; }
 #adjust[open] ~ .previous { left: calc(50% - 108px); }
 #adjust[open] ~ .next { right: calc(50% - 108px); }
 @media (prefers-reduced-motion: no-preference) {
-  #viewer[open]::backdrop, #viewer[open] figcaption { animation: appear 200ms ease; }
+  #viewer[open]::backdrop, #viewer[open] :is(figcaption, .entry-sticker-credit) { animation: appear 200ms ease; }
   #viewer .memory-close { transition: scale 120ms ease; animation: close-in 140ms ease; }
   #viewer .memory-close:active { scale: 0.94; }
   #viewer.is-closing::backdrop { animation: disappear 340ms ease both; }
-  #viewer.is-closing figcaption, #viewer.is-closing .adjacent, #viewer.is-closing details { animation: disappear 140ms ease both; }
+  #viewer.is-closing :is(figcaption, .entry-sticker-credit, .adjacent, details) { animation: disappear 140ms ease both; }
   #viewer.is-closing .memory-close { animation: close-out 140ms ease both; }
   @keyframes appear { from { opacity: 0; } }
   @keyframes disappear { to { opacity: 0; } }
@@ -251,6 +273,9 @@ html:has(#viewer.preserve-gutter[open]) { scrollbar-gutter: stable; }
   #tuning legend { width: 100%; }
   #tuning fieldset { column-gap: 10px; }
   .tuning-ranges { gap: 14px; }
+}
+/* Enlarged captions also need the full width between the side controls. */
+@container sticker-viewer (width <= 33.75rem) {
   #viewer .adjacent { top: auto; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
   .previous { left: 18vw; }
   .next { right: 18vw; }

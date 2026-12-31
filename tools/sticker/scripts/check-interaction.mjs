@@ -71,22 +71,28 @@ try {
 
   await page.click("[data-id=koala]");
   await settle();
-  for (const id of ["koala", "otter", "vr", "rooster", "bridge"]) {
+  const credit = page.locator("#viewer > .entry-sticker-credit");
+  const caption = async () => (await page.locator("#caption").innerText()).replace(/\s+/g, " ");
+  const finishes = { koala: "Iridescent Lenses", otter: "Pearlescent Ink", vr: "Blue Foil",
+    rooster: "Ceramic Glaze", bridge: "Brushed Silver" };
+  for (const [id, finish] of Object.entries(finishes)) {
     assert.equal(await page.locator("#collection [aria-expanded=true]").getAttribute("data-id"), id);
     assert.equal(await side(), "paper");
     assert.equal(await facing(), 1);
     assert.equal(await page.locator("#surface canvas").count(), 1);
-    assert.equal(await page.locator("#caption .entry-sticker-finish").innerText(), "Paper Relief");
+    const artwork = await page.locator("#viewer").getAttribute("aria-label");
+    assert.equal(await caption(), `${artwork} · Paper Relief`);
+    assert.equal(await credit.innerText(), "Sticker adaptation by Yi Zou");
+    const before = await credit.boundingBox();
+    const label = await page.locator("#caption").boundingBox();
     await page.click("#sticker");
     await settle();
     assert.equal(await side(), "special");
+    assert.equal(await caption(), `${artwork} · ${finish}`);
+    assert.deepEqual(await credit.boundingBox(), before);
+    assert.deepEqual(await page.locator("#caption").boundingBox(), label);
     assert.ok(await facing() < -0.95, `${id}: back lost its mirror orientation`);
     if (id === "otter") {
-      await page.locator(".entry-sticker-mark").hover();
-      await page.locator(".entry-sticker-credit").waitFor();
-      await page.keyboard.press("Escape");
-      assert(await page.locator("#viewer").isVisible(), "Escape dismisses only the adaptation note");
-      assert.equal(await page.locator(".entry-sticker-credit").isVisible(), false);
       for (const x of [400, 960, 680]) {
         await page.mouse.move(x, 400);
         await settle();
@@ -96,6 +102,15 @@ try {
       await page.keyboard.press("Home");
       await settle();
       assert.equal(await facing(), -1);
+      await page.setViewportSize({ width: 568, height: 320 });
+      await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+      const text = await page.locator("#viewer figcaption").boundingBox();
+      for (const control of ["#previous", "#next"]) {
+        assert((await page.locator(control).boundingBox()).y > text.y + text.height,
+          "Navigation leaves enlarged captions clear in landscape");
+      }
+      await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
+      await page.setViewportSize({ width: 1360, height: 900 });
     }
     await page.keyboard.press("ArrowRight");
     await settle();
@@ -152,7 +167,7 @@ try {
     do {
       await new Promise(requestAnimationFrame);
       const angle = Number(surface.style.transform.match(/rotateY\(([^d]+)deg\)/)?.[1] || 0);
-      const finish = document.querySelector("#caption .entry-sticker-finish").textContent;
+      const finish = document.getElementById("caption").innerText.split("·").at(-1).trim().replace(/\s+/g, " ");
       frames.push({ angle, side: sticker.dataset.side, finish });
     } while (frames.length < 300 && !document.getElementById("metrics").textContent.endsWith("已停帧"));
     return frames;
@@ -197,7 +212,19 @@ try {
   await settle();
   assert.equal(await side(), "special");
   assert.ok(await facing() < -0.95);
+  for (const [width, height] of [[390, 844], [320, 568], [568, 320], [844, 390]]) {
+    await page.setViewportSize({ width, height });
+    const clear = await credit.evaluate(el => {
+      const rect = el.getBoundingClientRect();
+      return rect.top >= 0 && rect.right <= innerWidth && ["#adjust", "#sticker", "#next", "#dismiss"].every(selector => {
+        const other = document.querySelector(selector).getBoundingClientRect();
+        return rect.bottom < other.top || other.bottom < rect.top || rect.right < other.left || other.right < rect.left;
+      });
+    });
+    assert(clear, `The credit leaves the drawing and controls clear at ${width}×${height}`);
+  }
   await page.tap("#adjust summary");
+  assert(!await credit.isVisible(), "Tuning uses the space normally occupied by the credit");
   for (const [width, height] of [[390, 844], [320, 568], [844, 390]]) {
     await page.setViewportSize({ width, height });
     const overlap = await page.evaluate(() => {
@@ -208,6 +235,7 @@ try {
     assert.equal(overlap, false, `tuning panel covers sticker at ${width}×${height}`);
   }
   await page.keyboard.press("Escape");
+  assert(await credit.isVisible(), "Closing the tuning panel restores the credit");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await settle();
   assert.equal(await facing(), -1);

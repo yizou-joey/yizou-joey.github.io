@@ -36,7 +36,7 @@ export default function DesignComponentsPage() {
         <ul id="design-news" className="news-list" data-content-rendered="static">
           {newestFirst(news).slice(0, 2).map((entry, index) => <NewsItem key={index} entry={entry} />)}
         </ul>
-        <p className="design-rule">Hover over or tap the date or text to reveal the thumbnail. Open the sticker, then tap it to turn it over. Move the pointer or drag to change the light. Enter or Space switches sides directly. The caption names the finish on the visible side. Hover over, focus or tap the asterisk for the adaptation note. Escape dismisses the note first.</p>
+        <p className="design-rule">Hover over or tap the date or text to reveal the thumbnail. Open the sticker, then tap it to turn it over. Move the pointer or drag to change the light. Enter or Space switches sides directly. The artwork name and handwritten note stay below the sticker. The credit in the corner applies to both sides.</p>
         <p className="design-rule">Project links open in this tab. Their text and underline take the publication’s venue color on hover, focus or press.</p>
       </div>
       <div className="design-example" id="photo-preview">

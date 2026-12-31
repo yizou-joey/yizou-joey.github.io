@@ -14,18 +14,15 @@ const mascots = news.filter(entry => entry.mascot && !entry.photos?.length).map(
 const singles = services.filter(entry => entry.logo && !entry.certificate).map(entry => entry.logo);
 const samples = [paired, ...singles, ...mascots];
 assert.equal(new Set(samples).size, 5, "Expected five distinct homepage stickers");
-const finishes = {
-  "IEEE VR 2027 Koala": "Iridescent Lenses",
-  "IEEE VR 2026 Sudal": "Pearlescent Ink",
-  "IEEE VR 2026 Wordmark": "Blue Foil",
-  "ISMAR 2026 Rooster": "Ceramic Glaze",
-  "MMSys 2026 Logo": "Brushed Silver",
-};
+const titles = ["IEEE VR 2027 Koala", "IEEE VR 2026 Sudal", "IEEE VR 2026 Wordmark",
+  "ISMAR 2026 Rooster", "MMSys 2026 Logo"];
 
 const viewer = "dialog.entry-viewer[open]";
 const turn = `${viewer} .entry-focus button.entry-sticker-turn`;
 const sheet = `${turn} .entry-sticker-sheet`;
-const caption = `${viewer} .entry-sticker-caption`;
+const caption = `${viewer} figcaption > span`;
+const credit = `${viewer} > .entry-sticker-credit`;
+const byline = "Sticker adaptation by Yi Zou";
 const material = src => `/${src.replace(/\.webp$/, ".material.webp")}`;
 const waitForResource = (page, path) => page.waitForFunction(path =>
   performance.getEntriesByType("resource").some(entry => new URL(entry.name).pathname.includes(path)), path);
@@ -40,128 +37,46 @@ async function waitForSide(page, back) {
   }, { sheet, back });
 }
 
-async function checkCredit(page, touch) {
-  const label = page.locator(caption);
-  const mark = label.getByRole("button", { name: "About this adaptation" });
-  const tip = label.locator(".entry-sticker-credit");
-  const finish = label.locator(".entry-sticker-finish");
-  const before = await label.boundingBox();
-  assert(await mark.evaluate(button => {
-    const mark = button.getBoundingClientRect();
-    const text = button.previousElementSibling.getBoundingClientRect();
-    const line = button.closest(".entry-sticker-caption").getBoundingClientRect();
-    const y = mark.top + mark.height / 2;
-    const hits = x => button.contains(document.elementFromPoint(x, y));
-    return !hits(text.right - 0.5) && hits(mark.left + mark.width / 2) &&
-      Math.abs(y - line.top - line.height / 2) < 1;
-  }), "The centered asterisk must leave the last letter outside its target");
-  const shown = async () => {
-    await label.locator(".entry-sticker-mark[aria-expanded=true]").waitFor();
-    assert.equal(await tip.textContent(), "My unofficial adaptation, for display only.");
-    assert.deepEqual(await label.boundingBox(), before, "The note must not move the caption");
-    assert(await tip.evaluate(el => {
-      const button = el.previousElementSibling, caption = el.closest(".entry-sticker-caption");
-      const a = button.getBoundingClientRect(), b = el.getBoundingClientRect();
-      const base = getComputedStyle(caption), style = getComputedStyle(el);
-      return [getComputedStyle(button.firstElementChild), style].every(s =>
-        s.fontFamily === base.fontFamily && s.fontSize === base.fontSize && s.fontWeight === base.fontWeight &&
-        s.color === base.color) && style.borderWidth === "0px" && style.outlineStyle === "none" &&
-        style.boxShadow !== "none" && b.left >= 0 && b.right <= innerWidth &&
-        (b.bottom <= caption.getBoundingClientRect().top ||
-          (b.left > a.right && Math.abs(b.top + b.bottom - a.top - a.bottom) < 2));
-    }), "Note must match the caption and sit alongside or above it");
-  };
-  const dismissed = async () => {
-    await label.locator(".entry-sticker-mark[aria-expanded=false]").waitFor();
-    assert.equal(await tip.isVisible(), false);
-    assert.equal(await page.locator(turn).getAttribute("aria-pressed"), "true", "Note leaves the reverse in view");
-  };
-  if (touch) {
-    await mark.tap();
-    await shown();
-    await finish.tap();
-    await dismissed();
-    // Reopen before the previous pointer-leave grace period would expire.
-    await mark.tap();
-    await page.waitForTimeout(220);
-    await shown();
-    await finish.tap();
-    await dismissed();
-    return;
-  }
-  const words = await finish.boundingBox();
-  await page.mouse.move(words.x + words.width - 1, words.y + words.height / 2);
-  await page.waitForTimeout(220);
-  await dismissed();
-  await mark.click();
-  await page.keyboard.press("Escape");
-  await page.waitForTimeout(220);
-  await dismissed();
-  await finish.hover();
-  await mark.hover();
-  await shown();
-  await tip.hover();
-  await page.waitForTimeout(220);
-  await shown();
-  await page.keyboard.press("Escape");
-  await dismissed();
-  await page.mouse.move(2, 2);
-  await page.locator(turn).press("Tab");
-  await shown();
-  assert(await mark.evaluate(el => el.matches(":focus-visible") && getComputedStyle(el).outlineStyle !== "none"));
-  await page.keyboard.press("Escape");
-  await dismissed();
-  await page.keyboard.press("Enter");
-  await shown();
-  await page.keyboard.press("Tab");
-  await dismissed();
-  assert(await page.locator(`${viewer} .memory-close:focus`).count());
+async function checkCredit(page, corner) {
+  const text = page.locator(credit);
+  assert.equal(await text.innerText(), byline);
+  const placement = await text.evaluate(el => {
+    const viewer = el.closest("dialog");
+    const bounds = viewer.getBoundingClientRect();
+    const box = el.getBoundingClientRect();
+    const art = viewer.querySelector("figure").getBoundingClientRect();
+    const close = viewer.querySelector(".memory-close").getBoundingClientRect();
+    const style = getComputedStyle(el), base = getComputedStyle(viewer.querySelector("figcaption > span"));
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    if (style.fontFamily !== base.fontFamily || style.color !== base.color || style.fontWeight !== "400" ||
+        style.textAlign !== "right" || parseFloat(style.fontSize) !== 0.75 * rem) return "wrong type";
+    if (el.tabIndex >= 0 || viewer.querySelector("figcaption :is(button, [popover])")) return "interactive";
+    if (box.left < bounds.left || Math.abs(bounds.right - box.right - 24) > 1 ||
+        el.scrollWidth > box.width + 1 || art.bottom > close.top) return "overflow";
+    if (Math.abs(box.top - bounds.top - 24) < 1 && box.bottom < art.top) return "top";
+    if (Math.abs(bounds.bottom - box.bottom - 24) < 1 && box.left > close.right) return "bottom";
+    return "overlap";
+  });
+  assert.equal(placement, corner, `Sticker credit at ${page.viewportSize().width}px`);
 }
 
 async function checkCreditLayout(page) {
   const viewport = page.viewportSize();
-  const trigger = page.locator(".news-entry:has(.entry-sticker) .entry-trigger").first();
-  const mark = page.locator(`${caption} .entry-sticker-mark`);
-  const tip = page.locator(`${caption} .entry-sticker-credit`);
+  // Use the longest handwritten note while resizing the open viewer.
+  const trigger = page.locator(".news-entry:has(.entry-sticker) .entry-trigger").nth(1);
   await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "dark" });
   await trigger.press("Enter");
   await page.locator(sheet).waitFor();
-  await mark.hover();
-  await tip.waitFor();
-  await page.keyboard.press("Escape");
-  await page.keyboard.press("Escape");
-  await page.locator(viewer).waitFor({ state: "hidden" });
-  await trigger.press("Enter");
-  await page.locator(sheet).waitFor();
-  await page.waitForTimeout(220);
-  assert(!await tip.isVisible(), "Reopening under a stationary pointer cannot show the note");
-  const box = await mark.boundingBox();
-  await page.mouse.move(box.x + 1, box.y + box.height / 2);
-  await tip.waitFor();
-  await page.mouse.move(2, 2);
-  await tip.waitFor({ state: "hidden" });
-
   await page.locator(turn).press("Enter");
   await waitForSide(page, true);
-  await page.locator(turn).press("Tab");
-  await tip.waitFor();
-  for (const [width, fontSize, expected] of [[1280, 16, "right"], [720, 16, "wrapped"],
-    [720, 24, "above"], [320, 16, "above"], [320, 32, "above"]]) {
-    await page.setViewportSize({ width, height: 768 });
-    const layout = await tip.evaluate((el, fontSize) => {
-      document.documentElement.style.fontSize = `${fontSize}px`;
-      const caption = el.closest(".entry-sticker-caption");
-      const a = el.previousElementSibling.getBoundingClientRect(), b = el.getBoundingClientRect();
-      const note = caption.nextElementSibling.getBoundingClientRect();
-      if (!b.width || b.left < 0 || b.right > innerWidth || el.scrollWidth > b.width + 1 ||
-          b.top < 0 || b.bottom > note.top) return "overflow";
-      if (b.bottom <= caption.getBoundingClientRect().top) return "above";
-      if (b.left < a.right) return "overlap";
-      return el.firstElementChild.offsetTop === el.lastElementChild.offsetTop ? "right" : "wrapped";
-    }, fontSize);
-    assert.equal(layout, expected, `Note placement at ${width}px with a ${fontSize}px root`);
+  for (const [width, height, fontSize, corner] of [[1280, 768, 16, "bottom"], [720, 640, 16, "bottom"],
+    [720, 640, 24, "top"], [480, 290, 16, "top"], [320, 568, 16, "top"], [320, 568, 32, "top"]]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(size => { document.documentElement.style.fontSize = `${size}px`; }, fontSize);
+    await checkCredit(page, corner);
+    const image = await page.locator(turn).boundingBox();
+    assert(image.height >= 44 && image.y >= 0, "The print remains usable with enlarged text");
   }
-  await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await page.locator(viewer).waitFor({ state: "hidden" });
   await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
@@ -250,8 +165,8 @@ async function checkLoading(page, escape) {
   await failed.evaluate(gate => gate.release(true));
   await page.locator(`${turn}:disabled`).waitFor();
   assert(await button.locator("img").isVisible(), "Failed material preserves the paper");
-  assert.equal(await page.locator(`${caption} .entry-sticker-finish`).innerText(), "Paper Relief");
-  assert(await page.locator(`${caption} .entry-sticker-mark`).isEnabled(), "Paper is also an adaptation");
+  assert.equal(await page.locator(caption).innerText(), "IEEE VR 2027 Koala");
+  await checkCredit(page, "bottom");
   assert(await page.locator(`${viewer} .memory-close:focus`).count(), "Keyboard focus moves to Close");
   assert.equal(await page.locator(`${viewer} canvas`).count(), 0, "Stale decodes cannot replace another print");
   await escape();
@@ -324,8 +239,8 @@ async function check(page, touch) {
     await page.keyboard.press("Escape");
     if (toGallery) await gallery.waitFor();
     else await dialog.waitFor({ state: "detached" });
-    assert.equal(await page.locator(".entry-viewer :is(.entry-sticker-turn, .entry-sticker-mark, canvas)").count(), 0,
-      "Returning or closing clears the interactive sticker");
+    assert.equal(await page.locator(".entry-viewer :is(.entry-sticker-turn, .entry-sticker-credit, canvas)").count(), 0,
+      "Returning or closing clears the sticker and its credit");
   };
   const open = async src => {
     const trigger = page.locator(`.entry-trigger:has(.entry-sticker:is([src$="${src}"], [data-preview-src$="${src}"]))`);
@@ -347,11 +262,11 @@ async function check(page, touch) {
       await waitForResource(page, material(src));
       await waitForResource(page, `/${certificate.src}`);
       assert.deepEqual(requests, [material(src)], "Opening the pair prepares only its own material");
-      assert.equal(await gallery.locator("canvas, .entry-sticker-mark").count(), 0, "Gallery tiles stay static");
+      assert.equal(await gallery.locator("canvas, .entry-sticker-credit").count(), 0, "Gallery tiles stay static");
       assert.equal(await gallery.locator(".memory-print:has(.entry-sticker)").getAttribute("aria-label"), "ISMAR 2026 Rooster");
       await gallery.locator(".memory-print .entry-certificate").click();
       await dialog.locator(".entry-focus img.entry-certificate:not([data-full-src])").waitFor();
-      assert.equal(await dialog.locator(".entry-sticker-turn, .entry-sticker-mark, canvas").count(), 0, "Certificate stays an image");
+      assert.equal(await dialog.locator(".entry-sticker-turn, .entry-sticker-credit, canvas").count(), 0, "Certificate stays an image");
       await checkBlur(false);
       await escape(true);
       assert.equal(originals.length, 1, "The certificate reuses its warm original");
@@ -381,25 +296,34 @@ async function check(page, touch) {
     for (const item of items) item.open = true;
   });
   assert.deepEqual(requests, [], "Home and older news need no material");
-  assert(!await page.evaluate(() => performance.getEntriesByType("resource").some(r => r.name.includes("interestfor"))),
-    "Hover compatibility code must wait for a single sticker");
+  assert.equal(await page.locator(".entry-sticker-credit").count(), 0, "No credits on thumbnails");
   for (const src of touch ? [mascots[0]] : samples) {
     await open(src);
     if (src === paired || src === mascots[0]) await checkBlur(true);
     const label = page.locator(caption);
     const artwork = await button.locator("img").getAttribute("data-caption");
-    assert(Object.hasOwn(finishes, artwork));
-    const text = async () => (await label.innerText()).replace(/\s+/g, " ");
-    assert.equal(await text(), `${artwork} · Paper Relief *`);
-    const front = await label.boundingBox();
+    assert(titles.includes(artwork));
+    assert.equal(await label.innerText(), artwork);
+    await checkCredit(page, touch ? "top" : "bottom");
+    const layout = () => dialog.locator("figcaption, .news-note, .entry-sticker-credit").evaluateAll(nodes =>
+      nodes.map(node => node.getBoundingClientRect().toJSON()));
+    const front = await layout();
     if (touch) await button.tap();
     else if (src === mascots[0]) await checkPointer(page);
     else await button.press("Enter");
     await waitForSide(page, true);
-    assert.equal(await text(), `${artwork} · ${finishes[artwork]} *`);
-    const back = await label.boundingBox();
-    assert(Object.keys(front).every(key => Math.abs(front[key] - back[key]) < 0.1), "Reserve both caption sizes");
-    if (src === mascots[0]) await checkCredit(page, touch);
+    assert.equal(await label.innerText(), artwork);
+    assert.equal(await page.locator(credit).innerText(), byline);
+    assert.deepEqual(await layout(), front, "Caption, handwriting and credit stay still during a turn");
+    if (src === mascots[0]) {
+      if (touch) await page.locator(credit).tap();
+      else {
+        await page.locator(credit).hover();
+        await button.press("Tab");
+        assert(await dialog.locator(".memory-close:focus-visible").count(), "Tab goes directly to Close");
+      }
+      assert.equal(await button.getAttribute("aria-pressed"), "true", "The credit leaves the reverse in view");
+    }
     assert.equal(await button.locator("img").evaluate(img => new URL(img.src).pathname), `/${src}`,
       "The mirrored sheet keeps its original image");
     if (src === paired) {
@@ -434,7 +358,7 @@ async function check(page, touch) {
     await visit("/design-components.html");
     await page.locator("#photo-preview .entry-trigger").press("Enter");
     await dialog.locator(".entry-focus img").waitFor();
-    assert.equal(await dialog.locator(".entry-sticker-turn, .entry-sticker-mark, canvas").count(), 0, "Photo stays an image");
+    assert.equal(await dialog.locator(".entry-sticker-turn, .entry-sticker-credit, canvas").count(), 0, "Photo stays an image");
     await escape();
     assert.deepEqual(requests, [], "Photo needs no material");
   }
@@ -474,7 +398,7 @@ try {
     await checkDataBudget(browser, { saveData: true, effectiveType: "4g" });
     await checkDataBudget(browser, { saveData: false, effectiveType: "3g" });
   }
-  console.log(`${engine}: loading, mirrored turns, captions, adaptation notes, pointer, touch, fallback and reduced motion passed.`);
+  console.log(`${engine}: loading, mirrored turns, captions, corner credits, pointer, touch, fallback and reduced motion passed.`);
 } finally {
   await browser.close();
 }

@@ -9,7 +9,7 @@
 打开 [interaction.html](./interaction.html)，点任意一枚贴纸进入大图。五枚的正面都是纸质压凸；点按翻到专属材质，再点翻回。背面的轮廓和图案随纸张水平镜像，光标移回中心时仍保持背面朝向。IEEE VR 字标模拟双面印刷：「2026」随纸边移至右上方，三行文字都保持正读。切换贴纸或重新打开时回到纸面。图注与手记取自首页，贴纸宽度沿用大图的 `min(46vmin, 320px)`。主站的单张贴纸大图共用此页的默认交互。参数调节、切换样品与耗时读数仅在此页提供。
 
 - 鼠标在大图窗口内移动，或按住贴纸拖动。触屏轻点翻面，拖动超过 6px 只看光影，松手回正。系统启用减少动态效果时关闭跟随和旋转，点按直接换面。
-- 图注随可见面切换材质名。悬停、聚焦或点按星号可查看适用于正反面的个人改编说明。Esc 优先关闭说明。
+- 为方便比对，试样在素材名后显示当前可见面的材质，主站图注只保留素材名。两处均在角落显示 `Sticker adaptation by Yi Zou`，适用于正反面。试样的右上角署名避开「调节」按钮，展开面板时暂时隐藏。
 - 左右键换图。贴纸获得焦点时，Enter 或空格直接换面，Shift 加方向键调整姿态，Home 回正。Esc 先收起调节面板，再关闭大图。
 - 右上角「调节」可切换「仅角度」「仅光照」「角度与光照」。仅光照用同一姿态计算反射，图案保持正视。也可在打开前设置参数。初始和「恢复默认」均使用角度与光照、水平 ±12°、垂直 ±9.6°、跟随平滑度 50%、光照变化 100%、翻面 260ms，优先 WebGL 2。透视距离 1000px。刷新后复原。
 
@@ -49,7 +49,7 @@
 - `js/materials.js`：离线抗锯齿、压凸和遮罩。`js/samples.js`：两页共用的样品、原图解码与 Worker，无法创建 Worker 时在主线程生成。
 - `js/material-study.js`：对照页、缓存、选样与下载。`js/interaction.js`：独立查看器、导航和调节。主站与试样共用 `js/sheet.js`（手势和逐帧更新）、`js/flip.js`（阻尼、光照投影和字标背面排布）、`js/lighting.js`（纸纹和像素光照）和 `js/sticker-renderer.js`（WebGL 2 与 Canvas 2D 渲染）。手记复用主站的 Shantell Sans 字体，许可见 [OFL](./shantell-sans-OFL.txt)。
 - `styles.css`：仅工具样式与基础变量，不加载主站 CSS。
-- `js/caption.js` 和 `caption.css`：主站和双面试样共用的图注、星号与改编说明。试样在离线环境中也可用。
+- `caption.css`：主站和双面试样共用的大图署名布局。试样的材质名来自 `js/samples.js`，由 `interaction.css` 根据可见面显示。
 - `notes.html`：轻量研究说明；历史图片不在本目录。
 
 制作台沿用 `sticker-1` 配方。Worker 将同一份工厂函数序列化，Node 适配器在独立 VM 中加载同一脚本。制作台预览直接显示编码后的下载 Blob。
@@ -64,7 +64,7 @@ npm run preview:stickers -- input.png recipe.json output.png
 npm run preview:stickers -- input.png recipe.json output.webp
 ```
 
-无参数导出命令只显示用法。测试图片在临时目录生成并自动清理。主站 `npm run check` 验证生成资源，独立工具测试需单独执行；Vite 只打包共用的渲染和交互脚本。浏览器 WebP quality=0.95，CLI WebP 为无损编码，文件字节不要求相同。
+无参数导出命令只显示用法。测试图片在临时目录生成并自动清理。主站 `npm run check` 验证生成资源，独立工具测试需单独执行；Vite 只打包共用的渲染和交互脚本以及署名样式。浏览器 WebP quality=0.95，CLI WebP 为无损编码，文件字节不要求相同。
 
 可选浏览器测试：先通过 HTTP 提供本目录，将 `BASE_URL` 设为该目录的完整地址（以 `/` 结尾），从仓库根目录执行 `node tools/sticker/scripts/check-interaction.mjs`。`BROWSER` 可设为 `chromium`（默认）、`firefox`、`webkit`，需安装对应 Playwright 浏览器。检查五对材质与朝向、慢放轨迹、快速反转、缩回、恢复默认、跟随方式、拖动与点按区分、键盘、减少动态和窄屏调节；支持 WebGL 2 时还会将正视与掠射光下的像素与 Canvas 参考算法对比。
 
@@ -80,4 +80,4 @@ MMSys 仓库原图为 `public/files/logos/MMSys 26 Logo.png`，可以手动上�
 
 主站 `npm run check` 与独立 `npm run check:stickers` 通过。独立测试含序列化 Worker 工厂与兼容处理器像素一致性、原图保持、参数重放、PNG/WebP 编码，以及 HTML 相对资源检查。普通 Python 静态服务器下的子目录访问、Blob Worker、PNG/WebP、快速切换与下载按钮已验证；桌面和 390px 视口无横向溢出。
 
-浏览器自动化安全策略禁止访问 `file://`，所以本轮不能自动完成双击打开及该模式下的原生文件选择/拖放端到端验证；没有以其他浏览器或命令绕过此限制。示例在所有模式下均不执行 fetch，普通脚本和相对路径已检查。兼容模式计算与 Worker 一致性通过测试，未人工触发浏览器阻止 Worker 的场景。
+Chromium、Firefox 和 WebKit 已通过 `file://` 验证双面试样的署名、翻面和关闭。制作台的原生文件选择和拖放仍待手动验证。示例在所有模式下均不执行 fetch，普通脚本和相对路径已检查。兼容模式计算与 Worker 一致性通过测试，未人工触发浏览器阻止 Worker 的场景。

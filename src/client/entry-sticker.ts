@@ -1,14 +1,6 @@
 import { STICKER_PRINTS } from "../../js/sticker-prints.js";
-import "../../tools/sticker/js/caption.js";
 import { takeImage, warmImage } from "./preview-images";
 import type { createStickerStage, Press } from "./sticker-view";
-
-declare const Sticker: {
-  mountCaption(element: HTMLSpanElement, id: string, artwork: string): {
-    onFace(back: boolean): void;
-    destroy(): void;
-  };
-};
 
 type Stage = ReturnType<typeof createStickerStage>;
 let stage: Stage | undefined;
@@ -32,11 +24,6 @@ export function focusSticker(viewer: HTMLDialogElement, image: HTMLImageElement,
   const source = stickerSource(image);
   if (!source) return;
   const { print, src } = source;
-  const label = document.createElement("span");
-  const description = Sticker.mountCaption(label, print.id, caption);
-  if ("popover" in HTMLElement.prototype && !("interestForElement" in HTMLButtonElement.prototype)) {
-    void import("interestfor").catch(() => {});
-  }
 
   const button = document.createElement("button");
   button.type = "button";
@@ -76,7 +63,7 @@ export function focusSticker(viewer: HTMLDialogElement, image: HTMLImageElement,
     stage ??= runtime.createStickerStage();
     const sample = await stage.prepare(print, map, signal);
     if (!sample || signal.aborted) return;
-    sheet = stage.mount(viewer, button, sample, description.onFace, press);
+    sheet = stage.mount(viewer, button, sample, press);
     pending.abort();
     map.removeAttribute("src");
     button.removeAttribute("aria-busy");
@@ -98,14 +85,12 @@ export function focusSticker(viewer: HTMLDialogElement, image: HTMLImageElement,
     map.removeAttribute("src");
   }
   return {
-    button, label,
+    button,
     leave(animation?: Animation) {
-      description.destroy();
       cancelPending();
       sheet?.leave(animation);
     },
     dispose() {
-      description.destroy();
       cancelPending();
       sheet?.destroy();
     },

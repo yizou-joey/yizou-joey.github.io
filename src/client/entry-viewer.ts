@@ -113,6 +113,7 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
   const grid = el("div", "entry-gallery-grid");
   const gallery = el("div", "entry-gallery", grid);
   const focus = el("figure", "entry-focus");
+  const credit = el("small", "entry-sticker-credit", "Sticker adaptation by Yi Zou");
   const svgNs = "http://www.w3.org/2000/svg";
   const closeSvg = document.createElementNS(svgNs, "svg");
   closeSvg.setAttribute("viewBox", "0 0 20 20");
@@ -148,6 +149,7 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
   const clearFocus = () => {
     sticker?.dispose();
     sticker = undefined;
+    credit.remove();
     focus.replaceChildren();
   };
 
@@ -190,11 +192,12 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
     }
     const context = note ? el("p", "news-note", note) : null;
     if (cap) {
-      const caption = el("figcaption", "", sticker?.label ?? el("span", "", cap));
+      const caption = el("figcaption", "", el("span", "", cap));
       if (context) caption.append(context);
       nodes.push(caption);
     } else if (context) nodes.push(context);
     focus.replaceChildren(...nodes);
+    if (sticker) focus.after(credit);
     return sticker?.button ?? media ?? null;
   };
 

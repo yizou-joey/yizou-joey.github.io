@@ -119,8 +119,10 @@ Optional fields determine the preview automatically:
   the conference link’s expanding underline.
 - `mascotCaption` (News) and `logoCaption` (Services): optional plain-text
   sticker captions in the viewer, falling back to the image description.
-  Use `Conference Year Type · Detail`, omitting the separator when there is
-  no detail. For example, `ISMAR 2026 Logo · Rooster` or `MMSys 2026 Logo`.
+  Write only `Conference Year Artwork`, e.g. `IEEE VR 2026 Sudal`,
+  `ISMAR 2026 Rooster` or `MMSys 2026 Logo`. The gallery uses that name.
+  For the five adapted prints, the focused viewer appends the visible finish
+  (e.g. ` · Paper Relief`) and supplies the adaptation note on both sides.
   Leave locations in the entry and personal reflections in `note`. Keep
   `mascotAlt` and `logoAlt` descriptive; they also label the native link.
 - `certificate` (Services): `{ src, alt, caption?, thumbnail? }` pairs a landscape image with `logo`. Use a flattened public image with signatures and metadata removed. Keep the original PDF private.

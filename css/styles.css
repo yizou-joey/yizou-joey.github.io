@@ -7,6 +7,8 @@
  * Reuse these APIs before adding a new token, primitive, or component rule.
  */
 
+@import "../tools/sticker/caption.css";
+
 /* === Document: visual design atlas === */
 .design-page { padding-top: var(--space-48); padding-bottom: var(--space-48); font-family: var(--font-sans); font-size: 1rem; line-height: 1.5; }
 .design-hero { padding-block-start: var(--space-48); }
@@ -220,6 +222,7 @@
   --preview-duration: 200ms;
   --entry-flight-ms: 340;
   --entry-viewer-blur: blur(7px);
+  --entry-caption-color: color-mix(in srgb, var(--color-muted) 85%, var(--color-ink));
   --preview-rise: 4px;
   --publication-motion-ease: var(--preview-ease);
   --navigation-fade-duration: 200ms;
@@ -395,6 +398,7 @@
   --color-page-bg: #191919;
   --color-ink: #e7e5e2;
   --color-muted: #a6a39e;
+  --entry-caption-color: var(--color-muted);
   --color-line: #2f2e2b;
   --color-border-warm: #3b3a37;
   --color-selection-highlight: #665126;
@@ -2245,7 +2249,7 @@ html:has(dialog.entry-viewer[open]) { overflow: hidden; scrollbar-gutter: stable
   display: flex; flex-direction: column; align-items: center; gap: inherit; margin: 0;
   flex: none; max-height: 40dvh; overflow-y: auto;
 }
-.entry-focus figcaption > span { max-width: 52ch; text-align: center; font-family: var(--font-sans); font-size: 0.875rem; line-height: 1.45; color: var(--color-muted); }
+.entry-focus figcaption > span { max-width: 52ch; text-align: center; font-family: var(--font-sans); font-size: 0.875rem; line-height: 1.45; color: var(--entry-caption-color); }
 .entry-focus .news-note { margin: 0; max-width: 42ch; text-align: center; color: var(--color-ink); max-height: 24dvh; overflow-y: auto; }
 .entry-focus > .news-note:only-child { font-size: 1.125rem; max-height: 72dvh; }
 .entry-focus > :is(figcaption, .news-note) { animation: memory-paper-in 240ms 80ms backwards; }

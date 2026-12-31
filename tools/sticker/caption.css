@@ -1,0 +1,130 @@
+/* Same caption and hit geometry in the site viewer and the offline study. */
+dialog:has(.entry-sticker-caption) { container: sticker-viewer / inline-size; }
+.entry-focus figcaption:has(> .entry-sticker-caption) {
+  max-width: 100%;
+  overflow: visible;
+}
+.entry-sticker-caption {
+  display: grid;
+  min-width: 0;
+  align-items: center;
+  text-wrap: balance;
+  anchor-name: --sticker-caption;
+  anchor-scope: --sticker-caption, --sticker-mark;
+}
+.entry-sticker-caption::before,
+.entry-sticker-caption > span { grid-area: 1 / 1; }
+.entry-sticker-caption::before {
+  content: attr(data-alternate);
+  visibility: hidden;
+}
+.entry-sticker-detail {
+  display: inline-block;
+  white-space: nowrap;
+}
+.entry-sticker-mark {
+  anchor-name: --sticker-mark;
+  display: inline-block;
+  position: relative;
+  vertical-align: baseline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  appearance: none;
+  overflow: visible;
+  color: inherit;
+  font: inherit;
+  background: transparent;
+  cursor: help;
+  touch-action: manipulation;
+  --interest-delay-start: 100ms;
+  --interest-delay-end: 150ms;
+  interest-delay-start: var(--interest-delay-start);
+  interest-delay-end: var(--interest-delay-end);
+}
+.entry-sticker-mark > span {
+  display: block;
+  text-box: trim-both cap alphabetic;
+  /* The font places * near the cap line. Lower its ink to the middle dot. */
+  translate: 0 0.17em;
+  pointer-events: none;
+}
+.entry-sticker-mark::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: -0.2em;
+  translate: 0 -50%;
+  width: 18px;
+  height: 18px;
+}
+@media (pointer: coarse) {
+  .entry-sticker-mark::before { width: 36px; height: 36px; }
+}
+.entry-sticker-mark:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 3px;
+  --interest-delay-start: 0s;
+}
+
+.entry-sticker-credit {
+  position: fixed;
+  inset: auto 0 calc(100% - var(--caption-top, 50%) + 5px);
+  margin: 0 auto;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100% - 16px);
+  border: 0;
+  border-radius: 6px;
+  padding: 0.21em 0.5em;
+  overflow: visible;
+  background: var(--color-page-bg);
+  box-shadow: 0 2px 8px rgb(36 32 28 / 12%);
+  color: inherit;
+  font: inherit;
+  line-height: 1.22;
+  text-align: left;
+  white-space: normal;
+}
+.entry-sticker-credit > span {
+  display: inline-block;
+  width: max-content;
+  max-width: 100%;
+  vertical-align: top;
+}
+[data-theme="dark"] .entry-sticker-credit {
+  background: #222221;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 28%);
+}
+@supports (top: anchor(center)) {
+  .entry-sticker-credit {
+    bottom: calc(anchor(--sticker-caption top) + 5px);
+  }
+}
+/* Use the dialog's available width and the actual root font size. Allow for
+   the wider face so that the placement stays the same through a turn. */
+@container sticker-viewer (min-width: 43rem) {
+  .entry-sticker-credit {
+    inset: var(--mark-center, 50%) auto auto calc(var(--mark-right, 50%) + 10px);
+    margin: 0;
+    /* Center on the mark, keeping the bottom within the 12px note gap at large text sizes. */
+    translate: 0 min(-50%, calc(0.725em + 10px - 100%));
+    width: min-content;
+  }
+  @supports (top: anchor(center)) {
+    .entry-sticker-credit {
+      top: anchor(--sticker-mark center);
+      left: calc(anchor(--sticker-mark right) + 10px);
+    }
+  }
+}
+@container sticker-viewer (min-width: 57rem) {
+  .entry-sticker-credit { width: max-content; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .entry-sticker-credit:popover-open { transition: opacity 100ms ease-out; }
+  @starting-style {
+    .entry-sticker-credit:popover-open { opacity: 0; }
+  }
+}

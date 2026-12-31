@@ -312,7 +312,9 @@ async function checkEntryPreviews(page, route, touch) {
     if (await sticker.count()) {
       const alt = await sticker.getAttribute("alt");
       const caption = await sticker.getAttribute("data-caption") || alt;
-      assert.equal(await dialog.locator("figcaption > span").innerText(), caption);
+      const adapted = await dialog.locator(".entry-sticker-turn").count();
+      const text = await dialog.locator("figcaption > span").innerText();
+      assert.equal(text.replace(/\s+/g, " "), adapted ? `${caption} · Paper Relief *` : caption);
       assert.equal(await dialog.locator(".entry-focus img").getAttribute("alt"), caption === alt ? "" : alt);
     }
   };

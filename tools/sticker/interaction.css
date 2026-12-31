@@ -148,8 +148,9 @@ html:has(#viewer.preserve-gutter[open]) { scrollbar-gutter: stable; }
   border-radius: 1px;
   opacity: 0;
 }
-#viewer figcaption { display: grid; justify-items: center; gap: 12px; text-align: center; max-width: 52ch; max-height: 32dvh; overflow-y: auto; flex: none; }
-#caption { font-size: .875rem; line-height: 1.45; color: var(--color-muted); }
+#viewer figcaption { display: grid; justify-items: center; gap: 12px; text-align: center; max-width: 100%; flex: none; }
+#caption { max-width: 52ch; font-size: .875rem; line-height: 1.45; color: #65635e; }
+[data-theme="dark"] #caption { color: #a6a39e; }
 .news-note { max-width: 42ch; font: .84375rem/1.35 "Local Shantell Sans", cursive; }
 .news-note:empty { display: none; }
 #viewer svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }

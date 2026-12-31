@@ -190,7 +190,7 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
     }
     const context = note ? el("p", "news-note", note) : null;
     if (cap) {
-      const caption = el("figcaption", "", el("span", "", cap));
+      const caption = el("figcaption", "", sticker?.label ?? el("span", "", cap));
       if (context) caption.append(context);
       nodes.push(caption);
     } else if (context) nodes.push(context);

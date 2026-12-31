@@ -41,7 +41,7 @@ declare const Sticker: {
   mountSheet(options: {
     button: HTMLButtonElement; flight: HTMLElement; surface: HTMLElement; edge: HTMLElement;
     viewer: HTMLDialogElement; sample: Print; draw: Draw; defaults: Materials["defaults"];
-    reduced: MediaQueryList; opening?: Animation; press?: Press;
+    reduced: MediaQueryList; opening?: Animation; press?: Press; onFace(back: boolean): void;
   }): Sheet;
 };
 
@@ -134,11 +134,12 @@ export function createStickerStage() {
       signal.removeEventListener("abort", clear);
     }
   }
-  function mount(viewer: HTMLDialogElement, button: HTMLButtonElement, sample: Print, press?: Press) {
+  function mount(viewer: HTMLDialogElement, button: HTMLButtonElement, sample: Print,
+    onFace: (back: boolean) => void, press?: Press) {
     const opening = button.getAnimations()[0];
     const sheet = Sticker.mountSheet({
       button, flight: button, surface, edge, viewer, sample, draw: renderer.draw,
-      defaults: materials.defaults, reduced, opening, press,
+      defaults: materials.defaults, reduced, opening, press, onFace,
     });
     let landing: Animation | undefined;
     function bind() {

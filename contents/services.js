@@ -14,8 +14,8 @@ export default [
       alt: "ISMAR 2026 certificate of appreciation for Yi Zou’s reviewing service",
       caption: "ISMAR 2026 · Reviewer Certificate",
     },
-    logoAlt: "ISMAR 2026 rooster logo",
-    logoCaption: "ISMAR 2026 Logo · Rooster",
+    logoAlt: "Rooster illustration for ISMAR 2026",
+    logoCaption: "ISMAR 2026 Rooster",
   },
   {
     date: "2026-04",

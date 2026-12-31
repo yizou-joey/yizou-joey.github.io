@@ -137,6 +137,29 @@ try {
   await page.keyboard.press("Escape");
   assert.equal(await page.locator("#surface canvas").count(), 0);
 
+  // A second platform close can be non-cancelable, even during a flight.
+  for (const panel of [true, false]) {
+    await page.locator("[data-id=koala]").press("Enter");
+    await settle();
+    const state = await page.evaluate(async panel => {
+      const viewer = document.getElementById("viewer");
+      if (panel) document.getElementById("adjust").open = true;
+      else document.getElementById("dismiss").dispatchEvent(new MouseEvent("click", { detail: 1 }));
+      const flights = document.getElementById("flight").getAnimations().map(a => a.finished);
+      viewer.dispatchEvent(new Event("cancel"));
+      if (viewer.open) viewer.close();
+      const released = !document.querySelector("#collection [aria-expanded], #surface canvas, #adjust[open]") &&
+        !!document.querySelector("#bench > #tuning") && document.activeElement.dataset.id === "koala";
+      document.querySelector("[data-id=otter]").click();
+      await Promise.allSettled(flights);
+      await new Promise(requestAnimationFrame);
+      return { released, reopened: viewer.open && !!viewer.querySelector("#surface canvas") &&
+        !!document.querySelector("[data-id=otter][aria-expanded=true]") };
+    }, panel);
+    assert.deepEqual(state, { released: true, reopened: true }, "A forced close cannot leak into a new selection");
+    await page.keyboard.press("Escape");
+  }
+
   // Isolate geometry and pixel changes, with no interpolation obscuring the comparison.
   await page.selectOption("#engine", "cpu");
   await page.fill("#damping", "0");

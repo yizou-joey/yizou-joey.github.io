@@ -125,6 +125,10 @@ Optional fields determine the preview automatically:
   credit for the five adapted stickers. Finish names belong in the standalone study.
   Leave locations in the entry and personal reflections in `note`. Keep
   `mascotAlt` and `logoAlt` descriptive; they also label the native link.
+  For prints in `js/sticker-prints.js`, keep `caption` and `message` in
+  `tools/sticker/js/samples.js` aligned with the matching entry's caption and
+  note. The image build checks the offline copy by print ID. The Components
+  guide uses the `koala` and `otter` entries even after they move into history.
 - `certificate` (Services): `{ src, alt, caption?, thumbnail? }` pairs a landscape image with `logo`. Use a flattened public image with signatures and metadata removed. Keep the original PDF private.
 - `photos`: array of `{ src, alt, caption?, thumbnail? }` with public-relative sources.
   Entries with a blank source or alt are skipped. Valid photos replace the

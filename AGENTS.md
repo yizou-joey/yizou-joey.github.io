@@ -8,6 +8,8 @@ Static page composition does not hydrate or ship its React code. Only explicit `
 
 Publication rows remain outside hydration: `PublicationSection` renders them statically and mounts a sibling behavior-only island scoped by `rootId`. Native `pagereveal` owns temporary title attributes, so do not hydrate that title subtree or suppress its warnings. Normalize hydrated image URLs with `publicAssetPath` to match Vite's root-relative dev output. Keep dynamic entries narrow so build-only components do not enter client chunks.
 
+`tools/sticker/` must also work when copied and opened via `file://`. The site shares `caption.css` and the classic caption, sheet, flip, lighting and renderer scripts. Keep the standalone controls, source images and generation code out of client bundles. `js/sticker-prints.js` maps the print IDs to paper and material paths; `scripts/sticker-images.mjs` uses the source locations documented in `docs/sticker-preview.md` and checks the offline captions, notes and font. Preserve the offline copies.
+
 ## Build, Test, and Development Commands
 
 - `npm ci` installs the exact dependencies from `package-lock.json` (CI uses Node 26).
@@ -17,6 +19,7 @@ Publication rows remain outside hydration: `PublicationSection` renders them sta
 - `npm run build` optimizes images, creates the production site in `dist/`, and verifies generated pages and local asset references.
 - `npm run preview` rebuilds and serves the production output locally.
 - `npm run optimize:images` regenerates optimized assets under `public/files/generated/`.
+- For changes to shared stickers, run `npm run check:stickers`, then use `BASE_URL` for the corresponding server with `npm run check:sticker-viewer` (site) or `node tools/sticker/scripts/check-interaction.mjs` (standalone). Both browser checks accept `BROWSER=chromium`, `firefox` or `webkit`. Verify offline opening if shared files or loading paths change.
 
 Use the package scripts: Vite runs with `node --import tsx` and `--configLoader runner` so the configuration can import TSX page components. Node checks that import render wrappers also require the `tsx` loader.
 

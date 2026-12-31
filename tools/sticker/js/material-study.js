@@ -11,7 +11,7 @@
   const ranges = Array.from($("controls").querySelectorAll("input"));
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const storageKey = "sticker-materials-v1";
-  // Current lossless site assets, independent of the browser's encoder.
+  // Archived sizes of the lossless relief images before the paper fronts.
   const baseline = { koala: 28630, otter: 33592, vr: 16970, rooster: 43584, bridge: 15454 };
   const kib = bytes => `${(bytes / 1024).toFixed(1)} KiB`;
   const picks = {};
@@ -164,11 +164,11 @@
       button.setAttribute("aria-pressed", String(button.dataset.effect === effect));
     }
     $("description").textContent = {
-      original: "当前网页使用的原色浮雕。图案按墨色压凸，保留白色模切边。",
+      original: "主站采用纸质正面前的原色浮雕。图案按墨色压凸，保留白色模切边。",
       paper: "根据图案轮廓塑造圆润起伏，加入细微纸纹。纸面为哑光。",
       gloss: `仅在${active.region}上覆透明光油，其余区域保留哑光纸质。`,
       special: active.note,
-      web: `${active.labels.special} · 降低起伏和高光，去掉随机纸纹。当前 ${kib(active.sample.web.blob.size)}，网页原版 ${kib(baseline[active.id])}。`
+      web: `${active.labels.special} · 降低起伏和高光，去掉随机纸纹。静态试样 ${kib(active.sample.web.blob.size)}，旧版原色浮雕 ${kib(baseline[active.id])}。`
     }[effect];
     schedule();
   }
@@ -292,8 +292,8 @@
         $("progress").textContent = "网页尺寸：News 68 px，公鸡 48 px，MMSys 68 × 48 px。投影和背景仅用于检视。";
       }
       const total = stickers.reduce((sum, item) => sum + item.sample.web.blob.size, 0);
-      const current = Object.values(baseline).reduce((a, b) => a + b);
-      $("budget").textContent = `五张静态版合计 ${kib(total)}，网页原版 ${kib(current)}。静态版按当前浏览器编码，未支持 WebP 时使用 PNG。公鸡除原版外均采用官方高清插画，留白与旧图略有不同。`;
+      const previous = Object.values(baseline).reduce((a, b) => a + b);
+      $("budget").textContent = `五张静态试样合计 ${kib(total)}，旧版原色浮雕 ${kib(previous)}。历史基准取自主站改用纸质正面之前。静态试样按当前浏览器编码，未支持 WebP 时使用 PNG。公鸡除原版外均采用官方高清插画，留白与旧图略有不同。`;
     }
   }
   load();

@@ -12,7 +12,7 @@
     if (landing) sheet.redraw();
   });
   const flightOptions = { duration: 340, easing: "cubic-bezier(0.22, 1, 0.36, 1)" };
-  let active, opening, landing, sheet, settings, backend;
+  let active, opening, landing, sheet, settings, backend, stopCaption;
   let drawMs = 0, drawCount = 0;
 
   function readSettings() {
@@ -85,6 +85,7 @@
     if (!viewer.open && active) resetViewer();
     opening?.cancel();
     opening = null;
+    stopCaption?.();
     sheet?.destroy();
     if (active) active.button.removeAttribute("aria-expanded");
     active = item;
@@ -105,6 +106,7 @@
       viewer.showModal();
     }
     refreshNavigation();
+    stopCaption = Sticker.observeCaption(sticker.closest("figure"));
     if (entering && fromPointer && !reduce.matches) {
       opening = flight.animate([{ transform: originPose() }, { transform: "none" }], flightOptions);
     }
@@ -130,6 +132,8 @@
     opening?.cancel();
     landing?.cancel();
     opening = landing = null;
+    stopCaption();
+    stopCaption = null;
     sheet.destroy();
     sheet = null;
     stopped();

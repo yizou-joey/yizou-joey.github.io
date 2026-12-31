@@ -237,7 +237,7 @@ html:has(#viewer.preserve-gutter[open]) { scrollbar-gutter: stable; }
 }
 /* Keep the image visible while tuning on a phone or in a narrow window. */
 @media (max-width: 1040px) and (min-height: 560px), (max-width: 540px) {
-  #viewer { --panel-height: min(46dvh, 380px); }
+  #viewer { --panel-height: min(46dvh, 380px, 100dvh - 152px - env(safe-area-inset-bottom, 0px)); }
   #adjust[open] form {
     position: fixed;
     inset-inline: 0;
@@ -249,7 +249,10 @@ html:has(#viewer.preserve-gutter[open]) { scrollbar-gutter: stable; }
   }
   #adjust[open] + .entry-focus { bottom: calc(var(--panel-height) + 76px + env(safe-area-inset-bottom, 0px)); }
   #adjust[open] + .entry-focus figcaption { display: none; }
-  #adjust[open] + .entry-focus #sticker { width: min(46vmin, 320px, 100dvh - var(--panel-height) - 108px); }
+  #adjust[open] + .entry-focus #sticker {
+    width: min(46vmin, 320px, 100dvh - var(--panel-height) - 108px - env(safe-area-inset-bottom, 0px));
+    min-height: 44px;
+  }
 }
 @media (min-width: 541px) and (max-width: 1040px) and (max-height: 559px) {
   #adjust[open] { width: min(42vw, 330px); }

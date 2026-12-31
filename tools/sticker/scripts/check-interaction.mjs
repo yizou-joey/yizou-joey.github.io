@@ -1,6 +1,7 @@
 // Run against a separately served tools/sticker directory, as in the README.
 import assert from "node:assert/strict";
 import { chromium, firefox, webkit } from "playwright";
+import { checkCaptionScroll } from "./check-caption.mjs";
 
 const engine = process.env.BROWSER || "chromium";
 const url = new URL("interaction.html", process.env.BASE_URL || "http://127.0.0.1:5197/");
@@ -102,13 +103,23 @@ try {
       await page.keyboard.press("Home");
       await settle();
       assert.equal(await facing(), -1);
-      await page.setViewportSize({ width: 568, height: 320 });
-      await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+      await checkCaptionScroll(page);
       const text = await page.locator("#viewer figcaption").boundingBox();
       for (const control of ["#previous", "#next"]) {
         assert((await page.locator(control).boundingBox()).y > text.y + text.height,
           "Navigation leaves enlarged captions clear in landscape");
       }
+      const scroll = () => page.locator("#viewer figcaption").evaluate(el => el.scrollTop);
+      await page.locator("#viewer figcaption").evaluate(el => { el.scrollTop = el.scrollHeight; });
+      assert(await scroll() > 0);
+      await page.keyboard.press("Escape");
+      await page.locator("[data-id=otter]").press("Enter");
+      assert.equal(await scroll(), 0, "Reopening the study starts at the top of the caption");
+      await page.locator("#viewer figcaption").evaluate(el => { el.scrollTop = el.scrollHeight; });
+      await page.keyboard.press("ArrowLeft");
+      assert.equal(await scroll(), 0, "Changing prints resets the caption");
+      await page.keyboard.press("ArrowRight");
+      await settle();
       await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
       await page.setViewportSize({ width: 1360, height: 900 });
     }
@@ -248,14 +259,14 @@ try {
   }
   await page.tap("#adjust summary");
   assert(!await credit.isVisible(), "Tuning uses the space normally occupied by the credit");
-  for (const [width, height] of [[390, 844], [320, 568], [844, 390]]) {
+  for (const [width, height] of [[390, 844], [320, 568], [320, 200], [844, 390]]) {
     await page.setViewportSize({ width, height });
     const overlap = await page.evaluate(() => {
       const panel = document.getElementById("tuning").getBoundingClientRect();
       const image = document.getElementById("sticker").getBoundingClientRect();
-      return panel.top < image.bottom && panel.left < image.right;
+      return image.width < 44 || image.height < 44 || (panel.top < image.bottom && panel.left < image.right);
     });
-    assert.equal(overlap, false, `tuning panel covers sticker at ${width}×${height}`);
+    assert.equal(overlap, false, `tuning panel leaves a usable sticker at ${width}×${height}`);
   }
   await page.keyboard.press("Escape");
   assert(await credit.isVisible(), "Closing the tuning panel restores the credit");

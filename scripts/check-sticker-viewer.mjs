@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { chromium, firefox, webkit } from "playwright";
 import news from "../contents/news.js";
 import services from "../contents/services.js";
+import { checkCaptionScroll } from "../tools/sticker/scripts/check-caption.mjs";
 
 const baseUrl = new URL(process.env.BASE_URL || "http://127.0.0.1:5193/");
 const engine = process.env.BROWSER || "chromium";
@@ -69,11 +70,13 @@ async function checkCreditLayout(page) {
   await page.locator(sheet).waitFor();
   await page.locator(turn).press("Enter");
   await waitForSide(page, true);
+  await checkCaptionScroll(page);
   for (const [width, height, fontSize, corner] of [[1280, 768, 16, "bottom"], [720, 640, 16, "bottom"],
     [720, 640, 24, "top"], [480, 290, 16, "top"], [320, 568, 16, "top"], [320, 568, 32, "top"]]) {
     await page.setViewportSize({ width, height });
     await page.evaluate(size => { document.documentElement.style.fontSize = `${size}px`; }, fontSize);
     await checkCredit(page, corner);
+    if (width === 1280) assert.equal(await page.locator(`${viewer} figcaption`).getAttribute("tabindex"), null);
     const image = await page.locator(turn).boundingBox();
     assert(image.height >= 44 && image.y >= 0, "The print remains usable with enlarged text");
   }

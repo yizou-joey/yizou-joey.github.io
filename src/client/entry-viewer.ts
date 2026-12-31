@@ -1,6 +1,9 @@
 import { measureEntry, placePreview } from "./entry-preview-layout";
 import { focusSticker, warmPrint } from "./entry-sticker";
 import { clearWarmImages, takeImage } from "./preview-images";
+import "../../tools/sticker/js/caption.js";
+
+declare const Sticker: { observeCaption(figure: HTMLElement): () => void };
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -145,8 +148,11 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
   let items: GalleryItem[] = [];
   let singleSource: HTMLImageElement | undefined;
   let sticker: ReturnType<typeof focusSticker>;
+  let stopCaption: (() => void) | undefined;
 
   const clearFocus = () => {
+    stopCaption?.();
+    stopCaption = undefined;
     sticker?.dispose();
     sticker = undefined;
     credit.remove();
@@ -197,7 +203,10 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
       nodes.push(caption);
     } else if (context) nodes.push(context);
     focus.replaceChildren(...nodes);
-    if (sticker) focus.after(credit);
+    if (sticker) {
+      focus.after(credit);
+      if (cap) stopCaption = Sticker.observeCaption(focus);
+    }
     return sticker?.button ?? media ?? null;
   };
 

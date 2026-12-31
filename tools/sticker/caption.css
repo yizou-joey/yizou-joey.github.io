@@ -1,10 +1,11 @@
 /* Equal space around the figure preserves its usual center. On short screens
    the top row can grow to fit the credit, even with enlarged text. */
 dialog[open]:has(> .entry-sticker-credit):not(:has(> details[open])) {
+  --controls-height: calc(76px + env(safe-area-inset-bottom, 0px));
   container: sticker-viewer / size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(max-content, 1fr) minmax(0, max-content) 1fr calc(76px + env(safe-area-inset-bottom, 0px));
+  grid-template-rows: minmax(max-content, 1fr) minmax(0, max-content) 1fr var(--controls-height);
 
   & > .entry-focus {
     position: relative;
@@ -18,7 +19,22 @@ dialog[open]:has(> .entry-sticker-credit):not(:has(> details[open])) {
     max-height: calc(100% - 56px);
     overflow-y: auto;
   }
+  & figcaption:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 4px; }
   & .news-note { max-height: none; overflow: visible; }
+
+  /* In a very short viewport the transparent border reserves the same footer
+     outside the scrollport. Keep the grid's figure track measurable on resize. */
+  &:is(.entry-viewer, #viewer)[data-scroll-print] {
+    grid-template-rows: minmax(max-content, 1fr) minmax(0, max-content) 1fr 0;
+    border-bottom: var(--controls-height) solid transparent;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: 6px;
+
+    & .entry-focus > button { flex: none; min-height: 44px; }
+    & figcaption { max-height: none; overflow: visible; }
+    & :is(.memory-close, .adjacent) { position: fixed; }
+  }
 }
 .entry-sticker-credit {
   --credit-inset: var(--space-24, 24px);

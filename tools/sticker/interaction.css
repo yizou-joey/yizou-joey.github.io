@@ -178,6 +178,7 @@ html:has(#viewer.preserve-gutter[open]) { scrollbar-gutter: stable; }
 #viewer svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 #viewer .memory-close, #viewer .adjacent {
   position: absolute;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
   display: grid;
   place-items: center;
   border-radius: 50%;
@@ -187,16 +188,15 @@ html:has(#viewer.preserve-gutter[open]) { scrollbar-gutter: stable; }
 #viewer .memory-close {
   inset-inline: 0;
   margin-inline: auto;
-  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
   background: var(--color-ink);
   color: var(--color-page-bg);
 }
 #viewer .memory-close:hover { background: color-mix(in srgb, var(--color-ink) 86%, var(--color-page-bg)); }
-#viewer .adjacent { top: calc(50% - 60px); color: var(--color-muted); }
+#viewer .adjacent { color: var(--color-muted); }
 #viewer .adjacent:disabled { visibility: hidden; }
 #viewer .adjacent:hover { background: var(--ground); color: var(--color-ink); }
-.previous { left: 3vw; }
-.next { right: 3vw; }
+.previous { left: calc(50% - 108px); }
+.next { right: calc(50% - 108px); }
 #adjust { position: absolute; right: 16px; top: 12px; z-index: 1; max-width: calc(100% - 32px); }
 #adjust summary {
   display: flex;
@@ -216,9 +216,6 @@ html:has(#viewer.preserve-gutter[open]) { scrollbar-gutter: stable; }
 #adjust legend { width: 100%; }
 #adjust fieldset { gap: 8px; }
 #adjust[open] { width: 330px; }
-#adjust[open] ~ .adjacent { top: auto; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
-#adjust[open] ~ .previous { left: calc(50% - 108px); }
-#adjust[open] ~ .next { right: calc(50% - 108px); }
 @media (prefers-reduced-motion: no-preference) {
   #viewer[open]::backdrop, #viewer[open] :is(figcaption, .entry-sticker-credit) { animation: appear 200ms ease; }
   #viewer .memory-close { transition: scale 120ms ease; animation: close-in 140ms ease; }
@@ -277,9 +274,14 @@ html:has(#viewer.preserve-gutter[open]) { scrollbar-gutter: stable; }
   #tuning fieldset { column-gap: 10px; }
   .tuning-ranges { gap: 14px; }
 }
-/* Enlarged captions also need the full width between the side controls. */
+/* Side controls need room below Adjust. The open panel has no viewer
+   container, so it keeps the default controls beside Close. */
+@container sticker-viewer (width > 33.75rem) and (height >= 240px) {
+  #viewer .adjacent { top: calc(50% - 60px); bottom: auto; }
+  .previous { left: 3vw; }
+  .next { right: 3vw; }
+}
 @container sticker-viewer (width <= 33.75rem) {
-  #viewer .adjacent { top: auto; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
   .previous { left: 18vw; }
   .next { right: 18vw; }
 }

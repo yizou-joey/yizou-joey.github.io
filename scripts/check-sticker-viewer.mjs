@@ -243,6 +243,7 @@ async function checkStationaryPointer(page) {
     assert.equal(opened, null, `${reason}: stationary pointer opened ${opened}`);
     await page.mouse.move(x + 12, y);
     await expected.waitFor();
+    return { x: x + 12, y };
   };
 
   for (const mode of ["reduced", "direct", "forced", "landing"]) {
@@ -286,7 +287,16 @@ async function checkStationaryPointer(page) {
   await page.mouse.move(link.x, link.y);
   assert(!await conference.evaluate(el => el.matches(":hover")), "Start in empty space above the displaced list");
   await shift(services, 0);
-  await check(conference, link, page.locator(".service-event-tooltip.is-open"), "reflow");
+  const tooltip = pair.locator(".service-event-tooltip.is-open");
+  const hovered = await check(conference, link, tooltip, "reflow");
+  await pair.locator(".entry-preview.is-visible").waitFor();
+  // Simulate a cache round trip without blur, scroll or a new pointer position.
+  await page.evaluate(() => {
+    for (const type of ["pagehide", "pageshow"]) {
+      window.dispatchEvent(new PageTransitionEvent(type, { persisted: true }));
+    }
+  });
+  await check(conference, hovered, tooltip, "cached return");
   await pair.locator(".entry-preview.is-visible").waitFor();
 
   const date = news.locator("time");

@@ -62,6 +62,8 @@ An intentional wrapper must not duplicate a component's own rail.
   cancel stale work; only movement can begin a hover. WebKit can send a
   same-position move after scrolling, and a first real move can have zero
   `movementX` and `movementY`. Preserve keyboard focus and explicit taps.
+  Clear entry previews and service annotations on `pagehide`: a page can
+  enter the back/forward cache without losing focus or scrolling.
 - Publications: `#publications-list` contains a static `PublicationList`; an
   adjacent hidden island mounts its controller using the list's `rootId`.
   Preserve selection props, row selectors, preview templates, and the native

@@ -409,10 +409,12 @@ function initialize() {
   window.addEventListener("scroll", resetLayout, { passive: true, capture: true, signal });
   window.addEventListener("resize", resetLayout, { signal });
   document.fonts.addEventListener("loadingdone", invalidateArea, { signal });
-  window.addEventListener("blur", () => {
+  const suspend = () => {
     cancelFocus();
     resetLayout();
-  }, { signal });
+  };
+  window.addEventListener("blur", suspend, { signal });
+  window.addEventListener("pagehide", suspend, { signal });
   fine.addEventListener("change", resetLayout, { signal });
 
   return () => {

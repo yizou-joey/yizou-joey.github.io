@@ -155,6 +155,7 @@ export function initializeServiceTooltip({
   }, { capture: true, passive: true });
   listen(window, "resize", reset);
   listen(window, "blur", reset);
+  listen(window, "pagehide", reset);
   listen(finePointer, "change", reset);
   listen(wideLayout, "change", reset);
   return () => {

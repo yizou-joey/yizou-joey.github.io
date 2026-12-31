@@ -119,7 +119,8 @@ An intentional wrapper must not duplicate a component's own rail.
   for a selected print; the centered SVG is decorative.
   Every final dismissal restores trigger focus and calls the row controller
   with the landing row or `null`. Only a visible landing gets the return hold.
-  A return to the gallery stays inside the viewer.
+  Finish an in-flight dismissal on `pagehide` without a return hold. Keep
+  an open selection or a return to the gallery inside the viewer.
   Repeated platform dismissals can produce a non-cancelable `cancel` event.
   Release the dialog immediately in that case. An interrupted flight must
   never close a new selection or leave its old thumbnail hidden.

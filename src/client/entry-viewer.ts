@@ -211,6 +211,7 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
   };
 
   const resetViewer = (landing: HTMLElement | null = null): void => {
+    if (!landing) originRow?.querySelector(".entry-preview.is-landing")?.classList.remove("is-landing", "is-visible");
     // Native close restores focus synchronously. Escape alone doesn't mean
     // the user switched from pointing to keyboard navigation.
     if (trigger && dialog.hasAttribute("data-pointer")) {
@@ -353,6 +354,11 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
 
   const invalidateOrigin = () => { if (dialog.open) layoutChanged = true; };
   window.addEventListener("resize", invalidateOrigin, { signal });
+  window.addEventListener("pagehide", () => {
+    // Finish a pending dismissal before freezing. A return to the gallery
+    // leaves the viewer open and has no thumbnail to hand back to the row.
+    if (closing && !activePrint) resetViewer();
+  }, { signal });
   document.fonts.addEventListener("loadingdone", invalidateOrigin, { signal });
   dialog.addEventListener("animationend", event => {
     // WebKit can report an empty pseudoElement for ::backdrop. The caption
@@ -371,11 +377,7 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
   dialog.addEventListener("cancel", (e) => {
     // Repeated Escape or Back can bypass preventDefault. Release the viewer
     // now, before another row can open, even if a previous exit is in flight.
-    if (!e.cancelable) {
-      originRow?.querySelector(".entry-preview.is-landing")?.classList.remove("is-landing", "is-visible");
-      resetViewer();
-      return;
-    }
+    if (!e.cancelable) return resetViewer();
     e.preventDefault();
     void stepOut();
   }, { signal });

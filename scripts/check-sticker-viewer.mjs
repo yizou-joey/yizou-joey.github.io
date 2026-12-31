@@ -224,6 +224,13 @@ async function checkStationaryPointer(page) {
     await new Promise(requestAnimationFrame);
     await new Promise(requestAnimationFrame);
   }, distance);
+  // Simulate a cache round trip without blur, scroll or a new pointer position.
+  const restore = (duringExit = false) => page.evaluate(duringExit => {
+    if (duringExit) document.querySelector("dialog[open] .memory-close").click();
+    for (const type of ["pagehide", "pageshow"]) {
+      window.dispatchEvent(new PageTransitionEvent(type, { persisted: true }));
+    }
+  }, duringExit);
   const check = async (target, { x, y }, expected, reason) => {
     assert(await target.evaluate((el, p) => el.contains(document.elementFromPoint(p.x, p.y)), { x, y }),
       `${reason}: the pointer is over the intended target`);
@@ -246,7 +253,7 @@ async function checkStationaryPointer(page) {
     return { x: x + 12, y };
   };
 
-  for (const mode of ["reduced", "direct", "forced", "landing"]) {
+  for (const mode of ["reduced", "direct", "forced", "interrupted", "landing"]) {
     await page.emulateMedia({ reducedMotion: mode === "reduced" ? "reduce" : "no-preference" });
     const source = mode === "landing" ? service : news;
     const target = mode === "landing" ? conference : otherNews.locator("time");
@@ -259,6 +266,7 @@ async function checkStationaryPointer(page) {
     await page.locator(`${sheet} canvas`).waitFor();
     await page.mouse.move(position.x, position.y);
     if (mode === "forced") await page.locator(viewer).evaluate(dialog => dialog.dispatchEvent(new Event("cancel")));
+    else if (mode === "interrupted") await restore(true);
     else await page.keyboard.press("Escape");
     await page.locator(viewer).waitFor({ state: "detached" });
     assert(await source.locator(".entry-trigger:focus").count(), `${mode}: restore source focus`);
@@ -290,12 +298,7 @@ async function checkStationaryPointer(page) {
   const tooltip = pair.locator(".service-event-tooltip.is-open");
   const hovered = await check(conference, link, tooltip, "reflow");
   await pair.locator(".entry-preview.is-visible").waitFor();
-  // Simulate a cache round trip without blur, scroll or a new pointer position.
-  await page.evaluate(() => {
-    for (const type of ["pagehide", "pageshow"]) {
-      window.dispatchEvent(new PageTransitionEvent(type, { persisted: true }));
-    }
-  });
+  await restore();
   await check(conference, hovered, tooltip, "cached return");
   await pair.locator(".entry-preview.is-visible").waitFor();
 

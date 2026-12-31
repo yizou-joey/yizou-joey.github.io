@@ -4,6 +4,7 @@ import news from "../contents/news.js";
 import publications from "../contents/publications.js";
 import { escapeHtml } from "../js/utils.js";
 import { designPages } from "../contents/design-navigation.js";
+import { STICKER_PRINTS } from "../js/sticker-prints.js";
 
 const root = process.cwd();
 const distRoot = path.join(root, "dist");
@@ -246,6 +247,10 @@ if (!errors.length) {
     }
   }
 
+  // Material URLs are selected at runtime and never appear in static HTML.
+  for (const { materialSrc } of STICKER_PRINTS) {
+    await validateReference(materialSrc, path.join(distRoot, "index.html"));
+  }
   const distFiles = await walkFiles(distRoot);
   for (const filePath of distFiles) {
     if (filePath.endsWith(".css")) {

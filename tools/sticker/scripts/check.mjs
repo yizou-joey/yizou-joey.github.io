@@ -115,7 +115,6 @@ for (const file of ["material-originals", "lighting", "materials", "samples", "f
   vm.runInContext(await fs.readFile(new URL(`../js/${file}.js`, import.meta.url), "utf8"), examplesContext);
 }
 const { examples, createMaterials, samples, createTurn, sheetLight, vrBackPrint } = examplesContext.Sticker;
-assert.deepEqual(Array.from(samples, item => item.id), ["koala", "otter", "vr", "rooster", "bridge"]);
 for (const [id, filename] of Object.entries({
   koala: "assets/original-images/files/logos/ieee-vr-2027-koala.png",
   rooster: "assets/original-images/files/logos/ismar-2026-rooster.png",

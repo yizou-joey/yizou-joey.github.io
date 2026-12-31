@@ -12,7 +12,7 @@ try {
   page.on("pageerror", error => errors.push(error.message));
   page.on("response", response => { if (response.status() >= 400) errors.push(response.url()); });
   await page.goto(url.href);
-  await page.waitForFunction(() => document.querySelectorAll("#collection button:enabled").length === 5);
+  await page.waitForFunction(() => Sticker.samples.every(item => item.sample));
   const side = () => page.locator("#sticker").getAttribute("data-side");
   const tilt = () => page.locator("#surface").evaluate(el => el.style.transform);
   const facing = () => page.locator("#surface").evaluate(el => {

@@ -7,9 +7,9 @@ let stage: Stage | undefined;
 
 function stickerSource(image: HTMLImageElement) {
   const url = new URL(image.src, document.baseURI);
-  const print = STICKER_PRINTS.find(({ name }) => url.pathname === `/files/generated/logos/${name}.webp`);
+  const print = STICKER_PRINTS.find(({ src }) => url.pathname === `/${src}`);
   if (!print || url.origin !== location.origin) return;
-  url.pathname = url.pathname.replace(/\.webp$/, ".material.webp");
+  url.pathname = `/${print.materialSrc}`;
   return { print, src: url.href };
 }
 

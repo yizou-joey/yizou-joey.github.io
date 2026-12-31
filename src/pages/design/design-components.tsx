@@ -1,7 +1,8 @@
 import { Citation } from "@site/components/citation/react";
 import news from "../../../contents/news.js";
 import publications from "../../../contents/publications.js";
-import { newestFirst, NewsItem } from "../../components/content";
+import { STICKER_PRINTS } from "../../../js/sticker-prints.js";
+import { NewsItem } from "../../components/content";
 import { Island } from "../../components/island";
 import { PublicationSection } from "../../components/publications";
 
@@ -13,6 +14,12 @@ export const metadata = {
 
 const selectedPublications = publications.filter((item) => item.selected).slice(0, 2);
 const citationEntry = publications.find((entry) => entry.projectUrl === "dodgeui.html");
+const stickerExamples = ["koala", "otter"].map(id => {
+  const print = STICKER_PRINTS.find(item => item.id === id);
+  const entry = print && news.find(item => item.mascot === print.src);
+  if (!entry) throw new Error(`Missing News example for ${id}.`);
+  return entry;
+});
 
 export default function DesignComponentsPage() {
   if (!citationEntry) throw new Error("Project citation specimen is missing from project publications.");
@@ -21,7 +28,7 @@ export default function DesignComponentsPage() {
     <header className="design-hero">
       <p className="design-eyebrow">Guide</p>
       <h1 className="type-title-hero" lang="en">Academic Components</h1>
-      <p className="design-lede type-body-bio">Try the homepage components with two selected projects, two recent news items, a single photo and a gallery. See <a className="inline-link" href="/design-links.html#service-annotation">Service Annotation</a> for the service row.</p>
+      <p className="design-lede type-body-bio">Try the homepage components with two selected projects, the Koala and Sudal news items, a single photo and a gallery. See <a className="inline-link" href="/design-links.html#service-annotation">Service Annotation</a> for the service row.</p>
     </header>
     <section className="design-section" id="components">
       <div className="design-example">
@@ -34,7 +41,7 @@ export default function DesignComponentsPage() {
       <div className="design-example">
         <p className="design-eyebrow">RECENT NEWS</p>
         <ul id="design-news" className="news-list" data-content-rendered="static">
-          {newestFirst(news).slice(0, 2).map((entry, index) => <NewsItem key={index} entry={entry} />)}
+          {stickerExamples.map(entry => <NewsItem key={entry.mascot} entry={entry} />)}
         </ul>
         <p className="design-rule">Hover over or tap the date or text to reveal the thumbnail. Open the sticker, then tap it to turn it over. Move the pointer or drag to change the light. Enter or Space switches sides directly. The artwork name and handwritten note stay below the sticker. The credit in the corner applies to both sides.</p>
         <p className="design-rule">Project links open in this tab. Their text and underline take the publication’s venue color on hover, focus or press.</p>

@@ -28,6 +28,5 @@ export default [
     logoAlt: "MMSys 2026 logo",
     wideLogo: true,
     logoCaption: "MMSys 2026 Logo",
-    logoLink: "https://2026.acmmmsys.org/",
   },
 ];

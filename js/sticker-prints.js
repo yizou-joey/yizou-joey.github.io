@@ -6,4 +6,8 @@ export const STICKER_PRINTS = [
   { id: "vr", name: "ieee-vr-26-logo-sticker", height: 203, finish: "blue foil lettering" },
   { id: "rooster", name: "ismar-2026-logo-sticker", height: 400, finish: "glazed ceramic" },
   { id: "bridge", name: "mmsys-2026-logo-sticker", height: 248, finish: "brushed silver" },
-];
+].map(({ name, ...print }) => ({
+  ...print,
+  src: `files/generated/logos/${name}.webp`,
+  materialSrc: `files/generated/logos/${name}.material.webp`,
+}));

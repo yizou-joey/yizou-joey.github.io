@@ -76,11 +76,17 @@ try {
     assert.equal(await side(), "paper");
     assert.equal(await facing(), 1);
     assert.equal(await page.locator("#surface canvas").count(), 1);
+    assert.equal(await page.locator("#caption .entry-sticker-finish").innerText(), "Paper Relief");
     await page.click("#sticker");
     await settle();
     assert.equal(await side(), "special");
     assert.ok(await facing() < -0.95, `${id}: back lost its mirror orientation`);
     if (id === "otter") {
+      await page.locator(".entry-sticker-mark").hover();
+      await page.locator(".entry-sticker-credit").waitFor();
+      await page.keyboard.press("Escape");
+      assert(await page.locator("#viewer").isVisible(), "Escape dismisses only the adaptation note");
+      assert.equal(await page.locator(".entry-sticker-credit").isVisible(), false);
       for (const x of [400, 960, 680]) {
         await page.mouse.move(x, 400);
         await settle();
@@ -146,14 +152,16 @@ try {
     do {
       await new Promise(requestAnimationFrame);
       const angle = Number(surface.style.transform.match(/rotateY\(([^d]+)deg\)/)?.[1] || 0);
-      frames.push({ angle, side: sticker.dataset.side });
+      const finish = document.querySelector("#caption .entry-sticker-finish").textContent;
+      frames.push({ angle, side: sticker.dataset.side, finish });
     } while (frames.length < 300 && !document.getElementById("metrics").textContent.endsWith("已停帧"));
     return frames;
   });
   let lastAngle = 0;
-  for (const { angle, side } of frames) {
+  for (const { angle, side, finish } of frames) {
     assert.ok(Math.abs(angle - lastAngle) < 24, `unexpected angle jump: ${lastAngle}° to ${angle}°`);
     if (Math.abs(angle - 90) > 0.01) assert.equal(side, angle > 90 ? "special" : "paper");
+    assert.equal(finish, side === "paper" ? "Paper Relief" : "Pearlescent Ink", "Caption changes with the visible face");
     lastAngle = angle;
   }
   assert.equal(lastAngle, 180);

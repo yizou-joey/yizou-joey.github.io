@@ -91,8 +91,14 @@ const createPage = () => {
       if (timer.at <= time && timers.delete(id)) timer.callback();
     }
   };
+  let x = 0;
+  const move = (entry, dx = 1, pointerType = "mouse") => {
+    const event = { pointerType, clientX: x += dx, clientY: 42 };
+    document.dispatch("pointermove", event); // Document capture precedes the link.
+    entry.link.dispatch("pointermove", event);
+  };
   const cleanup = initializeServiceTooltip(context);
-  return { entries, document, window, context, fine, wide, reduced, frame, advance, cleanup, timers, frames };
+  return { entries, document, window, context, fine, wide, reduced, frame, advance, move, cleanup, timers, frames };
 };
 const mouse = { pointerType: "mouse" };
 
@@ -170,7 +176,9 @@ assert.equal(new Set(descriptionIds).size, 2, "Two lists have distinct stable de
 let page = createPage();
 let [first, second] = page.entries;
 first.link.dispatch("pointerenter", mouse);
-assert.ok(first.open(), "Pointer entry opens immediately, like resource-link underlines.");
+assert.ok(!first.open(), "Revealing a link under the pointer cannot show its description.");
+page.move(first);
+assert.ok(first.open(), "The first movement over a link opens its description immediately.");
 first.link.dispatch("pointerleave");
 page.advance(100);
 first.tooltip.dispatch("pointerenter");
@@ -179,6 +187,12 @@ assert.ok(first.open());
 first.tooltip.dispatch("pointerleave");
 page.advance(150);
 assert.ok(!first.open());
+page.move(second, 0);
+assert.ok(!second.open(), "A different link under the same coordinates does not imply movement.");
+page.move(second);
+assert.ok(second.open());
+second.link.dispatch("pointerleave");
+page.advance(150);
 
 first.link.dispatch("focus");
 page.window.dispatch("scroll"); // The browser scrolls a newly focused link into view.
@@ -186,7 +200,7 @@ page.frame();
 assert.ok(first.open());
 assert.ok(first.tooltip.classList.contains("is-instant"));
 page.document.dispatch("keydown", { key: "Escape" });
-first.link.dispatch("pointerenter", mouse);
+page.move(first);
 page.advance(200);
 assert.ok(!first.open());
 first.link.dispatch("blur");
@@ -206,20 +220,31 @@ assert.ok(second.open() && !first.open());
 
 page = createPage();
 [first, second] = page.entries;
-first.link.dispatch("pointerenter", mouse);
+page.move(first);
 first.link.dispatch("pointerleave");
-second.link.dispatch("pointerenter", mouse);
+page.move(second);
 page.advance(200);
 assert.ok(!first.open() && second.open());
 page.window.dispatch("resize");
 assert.ok(!second.open());
+page.move(second, 0);
+assert.ok(!second.open(), "A stationary pointer after resize cannot restore the annotation.");
+page.move(second);
+assert.ok(second.open(), "The first move within the same link works after resize.");
+page.window.dispatch("scroll");
+assert.ok(!second.open());
+page.move(second);
+assert.ok(second.open(), "Scrolling does not require leaving and re-entering the link.");
+page.document.dispatch("keydown", { key: "Escape" });
+page.move(second);
+assert.ok(!second.open(), "Escape still dismisses until the pointer leaves.");
 
 for (const width of [390, 768, 900, 1023, 1024, 1280]) {
   const boundaryPage = createPage();
   boundaryPage.context.innerWidth = width;
   boundaryPage.wide.matches = width >= 1024;
   const target = boundaryPage.entries[0];
-  target.link.dispatch("pointerenter", mouse);
+  boundaryPage.move(target);
   assert.equal(target.open(), width >= 1024);
   target.link.dispatch("pointerleave");
   boundaryPage.advance(150);
@@ -249,7 +274,7 @@ for (const touchOnly of [false, true]) {
   else page.wide.matches = false;
   first.link.dispatch("focus");
   page.frame();
-  first.link.dispatch("pointerenter", { pointerType: "touch" });
+  page.move(first, 1, "touch");
   page.advance(200);
   assert.ok(!first.open());
 }
@@ -257,7 +282,7 @@ for (const touchOnly of [false, true]) {
 page = createPage();
 [first] = page.entries;
 page.reduced.matches = true;
-first.link.dispatch("pointerenter", mouse);
+page.move(first);
 page.advance(200);
 assert.ok(first.open()); // CSS controls reduced-motion transitions; content stays available.
 page.fine.matches = false;
@@ -275,7 +300,7 @@ assert.ok(!first.open());
 page = createPage();
 [first] = page.entries;
 first.link.matches = () => false;
-first.link.dispatch("pointerenter", mouse);
+page.move(first);
 first.link.dispatch("pointerdown", mouse);
 first.link.dispatch("focus");
 first.link.dispatch("pointerleave");
@@ -286,7 +311,7 @@ assert.ok(!first.open(), "Mouse focus does not pin the extended underline.");
 page = createPage();
 [first] = page.entries;
 first.link.matches = () => false;
-first.link.dispatch("pointerenter", mouse);
+page.move(first);
 first.link.dispatch("pointerdown", mouse);
 first.link.dispatch("focus");
 first.link.dispatch("dragstart");
@@ -297,14 +322,14 @@ assert.ok(first.open(), "Keep the connector expanded throughout native dragging.
 first.link.dispatch("dragend");
 page.advance(200);
 assert.ok(!first.open(), "Release retracts the connector despite retained mouse focus.");
-first.link.dispatch("pointerenter", mouse);
+page.move(first);
 assert.ok(first.open(), "Fresh hover works after dragging.");
 
 // Lifecycle teardown removes every owner and pending callback, allowing remount.
 for (const pending of ["hide", "focus"]) {
   page = createPage();
   [first] = page.entries;
-  first.link.dispatch("pointerenter", mouse);
+  page.move(first);
   if (pending === "hide") first.link.dispatch("pointerleave");
   else first.link.dispatch("focus");
   assert.ok(page.timers.size + page.frames.size > 0);
@@ -316,12 +341,12 @@ for (const pending of ["hide", "focus"]) {
     ...page.entries.flatMap(({ link, tooltip }) => [link, tooltip])]) {
     assert.equal(target.listenerCount(), 0, "Unmount removes listeners from all targets.");
   }
-  first.link.dispatch("pointerenter", mouse);
+  page.move(first);
   page.advance(500);
   page.frame();
   assert.ok(!first.open(), "Detached controllers cannot reopen tooltips.");
   const cleanup = initializeServiceTooltip(page.context);
-  first.link.dispatch("pointerenter", mouse);
+  page.move(first);
   assert.ok(first.open(), "A fresh lifecycle owner works after cleanup.");
   cleanup();
 }
@@ -332,9 +357,9 @@ const cleanupScoped = initializeServiceTooltip({
   ...page.context,
   root: { querySelectorAll: () => [{ querySelector: (selector) => selector.startsWith("a") ? scoped.link : scoped.tooltip }] },
 });
-outside.link.dispatch("pointerenter", mouse);
+page.move(outside);
 assert.ok(!outside.open(), "An island controller does not attach outside its root.");
-scoped.link.dispatch("pointerenter", mouse);
+page.move(scoped);
 assert.ok(scoped.open());
 cleanupScoped();
 
@@ -347,7 +372,7 @@ const controllers = page.entries.map((entry) => initializeServiceTooltip({
   root: { querySelectorAll: () => [{ querySelector: (selector) => selector.startsWith("a") ? entry.link : entry.tooltip }] },
 }));
 [first, second] = page.entries;
-first.link.dispatch("pointerenter", mouse);
+page.move(first);
 assert.ok(first.open() && !second.open());
 second.link.dispatch("focus");
 page.frame();

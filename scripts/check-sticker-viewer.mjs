@@ -196,6 +196,103 @@ async function checkForcedClose(page, escape) {
   await escape();
 }
 
+async function checkStationaryPointer(page) {
+  const news = page.locator('.news-entry:has([data-caption="IEEE VR 2027 Koala"])');
+  const otherNews = page.locator('.news-entry:has([data-caption="IEEE VR 2026 Sudal"])');
+  const service = page.locator(".editorial-service-row:has(.entry-sticker):not(:has(.entry-certificate))").first();
+  const pair = page.locator(".editorial-service-row:has(.entry-certificate)").first();
+  const conference = pair.locator(".service-event a");
+  const project = page.locator(".editorial-publication-item:has(.publication-preview-source)").first();
+  const center = async target => {
+    await page.mouse.move(2, 2);
+    await target.evaluate(async node => {
+      node.scrollIntoView({ block: "center", behavior: "instant" });
+      await new Promise(requestAnimationFrame);
+    });
+    const box = await target.boundingBox();
+    return { x: Math.round(box.x + 8), y: Math.round(box.y + box.height / 2) };
+  };
+  const shift = (list, distance) => list.evaluate(async (el, distance) => {
+    el.style.translate = distance ? `0 ${distance}px` : "";
+    // Wait for the painted hit target in Firefox.
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+  }, distance);
+  const check = async (target, { x, y }, expected, reason) => {
+    assert(await target.evaluate((el, p) => el.contains(document.elementFromPoint(p.x, p.y)), { x, y }),
+      `${reason}: the pointer is over the intended target`);
+    // WebKit can also send pointermove at the same coordinates after scrolling.
+    await page.mouse.move(x, y);
+    const opened = await page.evaluate(async allowReturn => {
+      const start = performance.now();
+      do {
+        for (const preview of document.querySelectorAll(
+          ".entry-preview.is-visible, .service-event-tooltip.is-open, .publication-preview.is-visible")) {
+          if (!allowReturn || !preview.closest(".entry-trigger:focus")) return preview.className;
+        }
+        await new Promise(requestAnimationFrame);
+      } while (performance.now() - start < 220);
+      return null;
+    }, reason === "landing");
+    assert.equal(opened, null, `${reason}: stationary pointer opened ${opened}`);
+    await page.mouse.move(x + 12, y);
+    await expected.waitFor();
+  };
+
+  for (const mode of ["reduced", "direct", "forced", "landing"]) {
+    await page.emulateMedia({ reducedMotion: mode === "reduced" ? "reduce" : "no-preference" });
+    const source = mode === "landing" ? service : news;
+    const target = mode === "landing" ? conference : otherNews.locator("time");
+    const position = await center(target);
+    if (mode === "direct") await source.locator(".entry-trigger").evaluate(button => button.click());
+    else {
+      await source.locator(".editorial-date-start").hover();
+      await source.locator(".entry-preview.is-visible img").click();
+    }
+    await page.locator(`${sheet} canvas`).waitFor();
+    await page.mouse.move(position.x, position.y);
+    if (mode === "forced") await page.locator(viewer).evaluate(dialog => dialog.dispatchEvent(new Event("cancel")));
+    else await page.keyboard.press("Escape");
+    await page.locator(viewer).waitFor({ state: "detached" });
+    assert(await source.locator(".entry-trigger:focus").count(), `${mode}: restore source focus`);
+    if (mode === "landing") await source.locator(".entry-preview.is-visible").waitFor();
+    await check(target, position, mode === "landing"
+      ? page.locator(".service-event-tooltip.is-open") : otherNews.locator(".entry-preview.is-visible"), mode);
+  }
+
+  const point = await center(project);
+  await page.evaluate(() => window.scrollBy({ top: -100, behavior: "instant" }));
+  await page.mouse.move(point.x, point.y);
+  await page.evaluate(() => window.scrollBy({ top: 100, behavior: "instant" }));
+  await check(project, point, page.locator(".publication-preview.is-visible"), "scroll");
+  const papers = project.locator("..");
+  const next = page.locator(".editorial-publication-item:has(.publication-preview-source) + .editorial-publication-item").first();
+  if (await next.count()) {
+    await shift(papers, (await project.boundingBox()).y - (await next.boundingBox()).y);
+    await page.mouse.move(point.x + 12, point.y);
+    await page.locator(".publication-preview.is-visible").waitFor({ state: "detached" });
+    await shift(papers, 0);
+  }
+
+  const link = await center(conference);
+  const services = page.locator(".service-list").filter({ has: conference });
+  await shift(services, 100);
+  await page.mouse.move(link.x, link.y);
+  assert(!await conference.evaluate(el => el.matches(":hover")), "Start in empty space above the displaced list");
+  await shift(services, 0);
+  await check(conference, link, page.locator(".service-event-tooltip.is-open"), "reflow");
+  await pair.locator(".entry-preview.is-visible").waitFor();
+
+  const date = news.locator("time");
+  const position = await center(date);
+  const list = page.locator(".news-list").filter({ has: date });
+  const offset = (await date.boundingBox()).y - (await otherNews.locator("time").boundingBox()).y;
+  await page.mouse.move(position.x, position.y);
+  await shift(list, offset);
+  await check(otherNews.locator("time"), position, otherNews.locator(".entry-preview.is-visible"), "pending News hover");
+  await shift(list, 0);
+}
+
 async function check(page, touch) {
   page.setDefaultTimeout(15000);
   const requests = [];
@@ -354,6 +451,7 @@ async function check(page, touch) {
       await checkLoading(page, escape);
     }
     await checkCreditLayout(page);
+    await checkStationaryPointer(page);
     requests.length = 0;
     await visit("/design-components.html");
     await page.locator("#photo-preview .entry-trigger").press("Enter");

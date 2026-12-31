@@ -3,6 +3,7 @@
 import { canShowPublicationPreview, placePublicationPreview } from "./publication-preview-layout.js";
 import { INTENT_DELAY_MS, LEAVE_GRACE_MS } from "./preview-timing.js";
 import { canWarmPreviews, warmNearby } from "@site/components/shared/preview-loading";
+import { trackPreviewPointer } from "@site/components/shared/preview-pointer";
 
 /**
  * Enhance a static publication list once; call the returned disposer on unmount.
@@ -31,6 +32,7 @@ export function initializePublicationPreview(root = globalThis.document) {
   const getComputedStyle = (element) => window.getComputedStyle(element);
   const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const pointer = trackPreviewPointer(document);
   const preview = document.createElement("div");
   preview.className = "publication-preview";
   preview.setAttribute("aria-hidden", "true");
@@ -219,17 +221,22 @@ export function initializePublicationPreview(root = globalThis.document) {
     }, { passive: true });
     listen(group, "focusin", warmImages);
     listen(group, "pointermove", (event) => {
-      if (document.documentElement.hasAttribute("data-entry-return")) return;
+      if (!pointer.moved || document.documentElement.hasAttribute("data-entry-return")) return;
+      if (!finePointer.matches || !["mouse", "pen"].includes(event.pointerType)) return;
       if (document.documentElement.classList.contains("project-returned")) {
         if (!event.movementX && !event.movementY) return;
         document.documentElement.classList.remove("project-returned");
       }
-      if (!finePointer.matches || !["mouse", "pen"].includes(event.pointerType)) return;
       const index = entries.indexOf(event.target.closest(".editorial-publication-item"));
       if (index < 0 || !sources[index]) { leave(); return; }
       if (index !== dismissed) dismissed = -1;
       show(index);
     }, { passive: true });
+    listen(group, "pointerout", (event) => {
+      // Two papers in the same list can trade places under a stationary pointer.
+      const row = entries[requested];
+      if (!requestKeyboard && row?.contains(event.target) && !row.contains(event.relatedTarget)) leave();
+    });
     listen(group, "pointerleave", () => { dismissed = -1; leave(); });
   });
   listen(document, "click", (event) => {
@@ -355,6 +362,7 @@ export function initializePublicationPreview(root = globalThis.document) {
     clearTimeout(intentTimer);
     clearTimeout(leaveTimer);
     listeners.splice(0).forEach((remove) => remove());
+    pointer.release();
     observer.disconnect();
     stopWarming?.();
     placement?.cancel();

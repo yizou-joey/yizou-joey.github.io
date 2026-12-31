@@ -558,6 +558,8 @@ async function checkEntryPreviews(page, route, touch) {
         const original = page.viewportSize();
         await page.setViewportSize({ ...original, width: 900 });
         for (const row of await page.locator("#design-news .news-entry:has(.entry-sticker)").all()) {
+          // Centering successive dates can put them at identical coordinates.
+          await page.mouse.move(4, 4);
           await center(row);
           await row.locator("time").hover({ position: { x: 6, y: 7 } });
           const peek = row.locator(".entry-preview.is-visible");

@@ -106,7 +106,7 @@ function cancelAnims(target: Element): void {
   for (const a of target.getAnimations?.() ?? []) a.cancel();
 }
 
-export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLElement) => void): {
+export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLElement | null) => void): {
   open(row: HTMLElement, pointer: boolean, bias: number): void;
   isOpen: () => boolean;
 } {
@@ -201,7 +201,7 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
     return sticker?.button ?? media ?? null;
   };
 
-  const resetViewer = (): void => {
+  const resetViewer = (landing: HTMLElement | null = null): void => {
     // Native close restores focus synchronously. Escape alone doesn't mean
     // the user switched from pointing to keyboard navigation.
     if (trigger && dialog.hasAttribute("data-pointer")) {
@@ -226,6 +226,7 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
     const target = trigger;
     trigger = null;
     target?.focus({ preventScroll: true });
+    onReturn(landing);
   };
 
   const unavailable = () => {
@@ -332,8 +333,7 @@ export function createEntryViewer(signal: AbortSignal, onReturn: (row: HTMLEleme
       peek?.classList.remove("is-visible");
       return;
     }
-    resetViewer();
-    if (row && peek?.classList.contains("is-visible")) onReturn(row);
+    resetViewer(peek?.classList.contains("is-visible") ? row : null);
   };
 
   const stepOut = () => {
